@@ -16,6 +16,7 @@
   "cancel": "Cancel run",
   "cancelling": "Cancellation requested",
   "you": "You",
+  "thinking": "Thinking…",
   "empty": "Start a conversation. Only successfully completed turns enter history.",
   "bytes": "UTF-8 bytes",
   "usage": "Run metering {{tokens}} · {{rounds}} model rounds",

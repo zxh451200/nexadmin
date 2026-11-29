@@ -16,6 +16,7 @@
   "cancel": "取消运行",
   "cancelling": "已请求取消",
   "you": "我",
+  "thinking": "正在思考…",
   "empty": "开始一次对话。仅成功完成的对话会进入历史。",
   "bytes": "UTF-8 字节",
   "usage": "本次计量 {{tokens}} · {{rounds}} 轮模型调用",

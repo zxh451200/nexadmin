@@ -52,6 +52,9 @@ type RunRequest struct {
 	MaxRounds   int           `json:"max_rounds,omitempty"`
 	Timeout     time.Duration `json:"-"`
 	TokenBudget int           `json:"token_budget,omitempty"`
+	// OnDelta 非空时本轮对话走上游 SSE，内容增量实时回调（单 goroutine，可直接写下游）。
+	// 工具轮之间也会触发；校验、预算与审计与同步路径完全一致。不参与 JSON 序列化。
+	OnDelta func(text string) `json:"-"`
 }
 
 type RunResult struct {
@@ -218,10 +221,14 @@ func (g *Gateway) Run(ctx context.Context, who Caller, in RunRequest, executor T
 		if limit > remaining {
 			limit = remaining
 		}
-		envelope["model"], envelope["max_tokens"] = cfg.Model, limit
-		envelope["stream"], envelope["temperature"] = false, 0
+		envelope["model"], envelope["max_tokens"], envelope["temperature"] = cfg.Model, limit, 0
+		envelope["stream"] = false
+		if in.OnDelta != nil {
+			envelope["stream"] = true
+			envelope["stream_options"] = map[string]any{"include_usage": true}
+		}
 		start := time.Now()
-		message, usage, err := g.Client.conversation(ctx, cfg, envelope)
+		message, usage, err := g.roundTrip(ctx, cfg, envelope, in.OnDelta)
 		out.Rounds++
 		if err == nil {
 			if message.Role != "assistant" || len(message.ToolCalls) > 32 || message.ToolCallID != "" {
@@ -295,6 +302,14 @@ func (g *Gateway) Run(ctx context.Context, who Caller, in RunRequest, executor T
 		}
 	}
 	return fail(ErrRounds)
+}
+
+// roundTrip 按 OnDelta 是否设置选同步或流式通道；两条路径的载荷、校验与审计完全一致。
+func (g *Gateway) roundTrip(ctx context.Context, cfg Config, envelope map[string]any, onDelta func(string)) (Message, *Result, error) {
+	if onDelta != nil {
+		return g.Client.conversationStream(ctx, cfg, envelope, onDelta)
+	}
+	return g.Client.conversation(ctx, cfg, envelope)
 }
 
 // Only Content is replaced. The shared ToolCalls slices are read-only here;
@@ -410,26 +425,11 @@ func (c *Client) conversation(ctx context.Context, cfg Config, payload any) (Mes
 			Total      int `json:"total_tokens"`
 		} `json:"usage"`
 	}
-	if len(raw) > maxRespBytes || json.Unmarshal(raw, &data) != nil || len(data.Choices) != 1 ||
-		data.Usage.Prompt < 0 || data.Usage.Completion < 0 || data.Usage.Total < 0 {
+	if len(raw) > maxRespBytes || json.Unmarshal(raw, &data) != nil || len(data.Choices) != 1 {
 		return Message{}, nil, ErrBadOutput
 	}
 	ch := data.Choices[0]
-	usage := &Result{Content: ch.Message.Content, FinishReason: ch.Finish,
-		PromptTokens: data.Usage.Prompt, CompletionTokens: data.Usage.Completion, TotalTokens: data.Usage.Total}
-	if usage.TotalTokens < usage.PromptTokens+usage.CompletionTokens {
-		usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
-	}
-	if ch.Finish != "stop" && ch.Finish != "tool_calls" {
-		return Message{}, usage, ErrBadOutput
-	}
-	if (ch.Finish == "tool_calls") != (len(ch.Message.ToolCalls) != 0) {
-		return Message{}, usage, ErrBadOutput
-	}
-	if len(ch.Message.ToolCalls) == 0 && strings.TrimSpace(ch.Message.Content) == "" {
-		return Message{}, usage, ErrBadOutput
-	}
-	return ch.Message, usage, nil
+	return finishCompletion(ch.Message, ch.Finish, data.Usage.Prompt, data.Usage.Completion, data.Usage.Total)
 }
 
 // Decode recursively with UseNumber so nested object ordering is normalized

@@ -7,11 +7,12 @@ import { ApiError } from '@/framework/request/http'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
+import { MarkdownView } from '@/framework/components/MarkdownView'
 import { Button } from '@/framework/ui/button'
 import { Textarea } from '@/framework/ui/textarea'
 import { Input } from '@/framework/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
-import { assistantApi, type Conversation, type Snapshot } from './api'
+import { assistantApi, runStream, type Conversation, type Session, type Snapshot } from './api'
 
 export default function AssistantPage() {
   const user = useAuth(s => s.user)
@@ -112,6 +113,11 @@ function Chat({ conversationId }: { conversationId: string }) {
   const [error, setError] = useState(false)
   const [cancelRequested, setCancelRequested] = useState(false)
   const [confirmationPending, setConfirmationPending] = useState(false)
+  // 流式通道：optimisticUser/streamText 在 SSE 期间即时展示，done 事件以服务端 transcript 为准
+  const [streaming, setStreaming] = useState(false)
+  const [optimisticUser, setOptimisticUser] = useState('')
+  const [streamText, setStreamText] = useState('')
+  const [liveRunId, setLiveRunId] = useState('')
   const [now, setNow] = useState(Date.now)
   const inFlight = useRef(false)
   const alive = useRef(true)
@@ -143,8 +149,9 @@ function Chat({ conversationId }: { conversationId: string }) {
     timer = setTimeout(() => { void poll() }, 1500)
     return () => { stopped = true; alive.current = false; clearTimeout(timer) }
   }, [refresh])
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }) }, [snapshot?.session.messages])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }) }, [snapshot?.session.messages, streamText])
   const running = snapshot?.session.status === 'running'
+  const busy = pending || running || streaming
   const awaitingConfirmation = snapshot?.session.status === 'awaiting_confirmation'
   const confirmation = snapshot?.session.confirmation
   const expiresAt = confirmation ? Date.parse(confirmation.expiresAt) : NaN
@@ -163,10 +170,12 @@ function Chat({ conversationId }: { conversationId: string }) {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [awaitingConfirmation, confirmation?.expiresAt])
-  const busy = pending || running
   const canContinue = awaitingConfirmation && validConfirmation && !expired &&
     canConfirm && !busy && !!snapshot?.gateway.enabled
   const bytes = new TextEncoder().encode(text).length
+  // 事件帧带的状态码与 ApiError 统一取法：409（会话冲突）走确认挂起分支
+  const statusOf = (cause: unknown): number | undefined =>
+    cause instanceof ApiError ? cause.status : (cause as { status?: number } | undefined)?.status
   const execute = async (resume = false) => {
     if (inFlight.current) return
     if (resume) {
@@ -179,7 +188,29 @@ function Chat({ conversationId }: { conversationId: string }) {
     setError(false)
     generation.current++
     try {
-      const session = await (resume ? assistantApi.continue(conversationId) : assistantApi.run(text, conversationId))
+      let session: Session
+      if (resume) {
+        session = await assistantApi.continue(conversationId)
+      } else {
+        const draft = text.trim()
+        let gotAny = false
+        try {
+          session = await runStream(draft, conversationId, {
+            onStart: runId => { if (alive.current) setLiveRunId(runId) },
+            onDelta: chunk => {
+              gotAny = true
+              if (alive.current) {
+                setOptimisticUser(draft)
+                setStreaming(true)
+                setStreamText(previous => previous + chunk)
+              }
+            },
+          })
+        } catch (cause) {
+          if (gotAny) throw cause // 流已开始又断：服务端可能仍在跑，不能重发同一句
+          session = await assistantApi.run(draft, conversationId) // 端点不可用：退回非流式
+        }
+      }
       if (alive.current) {
         generation.current++
         setSnapshot(previous => previous ? { ...previous, session } : previous)
@@ -187,13 +218,21 @@ function Chat({ conversationId }: { conversationId: string }) {
       }
     } catch (cause) {
       if (alive.current) {
-        const conflict = cause instanceof ApiError && (cause.status === 409 || cause.code === 409)
+        const conflict = statusOf(cause) === 409
         setConfirmationPending(conflict)
         setError(!conflict)
       }
     } finally {
       inFlight.current = false
-      if (alive.current) { setPending(false); void refresh() }
+      if (alive.current) {
+        setPending(false)
+        setStreaming(false)
+        setOptimisticUser('')
+        setStreamText('')
+        setLiveRunId('')
+        generation.current++
+        void refresh()
+      }
     }
   }
   const clear = async () => {
@@ -212,9 +251,10 @@ function Chat({ conversationId }: { conversationId: string }) {
     }
   }
   const cancel = async () => {
-    if (!snapshot?.session.runId) return
+    const runId = liveRunId || snapshot?.session.runId
+    if (!runId) return
     try {
-      await assistantApi.cancel(snapshot.session.runId, conversationId)
+      await assistantApi.cancel(runId, conversationId)
       if (alive.current) setCancelRequested(true)
     } catch {
       if (alive.current) { setError(true); void refresh() }
@@ -228,7 +268,7 @@ function Chat({ conversationId }: { conversationId: string }) {
       {snapshot && <span className="text-sm text-muted-foreground">{snapshot.gateway.model} · {t('plugin_assistant.usage', { tokens: snapshot.session.tokens, rounds: snapshot.session.rounds })}</span>}
       <Button variant="outline" disabled={busy || !snapshot} onClick={() => { void clear() }}>{t('plugin_assistant.clear')}</Button>
       <Button variant="outline" onClick={() => { void refresh() }}>{t('plugin_assistant.refresh')}</Button>
-      {running && <Button variant="outline" disabled={cancelRequested} onClick={() => { void cancel() }}>{t(cancelRequested ? 'plugin_assistant.cancelling' : 'plugin_assistant.cancel')}</Button>}
+      {(running || streaming) && <Button variant="outline" disabled={cancelRequested} onClick={() => { void cancel() }}>{t(cancelRequested ? 'plugin_assistant.cancelling' : 'plugin_assistant.cancel')}</Button>}
     </div>
     {error && <p role="alert" className="text-destructive">{t('plugin_assistant.error')}</p>}
     {snapshot && !snapshot.gateway.enabled && <p role="alert">{t('plugin_assistant.disabled')}</p>}
@@ -247,8 +287,23 @@ function Chat({ conversationId }: { conversationId: string }) {
       {!snapshot?.session.messages.length && <p className="text-muted-foreground">{t('plugin_assistant.empty')}</p>}
       {snapshot?.session.messages.map((message, index) => <article key={index} className={`rounded-md border p-3 ${message.role === 'user' ? 'bg-muted' : ''}`}>
         <p className="mb-2 text-sm font-medium">{t(message.role === 'user' ? 'plugin_assistant.you' : 'plugin_assistant.title')}</p>
-        <p className="whitespace-pre-wrap wrap-break-word wrap-anywhere">{message.content}</p>
+        {message.role === 'user'
+          ? <p className="whitespace-pre-wrap wrap-break-word wrap-anywhere">{message.content}</p>
+          : <MarkdownView content={message.content} />}
       </article>)}
+      {streaming && <article className="rounded-md border bg-muted p-3">
+        <p className="mb-2 text-sm font-medium">{t('plugin_assistant.you')}</p>
+        <p className="whitespace-pre-wrap wrap-break-word wrap-anywhere">{optimisticUser}</p>
+      </article>}
+      {streaming && <article aria-busy="true" className="rounded-md border p-3">
+        <p className="mb-2 text-sm font-medium">{t('plugin_assistant.title')}</p>
+        {streamText
+          ? <>
+            <MarkdownView content={streamText} />
+            <span aria-hidden="true" className="inline-block animate-pulse text-primary">▍</span>
+          </>
+          : <p className="text-sm text-muted-foreground">{t('plugin_assistant.thinking')}</p>}
+      </article>}
       <div ref={bottom} />
     </div>
     <form className="space-y-2" onSubmit={event => { event.preventDefault(); void execute() }}>
