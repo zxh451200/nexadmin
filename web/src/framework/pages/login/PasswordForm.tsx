@@ -16,7 +16,7 @@ import { CaptchaField, useCaptcha, type CaptchaMode } from './CaptchaField'
 
 export function PasswordForm({
   onSuccess,
-  onForgot,
+  onChallengeChange,
   // TOTP 挑战由 PasswordForm 内联处理（验证码在密码下方），不再弹 SecondFactorDialog；
   // onChallenge 保留在接口上供 PhoneForm 等其他入口使用，PasswordForm 自身不再调用。
   onChallenge: _onChallenge,
@@ -24,7 +24,7 @@ export function PasswordForm({
   fillNonce = 0,
 }: {
   onSuccess: () => void
-  onForgot?: () => void
+  onChallengeChange?: (challenging: boolean) => void
   onChallenge?: (c: LoginChallenge) => void
   /** 演示站凭据（/system/status 下发）：非 null 时预填账号与密码 */
   demoCredentials?: { account: string; password: string } | null
@@ -60,6 +60,10 @@ export function PasswordForm({
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null)
   const [totpCode, setTotpCode] = useState('')
   const [totpError, setTotpError] = useState('')
+
+  useEffect(() => {
+    onChallengeChange?.(challenge !== null)
+  }, [challenge, onChallengeChange])
 
   // 锁定倒计时：每秒按截止时间重算，归零后提示自动消失
   useEffect(() => {
@@ -238,13 +242,6 @@ export function PasswordForm({
           {(submitting || verifying) && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {challenge ? t('login.otpSubmit') : t('login.submit')}
         </Button>
-        {onForgot && !challenge ? (
-          <div className="flex justify-end">
-            <Button type="button" variant="link" className="h-auto p-0" onClick={onForgot}>
-              {t('login.forgotPassword')}
-            </Button>
-          </div>
-        ) : null}
       </form>
     </Form>
   )

@@ -240,7 +240,7 @@
     "useOtpCode": "使用验证码",
     "passkeyButton": "使用通行密钥登录",
     "passkeyBusy": "等待通行密钥验证…",
-    "passkeyFailed": "通行密钥登录未完成",
+    "passkeyFailed": "通行密钥验证未通过，请确认已绑定密钥或重试",
     "passkeyUnsupported": "当前浏览器或设备不支持通行密钥"
   },
   "error": {

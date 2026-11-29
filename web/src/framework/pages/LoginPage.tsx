@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Fingerprint, Hexagon, Languages, Sparkles, Users } from 'lucide-react'
@@ -12,7 +12,7 @@ import type { AuthMethods, LoginChallenge } from '@/framework/auth/types'
 import { BrandMark } from '@/framework/components/BrandMark'
 import { useDemoAccount, useDemoMode } from '@/framework/hooks/use-demo-mode'
 import { LanguageSwitch } from '@/framework/i18n/LanguageSwitch'
-import { api } from '@/framework/request/http'
+import { ApiError, api } from '@/framework/request/http'
 import { ThemeToggle } from '@/framework/theme/ThemeToggle'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
@@ -150,6 +150,8 @@ export default function LoginPage() {
   // 服务端要求二次验证时才会有值；没有注册二次验证的部署永远为 null，界面不变
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null)
   const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [passwordChallenging, setPasswordChallenging] = useState(false)
+  const onPasswordChallengeChange = useCallback((challenging: boolean) => setPasswordChallenging(challenging), [])
   const [continuing, setContinuing] = useState(true)
   const [continuationError, setContinuationError] = useState<{ message: string } | null>(null)
   const [continuationNext, setContinuationNext] = useState<string | null>(null)
@@ -229,6 +231,32 @@ export default function LoginPage() {
 
   const done = () => navigate(redirect, { replace: true })
   const onForgot = data.forgotEnabled ? () => setForgotOpen(true) : undefined
+  const passkeyButton = data.passkeyEnabled === true && passkeySupported() ? (
+    <Button
+      type="button"
+      variant="outline"
+      className="mt-4 w-full"
+      disabled={passkeyBusy}
+      onClick={() => {
+        setPasskeyBusy(true)
+        loginWithPasskey()
+          .then((step) => {
+            if ('challenge' in step) setChallenge(step.challenge)
+            else {
+              setChallenge(null)
+              done()
+            }
+          })
+          .catch((error: unknown) => {
+            toast.error(error instanceof ApiError && error.message ? error.message : t('login.passkeyFailed'))
+          })
+          .finally(() => setPasskeyBusy(false))
+      }}
+    >
+      <Fingerprint aria-hidden="true" />
+      {passkeyBusy ? t('login.passkeyBusy') : t('login.passkeyButton')}
+    </Button>
+  ) : null
 
   return (
     <div className="relative flex min-h-dvh flex-col bg-background lg:h-dvh lg:flex-row lg:overflow-hidden">
@@ -331,10 +359,9 @@ export default function LoginPage() {
                       }
                     }}
                   >
-                    {/* 两个面板 forceMount 常驻并叠进同一个 grid 格：容器高度恒等于较高的那个表单
-                        （账号登录多一行「忘记密码？」），切换 tab 时下面的社交登录/注册入口不上下跳，
-                        已输入的内容也得以保留。inactive 用 invisible 而不是 hidden——display:none
-                        不占位，高度稳定性就没了 */}
+                    {/* 两个面板 forceMount 常驻并叠进同一个 grid 格：容器高度恒等于较高的那个表单，
+                        切换 tab 时下面的通行密钥/社交登录/注册入口不上下跳，已输入的内容也得以保留。
+                        inactive 用 invisible 而不是 hidden——display:none 不占位，高度稳定性就没了 */}
                     <TabsList className="grid w-full grid-cols-2 [grid-area:1/1]">
                       {methods.map((m) => (
                         <TabsTrigger key={m} value={m} className="min-h-9 md:min-h-0">
@@ -343,7 +370,7 @@ export default function LoginPage() {
                       ))}
                     </TabsList>
                     <TabsContent value="password" forceMount className="mt-6 [grid-area:2/1] data-[state=inactive]:invisible">
-                      <PasswordForm onSuccess={done} onForgot={onForgot} onChallenge={setChallenge} demoCredentials={demoAccount} fillNonce={demoFill} />
+                      <PasswordForm onSuccess={done} onChallengeChange={onPasswordChallengeChange} onChallenge={setChallenge} demoCredentials={demoAccount} fillNonce={demoFill} />
                     </TabsContent>
                     <TabsContent value="phone" forceMount className="mt-6 [grid-area:2/1] data-[state=inactive]:invisible">
                       <PhoneForm onSuccess={done} onChallenge={setChallenge} captchaEnabled={captchaEnabled} />
@@ -352,32 +379,16 @@ export default function LoginPage() {
                 ) : methods[0] === 'phone' ? (
                   <PhoneForm onSuccess={done} onChallenge={setChallenge} captchaEnabled={captchaEnabled} />
                 ) : methods[0] === 'password' ? (
-                  <PasswordForm onSuccess={done} onForgot={onForgot} onChallenge={setChallenge} demoCredentials={demoAccount} fillNonce={demoFill} />
+                  <PasswordForm onSuccess={done} onChallengeChange={onPasswordChallengeChange} onChallenge={setChallenge} demoCredentials={demoAccount} fillNonce={demoFill} />
                 ) : null}
 
-                {passkeySupported() && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-4 w-full"
-                    disabled={passkeyBusy}
-                    onClick={() => {
-                      setPasskeyBusy(true)
-                      loginWithPasskey()
-                        .then((step) => {
-                          if ('challenge' in step) setChallenge(step.challenge)
-                          else {
-                            setChallenge(null)
-                            done()
-                          }
-                        })
-                        .catch(() => toast.error(t('login.passkeyFailed')))
-                        .finally(() => setPasskeyBusy(false))
-                    }}
-                  >
-                    <Fingerprint aria-hidden="true" />
-                    {passkeyBusy ? t('login.passkeyBusy') : t('login.passkeyButton')}
-                  </Button>
+                {passkeyButton}
+                {onForgot && (
+                  <div className={`mt-2 flex justify-end ${activeMethod === 'password' && !passwordChallenging ? '' : 'invisible'}`}>
+                    <Button type="button" variant="link" className="h-auto p-0" onClick={onForgot}>
+                      {t('login.forgotPassword')}
+                    </Button>
+                  </div>
                 )}
                 <SocialLogin providers={data.providers} redirect={redirect} />
                 {loginPanels.map((Panel, i) => (

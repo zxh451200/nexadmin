@@ -71,7 +71,7 @@ func defaultSettings() map[string]map[string]any {
 		"sms":      {"provider": "none", "accessKey": "", "secretKey": "", "signName": "", "templateCode": ""},
 		"notify":   notifyDefaults(),
 		"auth": {
-			"account": true, "phone": false,
+			"account": true, "phone": false, "passkey": false,
 			"providers": map[string]any{
 				"wecom": provider(), "dingtalk": provider(), "feishu": provider(),
 				"google": provider(), "github": provider(), "oidc": oidc,

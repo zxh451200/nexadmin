@@ -30,6 +30,7 @@ type providerSettings struct {
 type authSection struct {
 	Account        *bool                       `json:"account"`
 	Phone          *bool                       `json:"phone"`
+	Passkey        *bool                       `json:"passkey"`
 	Providers      map[string]providerSettings `json:"providers"`
 	MatchBy        string                      `json:"matchBy"`
 	AutoCreate     bool                        `json:"autoCreate"`
@@ -189,6 +190,13 @@ func (s *Service) loginMethods(ctx context.Context) []string {
 	return methods
 }
 
+func (s *Service) passkeyEnabled(ctx context.Context, fallback bool) bool {
+	if sec, ok := s.savedAuth(ctx); ok && sec.Passkey != nil {
+		return *sec.Passkey
+	}
+	return fallback
+}
+
 // oauthProxy 是注入 core/auth 的出站代理源；空值不接管，继续用 config.yaml 的 auth.proxy。
 func (s *Service) oauthProxy(ctx context.Context) (string, bool) {
 	sec, ok := s.savedAuth(ctx)
@@ -205,7 +213,10 @@ func (s *Service) oauthProxy(ctx context.Context) (string, bool) {
 // 设置页展示的就是这台机器真正生效的配置，管理员不会「看不到它」而误以为没配置；
 // 保存时这些值原样写回，密钥留空 = 继续用配置文件里的那个。
 func (s *Service) hydrateAuth(ctx context.Context, v map[string]any) {
-	_, hasSaved := s.savedAuth(ctx)
+	sec, hasSaved := s.savedAuth(ctx)
+	if !hasSaved || sec.Passkey == nil {
+		v["passkey"] = s.authCfg.PasskeyEnabled
+	}
 	pm, _ := v["providers"].(map[string]any)
 	for _, key := range auth.KnownProviders {
 		m, _ := pm[key].(map[string]any)

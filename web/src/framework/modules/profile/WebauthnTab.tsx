@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
-import { passkeySupported } from '@/framework/auth/webauthn'
 import { Button } from '@/framework/ui/button'
 import { Input } from '@/framework/ui/input'
 import { useDeletePasskey, useRegisterPasskey, useWebAuthnCredentials } from './api'
@@ -49,7 +48,7 @@ export function WebauthnTab() {
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('profile.webauthn.description')}</p>
         <Button
           type="button"
-          disabled={!passkeySupported() || register.isPending}
+          disabled={register.isPending}
           onClick={() => {
             setName('')
             setOpen(true)
@@ -59,11 +58,6 @@ export function WebauthnTab() {
           {t('profile.webauthn.register')}
         </Button>
       </div>
-      {!passkeySupported() && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t('profile.webauthn.unsupported')}
-        </p>
-      )}
       {q.isLoading ? null : rows.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-8 text-muted-foreground">
           <Fingerprint className="size-8" aria-hidden="true" />

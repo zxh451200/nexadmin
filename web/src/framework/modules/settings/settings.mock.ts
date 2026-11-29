@@ -27,6 +27,7 @@ const defaults = (): AllSettings => ({
   auth: {
     account: true,
     phone: false,
+    passkey: false,
     providers: {
       wecom: provider(),
       dingtalk: provider(),
@@ -126,6 +127,10 @@ export function getSecurity(): { maxAttempts: number; lockMinutes: number } {
 /** 验证码总开关（auth.mock 读取）：与设置页「登录安全」保存的值同源，缺省按开启处理 */
 export function getCaptchaEnabled(): boolean {
   return store.security.captchaEnabled !== false
+}
+
+export function getPasskeyEnabled(): boolean {
+  return store.auth.passkey === true
 }
 
 const isSection = (s: string): s is SectionKey =>

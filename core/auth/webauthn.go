@@ -63,8 +63,8 @@ func (w *waUser) WebAuthnID() []byte {
 	binary.BigEndian.PutUint64(b, uint64(w.u.ID))
 	return b
 }
-func (w *waUser) WebAuthnName() string                 { return w.u.Username }
-func (w *waUser) WebAuthnDisplayName() string          { return w.u.Nickname }
+func (w *waUser) WebAuthnName() string        { return w.u.Username }
+func (w *waUser) WebAuthnDisplayName() string { return w.u.Nickname }
 func (w *waUser) WebAuthnCredentials() []webauthn.Credential {
 	return append([]webauthn.Credential(nil), w.creds...)
 }
@@ -93,8 +93,30 @@ func waStoredToLib(row *WebAuthnCredential) (*webauthn.Credential, error) {
 type WebAuthnStore struct {
 	DB  *gorm.DB
 	Svc *Service
+	// Enabled 为 nil 时能力关闭；core/router.go 注入配置与设置页的运行时开关。
+	Enabled func(context.Context) bool
 	// Log 为 nil 时静默；安全决策（校验失败/克隆拒绝）写一条含原因的 warn，方便排查被拒登录。
 	Log *zap.Logger
+}
+
+func (w *WebAuthnStore) enabled(ctx context.Context) bool {
+	return w != nil && w.Enabled != nil && w.Enabled(ctx)
+}
+
+func (w *WebAuthnStore) available(c *gin.Context) bool {
+	if !w.enabled(c.Request.Context()) || w.DB == nil || w.Svc == nil {
+		return false
+	}
+	_, err := waFromRequest(c)
+	return err == nil
+}
+
+func (w *WebAuthnStore) requireEnabled(c *gin.Context) bool {
+	if w.enabled(c.Request.Context()) {
+		return true
+	}
+	response.Fail(c, response.Forbidden("auth.passkey_disabled"))
+	return false
 }
 
 func (w *WebAuthnStore) warn(c *gin.Context, msg string, err error) {
@@ -130,6 +152,9 @@ func waFromRequest(c *gin.Context) (*webauthn.WebAuthn, error) {
 		scheme = "https"
 	} else if p := c.GetHeader("X-Forwarded-Proto"); p != "" {
 		scheme = p
+	}
+	if scheme != "https" && host != "localhost" && !strings.HasSuffix(host, ".localhost") {
+		return nil, errors.New("webauthn: HTTPS required")
 	}
 	cfg := &webauthn.Config{
 		RPID:          host,
@@ -196,9 +221,12 @@ func (w *WebAuthnStore) fail(c *gin.Context, e *response.Error, method, username
 
 // LoginBegin POST /auth/webauthn/login/begin：passkey（可发现凭据）断言挑战。
 func (w *WebAuthnStore) LoginBegin(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	wa, err := waFromRequest(c)
 	if err != nil {
-		response.Fail(c, response.Internal().Wrap(err))
+		response.Fail(c, response.BadRequest("auth.passkey_origin_invalid"))
 		return
 	}
 	assertion, session, err := wa.BeginDiscoverableLogin(
@@ -218,6 +246,9 @@ func (w *WebAuthnStore) LoginBegin(c *gin.Context) {
 
 // LoginFinish POST /auth/webauthn/login/finish。
 func (w *WebAuthnStore) LoginFinish(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	var in struct {
 		ChallengeID string          `json:"challengeId"`
 		Credential  json.RawMessage `json:"credential"`
@@ -239,7 +270,7 @@ func (w *WebAuthnStore) LoginFinish(c *gin.Context) {
 	}
 	wa, err := waFromRequest(c)
 	if err != nil {
-		response.Fail(c, response.Internal().Wrap(err))
+		response.Fail(c, response.BadRequest("auth.passkey_origin_invalid"))
 		return
 	}
 	parsed, err := protocol.ParseCredentialRequestResponseBody(strings.NewReader(string(in.Credential)))
@@ -320,6 +351,9 @@ func (w *WebAuthnStore) LoginFinish(c *gin.Context) {
 
 // RegisterBegin POST /auth/webauthn/register/begin：为当前登录用户下发凭据注册挑战。
 func (w *WebAuthnStore) RegisterBegin(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	cl := ClaimsFromContext(c.Request.Context())
 	if cl == nil {
 		response.Fail(c, response.Unauthorized("error.unauthorized"))
@@ -337,7 +371,7 @@ func (w *WebAuthnStore) RegisterBegin(c *gin.Context) {
 	}
 	wa, err := waFromRequest(c)
 	if err != nil {
-		response.Fail(c, response.Internal().Wrap(err))
+		response.Fail(c, response.BadRequest("auth.passkey_origin_invalid"))
 		return
 	}
 	allCreds, err := w.credentialsOf(c.Request.Context(), u.ID)
@@ -375,6 +409,9 @@ func (w *WebAuthnStore) RegisterBegin(c *gin.Context) {
 
 // RegisterFinish POST /auth/webauthn/register/finish。
 func (w *WebAuthnStore) RegisterFinish(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	var in struct {
 		ChallengeID string          `json:"challengeId"`
 		Name        string          `json:"name"`
@@ -404,7 +441,7 @@ func (w *WebAuthnStore) RegisterFinish(c *gin.Context) {
 	}
 	wa, err := waFromRequest(c)
 	if err != nil {
-		response.Fail(c, response.Internal().Wrap(err))
+		response.Fail(c, response.BadRequest("auth.passkey_origin_invalid"))
 		return
 	}
 	p := w.Svc.Provider()
@@ -438,16 +475,16 @@ func (w *WebAuthnStore) RegisterFinish(c *gin.Context) {
 		transport = append(transport, string(t))
 	}
 	row := WebAuthnCredential{
-		ID:            base64.RawURLEncoding.EncodeToString(cred.ID),
-		TenantID:      int64(u.TenantID),
-		UserID:        u.ID,
-		Name:          name,
-		PublicKey:     cred.PublicKey,
-		Attestation:   cred.AttestationType,
-		Transports:    strings.Join(transport, ","),
-		SignCount:     cred.Authenticator.SignCount,
-		LastUsedAt:    nil,
-		CreatedAt:     time.Now().UTC(),
+		ID:          base64.RawURLEncoding.EncodeToString(cred.ID),
+		TenantID:    int64(u.TenantID),
+		UserID:      u.ID,
+		Name:        name,
+		PublicKey:   cred.PublicKey,
+		Attestation: cred.AttestationType,
+		Transports:  strings.Join(transport, ","),
+		SignCount:   cred.Authenticator.SignCount,
+		LastUsedAt:  nil,
+		CreatedAt:   time.Now().UTC(),
 	}
 	if err := w.DB.WithContext(ctx).Create(&row).Error; err != nil {
 		response.Fail(c, err)
@@ -458,6 +495,9 @@ func (w *WebAuthnStore) RegisterFinish(c *gin.Context) {
 
 // List GET /auth/webauthn/credentials。
 func (w *WebAuthnStore) List(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	cl := ClaimsFromContext(c.Request.Context())
 	if cl == nil {
 		response.Fail(c, response.Unauthorized("error.unauthorized"))
@@ -479,6 +519,9 @@ func (w *WebAuthnStore) List(c *gin.Context) {
 
 // Delete DELETE /auth/webauthn/credentials/:id：只允许删本人的凭据。
 func (w *WebAuthnStore) Delete(c *gin.Context) {
+	if !w.requireEnabled(c) {
+		return
+	}
 	cl := ClaimsFromContext(c.Request.Context())
 	if cl == nil {
 		response.Fail(c, response.Unauthorized("error.unauthorized"))
@@ -497,4 +540,3 @@ func (w *WebAuthnStore) Delete(c *gin.Context) {
 	}
 	response.OK(c, gin.H{"deleted": true})
 }
- 

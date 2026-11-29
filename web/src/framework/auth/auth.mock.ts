@@ -1,5 +1,5 @@
 import { defineMock, mockError, type MockContext } from '@/framework/request/mock'
-import { getCaptchaEnabled, getSecurity } from '@/framework/modules/settings/settings.mock'
+import { getCaptchaEnabled, getPasskeyEnabled, getSecurity } from '@/framework/modules/settings/settings.mock'
 import { DEMO_TENANT_ID } from '@/framework/modules/tenant/tenant.mock'
 import type { AuthUser } from './types'
 
@@ -320,6 +320,10 @@ function session(u: AuthUser & { password?: string; phone?: string }) {
   return { challenge: { id, methods: ['totp', 'recovery'], expiresIn: CHALLENGE_TTL_SEC } }
 }
 
+function requirePasskey() {
+  if (!getPasskeyEnabled()) mockError(403, '通行密钥功能未启用')
+}
+
 defineMock([
   {
     method: 'GET',
@@ -550,38 +554,64 @@ defineMock([
   {
     method: 'POST',
     url: '/auth/webauthn/login/begin',
-    handler: () => ({
-      challengeId: 'mock-webauthn-challenge',
-      options: { publicKey: { challenge: 'bW9ja19jaGFsbGVuZ2VfMzJieXRlcw', rpId: 'localhost', timeout: 120000, userVerification: 'preferred' } },
-    }),
+    handler: () => {
+      requirePasskey()
+      return {
+        challengeId: 'mock-webauthn-challenge',
+        options: { publicKey: { challenge: 'bW9ja19jaGFsbGVuZ2VfMzJieXRlcw', rpId: 'localhost', timeout: 120000, userVerification: 'preferred' } },
+      }
+    },
   },
-  { method: 'POST', url: '/auth/webauthn/login/finish', handler: () => mockError(400, '通行密钥校验未通过') },
+  {
+    method: 'POST',
+    url: '/auth/webauthn/login/finish',
+    handler: () => {
+      requirePasskey()
+      return mockError(400, '通行密钥校验未通过')
+    },
+  },
   {
     method: 'POST',
     url: '/auth/webauthn/register/begin',
-    handler: () => ({
-      challengeId: 'mock-webauthn-register',
-      options: {
-        publicKey: {
-          challenge: 'bW9ja19yZWdpc3Rlcl9jaGFsbGVuZ2U', rp: { name: 'NexAdmin', id: 'localhost' },
-          user: { id: 'AGFm', name: 'admin', displayName: '超级管理员' },
-          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-          timeout: 120000, authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none',
+    handler: () => {
+      requirePasskey()
+      return {
+        challengeId: 'mock-webauthn-register',
+        options: {
+          publicKey: {
+            challenge: 'bW9ja19yZWdpc3Rlcl9jaGFsbGVuZ2U', rp: { name: 'NexAdmin', id: 'localhost' },
+            user: { id: 'AGFm', name: 'admin', displayName: '超级管理员' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            timeout: 120000, authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none',
+          },
         },
-      },
-    }),
+      }
+    },
   },
   {
     method: 'POST',
     url: '/auth/webauthn/register/finish',
-    handler: ({ body }) => ({ id: 'mock-passkey-1', name: body?.name || '通行密钥', createdAt: new Date().toISOString() }),
+    handler: ({ body }) => {
+      requirePasskey()
+      return { id: 'mock-passkey-1', name: body?.name || '通行密钥', createdAt: new Date().toISOString() }
+    },
   },
   {
     method: 'GET',
     url: '/auth/webauthn/credentials',
-    handler: () => [{ id: 'mock-passkey-1', name: '开发机指纹', lastUsedAt: null, createdAt: '2026-11-28T00:00:00Z' }],
+    handler: () => {
+      requirePasskey()
+      return [{ id: 'mock-passkey-1', name: '开发机指纹', lastUsedAt: null, createdAt: '2026-11-28T00:00:00Z' }]
+    },
   },
-  { method: 'DELETE', url: '/auth/webauthn/credentials/:id', handler: () => ({ deleted: true }) },
+  {
+    method: 'DELETE',
+    url: '/auth/webauthn/credentials/:id',
+    handler: () => {
+      requirePasskey()
+      return { deleted: true }
+    },
+  },
   {
     method: 'GET',
     url: '/auth/methods',
@@ -590,6 +620,7 @@ defineMock([
       forgotEnabled: true,
       forgotChannels: ['email', 'phone'],
       registerEnabled: true,
+      passkeyEnabled: getPasskeyEnabled(),
       // 与设置页「登录安全」的验证码总开关同源（出厂开启）
       captchaEnabled: getCaptchaEnabled(),
       providers: [

@@ -240,7 +240,7 @@
     "useOtpCode": "Use the verification code",
     "passkeyButton": "Sign in with a passkey",
     "passkeyBusy": "Waiting for passkey verification…",
-    "passkeyFailed": "Passkey sign-in did not complete",
+    "passkeyFailed": "Passkey verification failed. Make sure a passkey is registered and try again.",
     "passkeyUnsupported": "This browser or device does not support passkeys"
   },
   "error": {

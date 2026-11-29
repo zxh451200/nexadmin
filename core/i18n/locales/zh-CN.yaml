@@ -44,6 +44,8 @@ auth:
   captcha_invalid: 验证码错误或已过期
   login_denied: 登录被拒绝
   passkey_verify_failed: "通行密钥校验未通过"
+  passkey_origin_invalid: "通行密钥需通过 localhost 或域名访问，不能使用 IP 地址；公网部署还需使用 HTTPS"
+  passkey_disabled: "通行密钥功能未启用"
   passkey_challenge_invalid: "通行密钥挑战已失效，请重试"
   passkey_cloned: "该通行密钥疑似被克隆，已拒绝登录；请删除后重新绑定"
   challenge_invalid: 验证已失效，请重新登录

@@ -110,6 +110,24 @@ func LoginMethods(ctx context.Context, fallback []string) []string {
 	return fallback
 }
 
+var passkeyEnabledSource atomic.Value // func(context.Context) bool
+
+func SetPasskeyEnabledSource(fn func(context.Context) bool) {
+	if fn == nil {
+		passkeyEnabledSource.Store((func(context.Context) bool)(nil))
+		return
+	}
+	passkeyEnabledSource.Store(fn)
+}
+
+// PasskeyEnabled 返回通行密钥运行时开关；未注入时使用配置兜底值。
+func PasskeyEnabled(ctx context.Context, fallback bool) bool {
+	if fn, ok := passkeyEnabledSource.Load().(func(context.Context) bool); ok && fn != nil {
+		return fn(ctx)
+	}
+	return fallback
+}
+
 var oauthProxySource atomic.Value // func(context.Context) (string, bool)
 
 // SetOAuthProxySource 注入 / 清除第三方登录出站代理的运行时源；传 nil 清除。

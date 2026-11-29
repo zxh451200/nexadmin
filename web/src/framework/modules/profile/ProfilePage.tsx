@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
+import type { AuthMethods } from '@/framework/auth/types'
+import { passkeySupported } from '@/framework/auth/webauthn'
+import { api } from '@/framework/request/http'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/framework/ui/tabs'
 import { BasicTab } from './BasicTab'
@@ -28,21 +32,36 @@ const SELF_SURFACED = new Set<string>(['sessions', 'tokens', 'bindings', 'passke
 
 export default function ProfilePage() {
   const { t } = useTranslation()
-  const [params] = useSearchParams() // 第三方绑定完成后以 ?tab=bindings 回到「账号绑定」
-  const tab = TABS.find((x) => x.key === params.get('tab'))?.key ?? 'basic'
+  const [params, setParams] = useSearchParams() // 第三方绑定完成后以 ?tab=bindings 回到「账号绑定」
+  const { data: methods } = useQuery({
+    queryKey: ['auth', 'methods'],
+    queryFn: () => api.get<AuthMethods>('/auth/methods', undefined, { silent: true }),
+    staleTime: 60_000,
+  })
+  const passkeyAvailable = methods?.passkeyEnabled === true && passkeySupported()
+  const tabs = TABS.filter(({ key }) => key !== 'passkey' || passkeyAvailable)
+  const tab = tabs.find((x) => x.key === params.get('tab'))?.key ?? 'basic'
   return (
     <PageContainer>
       <PageHeader title={t('profile.menu')} description={t('profile.description')} />
-      <Tabs defaultValue={tab} className="w-full">
+      <Tabs
+        value={tab}
+        onValueChange={(next) => {
+          const nextParams = new URLSearchParams(params)
+          nextParams.set('tab', next)
+          setParams(nextParams, { replace: true })
+        }}
+        className="w-full"
+      >
         <TabsList className="h-auto w-full flex-wrap overflow-visible md:w-fit">
-          {TABS.map(({ key }) => (
+          {tabs.map(({ key }) => (
             // 手机端紧凑 chips：自然宽度换行，不撑满整行；桌面回到全局分段口径
             <TabsTrigger key={key} value={key} className="min-h-8 px-2.5 py-1 text-xs md:flex-none md:px-3.5 md:text-sm">
               {t(`profile.tab.${key}`)}
             </TabsTrigger>
           ))}
         </TabsList>
-        {TABS.map(({ key, Comp }) => (
+        {tabs.map(({ key, Comp }) => (
           // 列表/绑定类 tab 自己就是一张卡（表格/行列表），外面不再套框——套两层正是这里的问题；
           // 表单类 tab 没有自己的容器，由 TabsContent 提供那张卡。
           <TabsContent

@@ -48,6 +48,7 @@ auth:
   single_session: false     # true = 同一用户只保留最后一次登录，旧 access/refresh token 会立即失效
   allow_register: false     # 自助注册的兜底值：运行时真源是后台「参数设置」的 user.register_enabled（默认关闭，改完即时生效），仅该参数行缺失时读本项。账号密码注册强制图形验证码 + IP 限流；开启后注册页同时出现第三方「快捷注册」（同一开关、同一 IP 额度口径）；两条通道都进当前租户并受套餐用户数上限约束
   register_roles: []        # 注册用户默认挂的角色码（当前租户内解析，如 [guest]）；账号密码注册与快捷注册共用；空 = 不挂角色，注册后待管理员分配权限
+  passkey_enabled: false    # 通行密钥（WebAuthn）兜底开关，默认关闭；后台「设置 → 登录方式」保存后以设置页为准。仅 HTTPS 域名或 localhost 可用
   # 第三方快捷登录（OAuth2 授权码流程）。没配置的不显示；缺 client_id / client_secret / redirect_uris 视为未配置。
   # 后台「设置 → 登录方式」同样能配（开关、凭据、回调地址、匹配规则、代理），那份是运行时数据源、保存即生效；
   # 这里退为回退与种子：设置页没保存过的 provider 按本文件走，设置页里留空的字段也按本文件（含 ${ENV}）。

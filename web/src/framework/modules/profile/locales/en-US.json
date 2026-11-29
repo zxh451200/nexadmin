@@ -186,7 +186,6 @@
       "registering": "Waiting for passkey verification…",
       "registered": "Passkey registered",
       "failed": "Passkey registration did not complete",
-      "unsupported": "This browser or device does not support passkeys (HTTPS or localhost required).",
       "empty": "No passkeys registered yet",
       "lastUsed": "Last used {{time}}",
       "neverUsed": "Never used",

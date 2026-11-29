@@ -44,6 +44,8 @@ auth:
   captcha_invalid: Incorrect or expired verification code
   login_denied: Sign-in is not allowed
   passkey_verify_failed: "Passkey verification failed."
+  passkey_origin_invalid: "Passkeys require access via localhost or a domain name, not an IP address; public deployments also require HTTPS."
+  passkey_disabled: "Passkeys are disabled."
   passkey_challenge_invalid: "The passkey challenge has expired. Try again."
   passkey_cloned: "This passkey may have been cloned; sign-in was denied. Remove it and register again."
   challenge_invalid: Verification expired. Please sign in again

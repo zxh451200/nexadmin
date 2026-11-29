@@ -73,6 +73,7 @@ export type ProviderKey = (typeof PROVIDER_KEYS)[number]
 export interface AuthSettings {
   account: boolean
   phone: boolean
+  passkey: boolean
   providers: Record<ProviderKey, OAuthProvider>
   matchBy: 'phone' | 'email' | 'employeeNo'
   autoCreate: boolean
@@ -186,7 +187,10 @@ export function useSaveSection() {
   return useMutation({
     mutationFn: ({ section, body }: { section: SectionKey; body: AllSettings[SectionKey] }) =>
       api.put<AllSettings[SectionKey]>(`/settings/${section}`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: (_data, { section }) => {
+      void qc.invalidateQueries({ queryKey: KEY })
+      if (section === 'auth') void qc.invalidateQueries({ queryKey: ['auth', 'methods'] })
+    },
   })
 }
 

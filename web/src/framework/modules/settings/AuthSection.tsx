@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { KeyRound, Smartphone } from 'lucide-react'
+import { Fingerprint, KeyRound, Smartphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
@@ -96,6 +96,7 @@ function authSchema(required: string) {
     .object({
       account: z.boolean(),
       phone: z.boolean(),
+      passkey: z.boolean(),
       providers: z.object({
         wecom: providerSchema,
         dingtalk: providerSchema,
@@ -166,6 +167,14 @@ function AuthFields({ form }: { form: AuthForm }) {
             icon={<Smartphone className="size-[18px]" />}
             enabled={form.watch('phone')}
             label={t('settings.auth.phone')}
+          />
+          <MethodRow
+            control={form.control}
+            name="passkey"
+            icon={<Fingerprint className="size-[18px]" />}
+            enabled={form.watch('passkey')}
+            label={t('settings.auth.passkey')}
+            description={t('settings.auth.passkeyHint')}
           />
         </div>
       </fieldset>

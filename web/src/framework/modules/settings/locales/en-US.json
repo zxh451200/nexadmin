@@ -124,10 +124,12 @@
     },
     "auth": {
       "title": "Sign-in methods",
-      "description": "Account, phone and third-party sign-in",
+      "description": "Account, phone, passkey and third-party sign-in",
       "basicMethods": "Basic methods",
       "account": "Username and password",
       "phone": "Phone verification code",
+      "passkey": "Passkeys",
+      "passkeyHint": "Sign in with device biometrics or a security key; requires HTTPS on a domain name or localhost, and users must register a passkey in their profile",
       "thirdParty": "Third-party sign-in",
       "thirdPartyHint": "Fill in the app credentials and redirect URI after enabling; changes apply on save",
       "providers": {

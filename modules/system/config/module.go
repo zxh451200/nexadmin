@@ -74,11 +74,15 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 	// 保存后下一次请求即生效。没保存过的项（或找不到库）回退 config.yaml——见 auth_runtime.go。
 	auth.SetProviderOverrideSource(svc.providerOverrides)
 	auth.SetLoginMethodsSource(svc.loginMethods)
+	auth.SetPasskeyEnabledSource(func(ctx context.Context) bool {
+		return svc.passkeyEnabled(ctx, d.Config.Auth.PasskeyEnabled)
+	})
 	auth.SetOAuthProxySource(svc.oauthProxy)
 	if d.OnClose != nil {
 		d.OnClose(func() {
 			auth.SetProviderOverrideSource(nil)
 			auth.SetLoginMethodsSource(nil)
+			auth.SetPasskeyEnabledSource(nil)
 			auth.SetOAuthProxySource(nil)
 		})
 	}

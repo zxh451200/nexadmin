@@ -322,8 +322,9 @@ type Auth struct {
 	RefreshTTL    time.Duration  `mapstructure:"refresh_ttl"`
 	// 自助注册（POST /auth/register）：默认关闭。开启后登录页出现注册入口，
 	// 注册强制图形验证码并受 IP 限流，建号走与手工创建相同的租户额度检查。
-	AllowRegister bool     `mapstructure:"allow_register"`
-	RegisterRoles []string `mapstructure:"register_roles"` // 注册用户默认挂的角色码（在当前租户内解析）；空 = 不挂角色，待管理员分配
+	AllowRegister  bool     `mapstructure:"allow_register"`
+	RegisterRoles  []string `mapstructure:"register_roles"`  // 注册用户默认挂的角色码（在当前租户内解析）；空 = 不挂角色，待管理员分配
+	PasskeyEnabled bool     `mapstructure:"passkey_enabled"` // 通行密钥总开关，默认关闭；设置页保存后优先于本项
 }
 
 // DefaultLanguage 返回默认语言码。

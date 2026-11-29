@@ -25,7 +25,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      // WebAuthn 从 Host 推导 RP/origin，代理必须保留浏览器访问的主机名。
+      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false },
       // WebSocket hub（实时通知/IM）：不转发的话 dev 下 WS 握手永远失败，IM 等实时页全靠 SSE 兜底。
       '/ws': { target: 'http://127.0.0.1:8080', ws: true, changeOrigin: true },
       // 官网插件资源（上传媒体 /website-assets/media/<id>、主题静态资源）注册在后端根路径，

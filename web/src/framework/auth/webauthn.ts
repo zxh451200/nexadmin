@@ -3,7 +3,11 @@
 // 直接取自后端返回的 options.publicKey（协议库已按 WebAuthn L3 形状下发）。
 
 export function passkeySupported(): boolean {
-  return typeof window !== 'undefined' && !!window.PublicKeyCredential
+  if (typeof window === 'undefined' || !window.isSecureContext || !window.PublicKeyCredential) return false
+  const host = window.location.hostname.replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  if (!host || host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false
+  return true
 }
 
 function pad(s: string): string {
@@ -21,7 +25,7 @@ export function bufToB64url(b: ArrayBuffer): string {
   const bytes = new Uint8Array(b)
   let bin = ''
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
-  return btoa(bin).replace(/\+/g, '-').replace(/_/g, '/').replace(/=+$/, '')
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 interface WebAuthnResponseMap {

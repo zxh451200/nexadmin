@@ -124,10 +124,12 @@
     },
     "auth": {
       "title": "登录方式",
-      "description": "账号登录、手机号登录与第三方登录",
+      "description": "账号登录、手机号登录、通行密钥与第三方登录",
       "basicMethods": "基础登录方式",
       "account": "账号密码",
       "phone": "手机号验证码",
+      "passkey": "通行密钥",
+      "passkeyHint": "使用设备生物识别或安全密钥登录；需通过 HTTPS 域名或 localhost 访问，用户在个人中心绑定后可用",
       "thirdParty": "第三方登录",
       "thirdPartyHint": "开启后填写应用凭据与回调地址，保存即生效",
       "providers": {

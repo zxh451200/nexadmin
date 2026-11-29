@@ -186,7 +186,6 @@
       "registering": "等待通行密钥验证…",
       "registered": "通行密钥已绑定",
       "failed": "通行密钥绑定未完成",
-      "unsupported": "当前浏览器或设备不支持通行密钥（需要 HTTPS 或 localhost）。",
       "empty": "还没有绑定通行密钥",
       "lastUsed": "上次使用 {{time}}",
       "neverUsed": "从未使用",

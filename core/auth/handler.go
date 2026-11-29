@@ -415,9 +415,10 @@ func (h *Handler) Methods(c *gin.Context) {
 		"methods": methods, "providers": providers,
 		// 注册页「快捷注册」可用的 provider：开放自助注册时与 providers 相同，否则为空
 		"registerProviders": registerProviders,
-		"forgotEnabled": len(forgotChannels) > 0, "forgotChannels": forgotChannels,
+		"forgotEnabled":     len(forgotChannels) > 0, "forgotChannels": forgotChannels,
 		// 运行时开关（设置页「参数设置」的 user.register_enabled，默认关闭），与 /auth/register 的闸门同源
 		"registerEnabled": registerEnabled,
+		"passkeyEnabled":  h.WA != nil && h.WA.available(c),
 		// 验证码总开关（设置页「安全与登录 → 登录安全」，出厂开启）：前端据此决定登录、注册、
 		// 短信验证码是否出验证码区；关闭后这三条链路都不再使用验证码
 		"captchaEnabled": CaptchaEnabled(c.Request.Context()),

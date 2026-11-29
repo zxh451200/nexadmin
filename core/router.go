@@ -290,7 +290,10 @@ func (a *App) buildFull() (*gin.Engine, error) {
 	nf := notify.New(cfg, ch, a.log)
 	a.addCloser(nf.Close)
 	h := &auth.Handler{Svc: svc, Cfg: cfg, ForgotEnabled: nf.MailConfigured,
-		WA: &auth.WebAuthnStore{DB: db, Svc: svc, Log: a.log.Named("webauthn")}}
+		WA: &auth.WebAuthnStore{
+			DB: db, Svc: svc, Log: a.log.Named("webauthn"),
+			Enabled: func(ctx context.Context) bool { return auth.PasskeyEnabled(ctx, cfg.Auth.PasskeyEnabled) },
+		}}
 	rl := func(rule string, key middleware.KeyFunc) gin.HandlerFunc {
 		return middleware.RateLimitRule(ch, a.log, cfg.RateLimit, rule, key)
 	}
