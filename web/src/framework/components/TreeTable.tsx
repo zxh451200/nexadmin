@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronRight, ChevronUp, Info, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Info, Loader2, MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, type Modifier } from '@dnd-kit/core'
@@ -22,6 +22,7 @@ import { DragChip, SortableHandle, SortableItem } from './table/SortableItem'
 import { alignClass, renderCell, type Column } from './table/types'
 import { useColumnSettings } from './table/use-column-settings'
 import { pointerFirstCollision, useDragCursor, useEdgeAutoScroll, useSortableSensors } from './table/use-sortable-sensors'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/framework/ui/dropdown-menu'
 
 export interface TreeTableProps<T extends { id: string; children?: T[] }> {
   columns: Column<T>[]
@@ -1040,11 +1041,9 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
                       label={t('dataTable.selectRow')}
                     />
                   ) : null}
-                  {/* 顺序跟桌面表格一致：箭头（叶子是等宽空位）在前、把手贴着标题。
-                      卡片里把手常显（不挂 drag-handle-quiet），叶子行那个 36px 空位要是在把手
-                      后面，就等于在把手和标题之间硬生生空出一截；卡片本身窄，这截空档更显眼。 */}
+                  {/* 卡片布局用更多菜单里的上移/下移，避免把手与排序按钮重复。 */}
                   {renderToggle(node, true)}
-                  {onReorder ? (
+                  {onReorder && !isMobile ? (
                     <span className="inline-flex" onKeyDown={(e) => onRowKeyDown(e, node.id)}>
                       <SortableHandle />
                     </span>
@@ -1054,32 +1053,32 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
               actions={
                 onReorder ? (
                   <>
-                    {/* 移动端的显式上/下移：长按拖拽在触屏上发现性差、滚动又容易误取消，
-                        一对相邻兄弟互换的按钮是最稳的兜底（与 Alt+方向键同一套 nudge 逻辑）。
-                        放在底部操作行而不是把手旁竖堆——竖堆会把卡片撑高一截。 */}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      disabled={index <= 0}
-                      aria-label={t('dataTable.moveUp')}
-                      onClick={() => void nudgeRow(node.id, -1)}
-                    >
-                      <ChevronUp className="size-4" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      disabled={index >= nodes.length - 1}
-                      aria-label={t('dataTable.moveDown')}
-                      onClick={() => void nudgeRow(node.id, 1)}
-                    >
-                      <ChevronDown className="size-4" aria-hidden="true" />
-                    </Button>
-                    {rowActions ? rowActions(node) : null}
+                    {rowActions ? <div className="flex items-center gap-1 [&>button]:size-10">{rowActions(node)}</div> : null}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" className="size-10" aria-label={t('common.more')}>
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-40">
+                        <DropdownMenuItem
+                          disabled={index <= 0}
+                          className="min-h-11 md:min-h-9"
+                          onSelect={() => void nudgeRow(node.id, -1)}
+                        >
+                          <ChevronUp aria-hidden="true" />
+                          {t('dataTable.moveUp')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={index >= nodes.length - 1}
+                          className="min-h-11 md:min-h-9"
+                          onSelect={() => void nudgeRow(node.id, 1)}
+                        >
+                          <ChevronDown aria-hidden="true" />
+                          {t('dataTable.moveDown')}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </>
                 ) : (
                   rowActions?.(node)
