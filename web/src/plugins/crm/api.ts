@@ -2,7 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, http } from '@/framework/request/http'
 import type { Page, PageQuery } from '@/framework/request/types'
 
-// 客户主数据 + 线索/商机台账（收敛方案第 3 步最小骨架）。
+// 客户主数据 + 线索/商机台账：列表筛选、详情、联系人/跟进、公海、查重与合并、
+// 标签与批量操作、自定义字段、导入导出——与 plugins/crm 后端 40 条路由一一对应。
 export type CustomerStatus = 'active' | 'inactive'
 /** 客户是自然人还是单位：决定哪一组身份字段有值（个人=国籍+证件，企业=信用代码+行业+地址）。 */
 export type CustomerType = 'person' | 'company'

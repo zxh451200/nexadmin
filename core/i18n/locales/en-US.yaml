@@ -43,6 +43,9 @@ auth:
   invalid_credentials: Incorrect username or password
   captcha_invalid: Incorrect or expired verification code
   login_denied: Sign-in is not allowed
+  passkey_verify_failed: "Passkey verification failed."
+  passkey_challenge_invalid: "The passkey challenge has expired. Try again."
+  passkey_cloned: "This passkey may have been cloned; sign-in was denied. Remove it and register again."
   challenge_invalid: Verification expired. Please sign in again
   verify_failed: Verification failed. Please try again
   provider:
@@ -102,6 +105,7 @@ role:
   remark_too_long: "The remark must be at most 500 characters."
   status_invalid: "Invalid status."
   datascope_invalid: "Invalid data scope."
+  scope_rule_invalid: "Invalid row-level rule expression: %s"
   dept_invalid: "Invalid department ID."
   code_exists: "The role code already exists."
   builtin_code_immutable: "Built-in roles cannot have their code changed or be disabled."
@@ -518,6 +522,7 @@ user:
   phone_invalid: "Invalid phone number format."
   email_invalid: "Invalid email format."
   export_center_disabled: "Export center is not enabled."
+  export_format_unsupported: "Unsupported export format. Choose xlsx or csv."
   too_many_attempts: "Too many attempts. Please try again later."
   oauth_failed: "Third-party sign-in failed. Please try again."
   oauth_already_bound: "This third-party account is already linked to another user, or you have already linked this provider."
@@ -683,6 +688,7 @@ profile:
   password_length: "The password must be 1-72 bytes long."
   last_login_method: "This is your only sign-in method. Set a password or bind another account before unbinding."
   phone_taken: "This phone number is already bound to another account."
+  email_taken: "This email is already bound to another account."
 openapi:
   invalid_id: "Invalid ID."
   token_manage_forbidden: "Access tokens cannot manage access tokens."

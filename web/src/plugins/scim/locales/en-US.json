@@ -8,7 +8,20 @@
     "revoke": "Revoke",
     "revokeConfirm": "Revoke token \"{{name}}\"? Integrations using it stop working immediately and this cannot be undone.",
     "columns": { "name": "Name", "createdAt": "Created", "lastUsed": "Last used", "revoked": "Revoked", "actions": "Actions" },
+    "active": "Active",
+    "never": "Never used",
     "empty": "No data",
+    "connection": {
+      "title": "Connection info",
+      "description": "Fill the following into your identity provider's (Entra ID / Okta etc.) SCIM provisioning settings.",
+      "baseUrl": "SCIM base URL",
+      "copy": "Copy base URL",
+      "copied": "Copied",
+      "auth": "Authentication",
+      "authValue": "Authorization: Bearer <Token>",
+      "probe": "Connectivity probe",
+      "hint": "Supports full CRUD and PATCH on Users / Groups; attribute mapping is configured on the IdP side. Revoking a token only affects integrations using it."
+    },
     "btn": { "token": "Manage SCIM tokens" }
   }
 }

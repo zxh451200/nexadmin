@@ -8,7 +8,20 @@
     "revoke": "撤销",
     "revokeConfirm": "确定撤销 Token「{{name}}」吗？使用它的集成会立即失效，且无法恢复。",
     "columns": { "name": "名称", "createdAt": "创建时间", "lastUsed": "最后使用", "revoked": "已撤销", "actions": "操作" },
+    "active": "正常",
+    "never": "从未使用",
     "empty": "暂无数据",
+    "connection": {
+      "title": "接入信息",
+      "description": "在企业身份平台（Entra ID / Okta 等）的 SCIM 供应配置里填写以下信息。",
+      "baseUrl": "SCIM Base URL",
+      "copy": "复制 Base URL",
+      "copied": "已复制",
+      "auth": "鉴权方式",
+      "authValue": "Authorization: Bearer <Token>",
+      "probe": "连通性探测",
+      "hint": "支持 Users / Groups 的增删改查与 PATCH，属性映射由 IdP 侧配置；撤销某个 Token 只影响使用它的集成。"
+    },
     "btn": { "token": "管理 SCIM Token" }
   }
 }
