@@ -281,6 +281,7 @@ export default function UserPage() {
         }
         columns={columns}
         data={list.data?.list ?? []}
+        mobileDense
         rowKey="id"
         loading={list.isLoading}
         isError={list.isError}
