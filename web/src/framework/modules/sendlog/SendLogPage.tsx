@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eraser, Trash2 } from 'lucide-react'
+import { Eraser, Eye, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
@@ -7,8 +7,8 @@ import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { pageAfterDelete } from '@/framework/hooks/page-fallback'
 import { useHeaderSort } from '@/framework/hooks/use-header-sort'
 import { DataTable } from '@/framework/components/DataTable'
-import { DetailAction } from '@/framework/components/DetailAction'
 import { DateRangePicker, type DateRangeValue } from '@/framework/components/DateRangePicker'
+import { RowActions } from '@/framework/components/RowActions'
 import { FilterBar } from '@/framework/components/FilterBar'
 import { OptionPicker } from '@/framework/components/OptionPicker'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
@@ -104,12 +104,18 @@ export default function SendLogPage() {
       title: t('sendlog.col.scene'),
       sortKey: 'scene',
       mobile: 'sub',
-      render: (r) => t(`sendlog.scene.${r.scene}`, { defaultValue: r.scene }),
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span>{t(`sendlog.scene.${r.scene}`, { defaultValue: r.scene })}</span>
+          <Badge variant={STATUS_VARIANT[r.status]} className="md:hidden">{t(`sendlog.status.${r.status}`)}</Badge>
+        </span>
+      ),
     },
-    { key: 'recipient', title: t('sendlog.col.recipient'), render: (r) => <span className="num">{r.recipient || '-'}</span> },
+    { key: 'recipient', title: t('sendlog.col.recipient'), mobile: 'sub', render: (r) => <span className="num text-xs">{r.recipient || '-'}</span> },
     {
       key: 'subject',
       title: t('sendlog.col.subject'),
+      mobile: 'hidden',
       render: (r) =>
         r.subject ? (
           <span className="block max-w-xs truncate" title={r.subject}>
@@ -122,11 +128,13 @@ export default function SendLogPage() {
     {
       key: 'status',
       title: t('sendlog.col.status'),
+      mobile: 'hidden',
       render: (r) => <Badge variant={STATUS_VARIANT[r.status]}>{t(`sendlog.status.${r.status}`)}</Badge>,
     },
     {
       key: 'error',
       title: t('sendlog.col.error'),
+      mobile: 'hidden',
       render: (r) =>
         r.error ? (
           <span className="block max-w-xs truncate text-muted-foreground" title={r.error}>
@@ -136,8 +144,8 @@ export default function SendLogPage() {
           <span className="text-muted-foreground">-</span>
         ),
     },
-    { key: 'durationMs', title: t('sendlog.col.duration'), align: 'end', sortKey: 'duration_ms', render: (r) => <span className="num">{r.durationMs} ms</span> },
-    { key: 'createdAt', title: t('sendlog.col.time'), sortKey: 'created_at', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span> },
+    { key: 'durationMs', title: t('sendlog.col.duration'), align: 'end', sortKey: 'duration_ms', mobile: 'hidden', render: (r) => <span className="num">{r.durationMs} ms</span> },
+    { key: 'createdAt', title: t('sendlog.col.time'), sortKey: 'created_at', mobile: 'hidden', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span> },
   ]
 
   return (
@@ -179,6 +187,7 @@ export default function SendLogPage() {
           </Can>
         }
         columns={columns}
+        mobileDense
         data={data?.list ?? []}
         rowKey="id"
         loading={isLoading}
@@ -188,7 +197,7 @@ export default function SendLogPage() {
         hasFilters={hasActiveFilterValues(toQuery(applied))}
         columnSettingsKey="sendlog"
         onRowClick={setDetail}
-        rowActions={(l) => <DetailAction onClick={() => setDetail(l)} />}
+        rowActions={(l) => <RowActions actions={[{ key: 'detail', label: t('common.detail'), icon: <Eye aria-hidden="true" />, onSelect: () => setDetail(l) }]} primaryKey="detail" />}
         selection={{ selected, onChange: setSelected }}
         batchActions={(ids) => (
           <Can perm="sendlog:delete">

@@ -14,6 +14,7 @@ import { TreeTable } from '@/framework/components/TreeTable'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import type { Column } from '@/framework/components/table/types'
 import { Button } from '@/framework/ui/button'
+import { DropdownMenuItem } from '@/framework/ui/dropdown-menu'
 import { collectSubtreeIds, countDescendants, useDeleteMenu, useDeleteMenus, useMenuTree, useMoveMenu, useSortMenus, type SysMenu } from './api'
 import { MenuFormDialog } from './MenuFormDialog'
 
@@ -117,12 +118,35 @@ export default function MenuPage() {
         )
       },
     },
-    { key: 'type', title: t('sysMenu.col.type'), mobile: 'sub', render: (r) => <DictTag dict="menu_type" value={r.type} /> },
-    { key: 'perm', title: t('sysMenu.col.perm'), render: (r) => <span className="block max-w-[14rem] truncate" title={r.perm}>{r.perm}</span> },
-    { key: 'path', title: t('sysMenu.col.path'), render: (r) => <span className="block max-w-[14rem] truncate" title={r.path}>{r.path}</span> },
+    {
+      key: 'type',
+      title: t('sysMenu.col.type'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <DictTag dict="menu_type" value={r.type} />
+          <DictTag dict="sys_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
+    },
+    {
+      key: 'perm',
+      title: t('sysMenu.col.perm'),
+      mobile: 'sub',
+      render: (r) => {
+        const meta = [r.perm, r.path].filter(Boolean).join(' · ')
+        return (
+          <>
+            <span className="hidden max-w-[14rem] truncate md:block" title={r.perm}>{r.perm}</span>
+            <span className="block max-w-[14rem] truncate text-xs md:hidden" title={meta}>{meta || '—'}</span>
+          </>
+        )
+      },
+    },
+    { key: 'path', title: t('sysMenu.col.path'), mobile: 'hidden', render: (r) => <span className="block max-w-[14rem] truncate" title={r.path}>{r.path}</span> },
     // 拖拽可用时排序由拖动承担，再摆一列数字等于两套机制；只在拖拽被筛选禁用时露出来
     ...(canDrag ? [] : [sortColumn]),
-    { key: 'status', title: t('sysMenu.col.status'), render: (r) => <DictTag dict="sys_status" value={r.status} /> },
+    { key: 'status', title: t('sysMenu.col.status'), mobile: 'hidden', render: (r) => <DictTag dict="sys_status" value={r.status} /> },
   ]
 
   return (
@@ -141,6 +165,7 @@ export default function MenuPage() {
         }
         columns={columns}
         data={shown}
+        mobileDense
         loading={isLoading}
         hasFilters={filter.active}
         isError={isError}
@@ -187,6 +212,34 @@ export default function MenuPage() {
             </Can>
           </>
         )}
+        mobileRowMenu={(row) => {
+          const canAdd = row.type !== 'button' && has('menu:create')
+          const canEdit = has('menu:update')
+          const canDelete = has('menu:delete')
+          if (!canAdd && !canEdit && !canDelete) return undefined
+          return (
+            <>
+              {canAdd ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9" disabled={!isPlatform} onSelect={() => openCreate(row.id)}>
+                  <Plus aria-hidden="true" />
+                  {t('sysMenu.action.addChild')}
+                </DropdownMenuItem>
+              ) : null}
+              {canEdit ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9" disabled={!isPlatform} onSelect={() => openEdit(row)}>
+                  <Pencil aria-hidden="true" />
+                  {t('common.edit')}
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9 text-destructive focus:text-destructive" disabled={!isPlatform} onSelect={() => void onDelete(row)}>
+                  <Trash2 aria-hidden="true" />
+                  {t('common.delete')}
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          )
+        }}
       />
       <MenuFormDialog
         open={dialogOpen}

@@ -17,6 +17,7 @@ import { FilterBar } from '@/framework/components/FilterBar'
 import { FormGrid, FormGridFull, FormLayout } from '@/framework/components/FormLayout'
 import { JsonInput } from '@/framework/components/JsonInput'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { SwitchField } from '@/framework/components/SwitchField'
 import { OptionPicker } from '@/framework/components/OptionPicker'
 import { hasActiveFilterValues } from '@/framework/components/table/use-client-filter'
@@ -53,7 +54,7 @@ const empty: FormValues = { name: '', key: '', value: '', type: 'string', isPubl
 export function ParamsSection() {
   const { t } = useTranslation()
   // 这一页写的都是没有 tenant_id 的全局行：非平台调用方只读（后端 core.RequirePlatform() 挡）。
-  const { isPlatform } = usePermission()
+  const { has, isPlatform } = usePermission()
   const confirm = useConfirm()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -155,17 +156,24 @@ export function ParamsSection() {
     {
       key: 'value',
       title: t('sysConfig.value'),
+      mobile: 'sub',
       // 值可能很长（JSON / 白名单），列表里截两行，悬停看全文
       render: (r) => (
-        <span className="num line-clamp-2 max-w-full break-normal [overflow-wrap:anywhere] md:max-w-64" title={r.value}>
-          {r.value}
-        </span>
+        <>
+          <span className="num line-clamp-2 hidden max-w-full break-normal [overflow-wrap:anywhere] md:block md:max-w-64" title={r.value}>
+            {r.value}
+          </span>
+          <span className="num block max-w-[16rem] truncate text-xs md:hidden" title={r.value}>
+            {r.value}
+          </span>
+        </>
       ),
     },
-    { key: 'type', title: t('sysConfig.type'), sortKey: 'type', render: (r) => t(`sysConfig.types.${r.type}`) },
+    { key: 'type', title: t('sysConfig.type'), sortKey: 'type', mobile: 'hidden', render: (r) => t(`sysConfig.types.${r.type}`) },
     {
       key: 'isPublic',
       title: t('sysConfig.isPublic'),
+      mobile: 'hidden',
       render: (r) => <DictTag dict="yes_no" value={r.isPublic ? '1' : '0'} />,
     },
     {
@@ -237,6 +245,7 @@ export function ParamsSection() {
         }
         columns={columns}
         data={data?.list ?? []}
+        mobileDense
         rowKey="id"
         loading={isLoading}
         isError={isError}
@@ -263,20 +272,12 @@ export function ParamsSection() {
             </Button>
           </Can>
         )}
-        rowActions={(row) => (
-          <>
-            <Can perm="config:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} disabled={!isPlatform} onClick={() => openForm(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            <Can perm="config:delete">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} disabled={!isPlatform} onClick={() => remove([row.id])}>
-                <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-              </Button>
-            </Can>
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('config:update')) actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => openForm(row) })
+          if (has('config:delete')) actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => void remove([row.id]), destructive: true })
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <ResponsiveDialog side="right"

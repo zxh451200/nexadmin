@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { DataTable } from '@/framework/components/DataTable'
 import { DictTag } from '@/framework/components/DictTag'
 import { FilterBar } from '@/framework/components/FilterBar'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
+import { RowActions } from '@/framework/components/RowActions'
 import type { Column } from '@/framework/components/table/types'
 import { hasActiveFilterValues } from '@/framework/components/table/use-client-filter'
 import { Button } from '@/framework/ui/button'
@@ -17,6 +18,7 @@ import { useForceLogout, useOnlineList, type OnlineUser } from './api'
 
 export default function OnlinePage() {
   const { t, i18n } = useTranslation()
+  const { has } = usePermission()
   const confirm = useConfirm()
   const [draft, setDraft] = useState('')
   const [keyword, setKeyword] = useState('')
@@ -42,16 +44,27 @@ export default function OnlinePage() {
   const columns: Column<OnlineUser>[] = [
     { key: 'username', title: t('online.col.username'), mobile: 'title' },
     { key: 'nickname', title: t('online.col.nickname'), mobile: 'sub' },
-    { key: 'deptName', title: t('online.col.dept') },
-    { key: 'device', title: t('online.col.device'), render: (r) => <DictTag dict="online_device" value={r.device} /> },
+    { key: 'deptName', title: t('online.col.dept'), mobile: 'hidden' },
+    {
+      key: 'device',
+      title: t('online.col.device'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <DictTag dict="online_device" value={r.device} />
+          <span className="num text-xs text-muted-foreground md:hidden">{r.ip}</span>
+        </span>
+      ),
+    },
     {
       key: 'client',
       title: t('online.col.client'),
+      mobile: 'hidden',
       render: (r) => <span className="text-sm text-foreground">{[r.browser, r.os].filter(Boolean).join(' · ')}</span>,
     },
-    { key: 'ip', title: t('online.col.ip'), render: (r) => <span className="num">{r.ip}</span> },
-    { key: 'loginAt', title: t('online.col.loginAt'), render: (r) => time(r.loginAt) },
-    { key: 'lastActiveAt', title: t('online.col.lastActive'), render: (r) => time(r.lastActiveAt) },
+    { key: 'ip', title: t('online.col.ip'), mobile: 'hidden', render: (r) => <span className="num">{r.ip}</span> },
+    { key: 'loginAt', title: t('online.col.loginAt'), mobile: 'hidden', render: (r) => time(r.loginAt) },
+    { key: 'lastActiveAt', title: t('online.col.lastActive'), mobile: 'sub', render: (r) => <span className="num text-xs text-muted-foreground">{fmtDateTime(r.lastActiveAt, i18n.language)}</span> },
   ]
 
   return (
@@ -83,6 +96,7 @@ export default function OnlinePage() {
           </Button>
         }
         columns={columns}
+        mobileDense
         data={data?.list ?? []}
         rowKey="id"
         loading={isLoading}
@@ -92,17 +106,10 @@ export default function OnlinePage() {
         hasFilters={hasActiveFilterValues({ keyword })}
         columnSettingsKey="online"
         rowActions={(row) => (
-          <Can perm="online:forceLogout">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('online.action.forceLogout')}
-              onClick={() => onForce(row)}
-            >
-              <LogOut className="size-4 text-destructive" aria-hidden="true" />
-            </Button>
-          </Can>
+          <RowActions
+            actions={has('online:forceLogout') ? [{ key: 'forceLogout', label: t('online.action.forceLogout'), icon: <LogOut aria-hidden="true" />, onSelect: () => void onForce(row), destructive: true }] : []}
+            primaryKey="forceLogout"
+          />
         )}
         pagination={{
           page,

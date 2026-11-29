@@ -43,6 +43,8 @@ export interface DataTableProps<T> {
   /** 选中行后显示的批量操作；函数形式可拿到已选 id */
   batchActions?: ReactNode | ((selected: string[]) => ReactNode)
   rowActions?: (row: T) => ReactNode
+  /** 手机端改用紧凑信息行，桌面端保持表格布局。 */
+  mobileDense?: boolean
   /** 拖动排序；disabled 时保留调用方意图并展示原因，与 pagination 同时开启时忽略拖动 */
   sortable?: {
     onReorder: (orderedIds: string[]) => void | Promise<unknown>
@@ -112,6 +114,7 @@ export function DataTable<T>({
   selection,
   batchActions,
   rowActions,
+  mobileDense,
   sortable,
   sort,
   onRowClick,
@@ -126,7 +129,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { ref: rootRef, compact: isMobile, phone } = useCompactLayout()
-  const dense = isMobile && !phone
+  const dense = isMobile && (mobileDense || !phone)
   const sensors = useSortableSensors()
   const { hidden, toggle, reset, visibleColumns } = useColumnSettings(columns, columnSettingsKey)
 
@@ -398,7 +401,7 @@ export function DataTable<T>({
                         )}
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="row-actions flex items-center justify-end gap-1">{rowActions(row)}</div>
+                        <div className="row-actions flex items-center justify-end gap-1 [&_svg]:stroke-[2.1]">{rowActions(row)}</div>
                       </TableCell>
                     ) : null}
                   </>

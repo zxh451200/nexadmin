@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CircleDashed, Inbox, ShieldAlert, UserRoundX } from 'lucide-react'
 import { ChartCard } from '@/framework/components/ChartCard'
+import { ListErrorBanner } from '@/framework/components/ListErrorBanner'
 import { RankBars } from '@/framework/components/RankBars'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { StatCard } from '@/framework/components/StatCard'
@@ -33,7 +34,17 @@ export function TicketStatsPanel() {
     start.setDate(start.getDate() - days + 1)
     return { startDate: ymd(start), endDate: ymd(new Date()) }
   }, [range])
-  const { data, isPending } = useTicketStats(filter)
+  const { data, isPending, isError, isFetching, refetch } = useTicketStats(filter)
+
+  if (isError && !data) {
+    return (
+      <ListErrorBanner
+        description={t('error.server')}
+        retrying={isFetching}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
 
   if (isPending || !data) {
     return (
@@ -48,6 +59,9 @@ export function TicketStatsPanel() {
 
   return (
     <div className="space-y-4">
+      {isError ? (
+        <ListErrorBanner retrying={isFetching} onRetry={() => void refetch()} />
+      ) : null}
       <div className="flex justify-end">
         <SimpleSelect
           aria-label={t('plugin_ticket.stats.rangeLabel')}

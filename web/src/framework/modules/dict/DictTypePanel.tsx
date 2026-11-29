@@ -14,6 +14,7 @@ import { DictSelect } from '@/framework/components/DictSelect'
 import { ExportCsvButton } from '@/framework/components/export/ExportCsvButton'
 import { FormGrid, FormGridFull, FormLayout } from '@/framework/components/FormLayout'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { Button } from '@/framework/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/framework/ui/form'
 import { Input } from '@/framework/ui/input'
@@ -196,6 +197,7 @@ export function DictTypePanel({ selectedId, onSelect, onDeleted }: Props) {
       <DataTable<DictTypeRow>
         columns={columns}
         data={data}
+        mobileDense
         rowKey="id"
         loading={isLoading}
         pagination={false}
@@ -224,22 +226,12 @@ export function DictTypePanel({ selectedId, onSelect, onDeleted }: Props) {
             </Button>
           </Can>
         )}
-        rowActions={(row) => (
-          <>
-            <Can perm="dict:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} disabled={!isPlatform} onClick={() => openForm(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            {!row.builtin && (
-              <Can perm="dict:delete">
-                <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} disabled={!isPlatform} onClick={() => remove(row)}>
-                  <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-                </Button>
-              </Can>
-            )}
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('dict:update')) actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => openForm(row) })
+          if (!row.builtin && has('dict:delete')) actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => void remove(row), destructive: true })
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <ResponsiveDialog side="right"

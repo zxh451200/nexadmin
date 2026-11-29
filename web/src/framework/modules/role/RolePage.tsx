@@ -11,6 +11,7 @@ import { useAsyncJob } from '@/framework/hooks/use-async-job'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { DataTable, type Column } from '@/framework/components/DataTable'
 import { DictTag } from '@/framework/components/DictTag'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { SimpleFilterBar } from '@/framework/components/SimpleFilterBar'
 import { matchText, useClientFilter } from '@/framework/components/table/use-client-filter'
@@ -20,8 +21,6 @@ import { createRoleExportJob, useDeleteRole, useDeleteRoles, useRoleList, useSor
 import { AssignPermissionDialog } from './AssignPermissionDialog'
 import { formatTime } from './format'
 import { RoleFormDialog } from './RoleFormDialog'
-
-const iconBtn = 'h-9 w-11 md:h-9 md:w-9'
 
 export default function RolePage() {
   const { t, i18n } = useTranslation()
@@ -91,19 +90,30 @@ export default function RolePage() {
       title: t('role.col.name'),
       mobile: 'title',
       render: (r) => (
-        <span className="inline-flex items-center gap-2">
-          <span className="font-medium text-foreground">{r.name}</span>
-          {r.builtin ? <Badge variant="info">{t('role.builtin')}</Badge> : null}
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium text-foreground">{r.name}</span>
+          {r.builtin ? <Badge variant="info" className="shrink-0">{t('role.builtin')}</Badge> : null}
         </span>
       ),
     },
     { key: 'code', title: t('role.col.code'), mobile: 'sub', render: (r) => <span className="num">{r.code}</span> },
-    { key: 'sort', title: t('role.col.sort'), width: 80, align: 'end', render: (r) => <span className="num">{r.sort}</span> },
-    { key: 'dataScope', title: t('role.col.dataScope'), render: (r) => <DictTag dict="data_scope" value={r.dataScope} /> },
-    { key: 'status', title: t('role.col.status'), render: (r) => <DictTag dict="sys_status" value={r.status} /> },
+    { key: 'sort', title: t('role.col.sort'), width: 80, align: 'end', mobile: 'hidden', render: (r) => <span className="num">{r.sort}</span> },
+    {
+      key: 'dataScope',
+      title: t('role.col.dataScope'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <DictTag dict="data_scope" value={r.dataScope} />
+          <DictTag dict="sys_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
+    },
+    { key: 'status', title: t('role.col.status'), mobile: 'hidden', render: (r) => <DictTag dict="sys_status" value={r.status} /> },
     {
       key: 'assignable',
       title: t('role.col.assignable'),
+      mobile: 'hidden',
       render: (r) =>
         r.assignable && !r.builtin ? (
           <Badge variant="success">{t('role.assignable.yes')}</Badge>
@@ -114,6 +124,7 @@ export default function RolePage() {
     {
       key: 'remark',
       title: t('role.col.remark'),
+      mobile: 'hidden',
       render: (r) =>
         r.remark ? (
           <span className="block max-w-xs truncate" title={r.remark}>
@@ -126,6 +137,7 @@ export default function RolePage() {
     {
       key: 'createdAt',
       title: t('role.col.createdAt'),
+      mobile: 'hidden',
       render: (r) => <span className="num">{formatTime(r.createdAt, i18n.language)}</span>,
     },
   ]
@@ -152,6 +164,7 @@ export default function RolePage() {
         }
         columns={columns}
         columnSettingsKey="role"
+        mobileDense
         data={shown}
         rowKey="id"
         loading={list.isLoading}
@@ -179,41 +192,19 @@ export default function RolePage() {
               }
             : undefined
         }
-        rowActions={(r) => (
-          <>
-            <Can perm="role:assign">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={iconBtn}
-                aria-label={t('role.assign.action')}
-                onClick={() => setAssigning(r)}
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            <Can perm="role:update">
-              <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label={t('common.edit')} onClick={() => openForm(r)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            {!r.builtin ? (
-              <Can perm="role:delete">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={`${iconBtn} text-destructive`}
-                  aria-label={t('common.delete')}
-                  onClick={() => remove(r)}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </Can>
-            ) : null}
-          </>
-        )}
+        rowActions={(r) => {
+          const actions: RowActionItem[] = []
+          if (has('role:assign')) {
+            actions.push({ key: 'assign', label: t('role.assign.action'), icon: <ShieldCheck aria-hidden="true" />, onSelect: () => setAssigning(r) })
+          }
+          if (has('role:update')) {
+            actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil aria-hidden="true" />, onSelect: () => openForm(r) })
+          }
+          if (!r.builtin && has('role:delete')) {
+            actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 aria-hidden="true" />, onSelect: () => void remove(r), destructive: true })
+          }
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <RoleFormDialog open={formOpen} onOpenChange={setFormOpen} role={editing} nextSort={nextSort} />

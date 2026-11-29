@@ -24,6 +24,7 @@ import { TreeTable } from '@/framework/components/TreeTable'
 import type { Column } from '@/framework/components/table/types'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
+import { DropdownMenuItem } from '@/framework/ui/dropdown-menu'
 import { Input } from '@/framework/ui/input'
 import { EditorSchemaGate } from './EditorSchemaGate'
 import TranslationStatus from './TranslationStatus'
@@ -494,13 +495,18 @@ export default function NavPage() {
       mobile: 'sub',
       // 外链地址长度不限：截断 + 悬停看全量
       render: (r) => (
-        <span className="block max-w-56 truncate font-mono text-xs" title={r.href}>
-          {r.href}
+        <span className="inline-flex max-w-full items-center gap-1.5">
+          <span className="block max-w-56 truncate font-mono text-xs" title={r.href}>
+            {r.href}
+          </span>
+          <Badge variant={r.enabled ? 'success' : 'outline'} className="md:hidden">
+            {t(r.enabled ? 'plugin_website.enabledOn' : 'plugin_website.enabledOff')}
+          </Badge>
         </span>
       ),
     },
-    { key: 'i18n', title: t('plugin_website.i18n.status'), render: (r) => <TranslationStatus value={r.i18nJson} fields={['label']} /> },
-    { key: 'enabled', title: t('plugin_website.fields.enabled'), render: (r) => (r.enabled ? <Badge variant="success">{t('plugin_website.enabledOn')}</Badge> : <Badge variant="outline">{t('plugin_website.enabledOff')}</Badge>) },
+    { key: 'i18n', title: t('plugin_website.i18n.status'), mobile: 'hidden', render: (r) => <TranslationStatus value={r.i18nJson} fields={['label']} /> },
+    { key: 'enabled', title: t('plugin_website.fields.enabled'), mobile: 'hidden', render: (r) => (r.enabled ? <Badge variant="success">{t('plugin_website.enabledOn')}</Badge> : <Badge variant="outline">{t('plugin_website.enabledOff')}</Badge>) },
     // 排序由拖拽承担，不再单独摆一列数字（数字仍在编辑弹窗里可改）
   ]
 
@@ -527,6 +533,7 @@ export default function NavPage() {
       <TreeTable<NavNode>
         columns={columns}
         data={tree}
+        mobileDense
         loading={isLoading}
         isError={isError}
         onRetry={() => void refetch()}
@@ -583,6 +590,28 @@ export default function NavPage() {
             </Button>
           </Can>
         )}
+        mobileRowMenu={(row) => {
+          if (!has('website:nav')) return undefined
+          const canAdd = (depths.get(row.id) ?? 1) < maxDepth
+          return (
+            <>
+              {canAdd ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openCreate(row.id)}>
+                  <Plus aria-hidden="true" />
+                  {t('plugin_website.nav.addChild')}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openEdit(row)}>
+                <Pencil aria-hidden="true" />
+                {t('common.edit')}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 md:min-h-9 text-destructive focus:text-destructive" onSelect={() => void onDelete(row)}>
+                <Trash2 aria-hidden="true" />
+                {t('common.delete')}
+              </DropdownMenuItem>
+            </>
+          )
+        }}
       />
       {formOpen && (
         <NavFormDialog

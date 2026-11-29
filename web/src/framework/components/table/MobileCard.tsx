@@ -133,7 +133,7 @@ export function MobileCardContent<T>({ columns, row, index, leading, actions, on
           ) : (
             <span />
           )}
-          <div className="flex flex-wrap items-center justify-end gap-0.5">{actions}</div>
+          <div className="flex flex-wrap items-center justify-end gap-0.5 [&_svg]:stroke-[2.1]">{actions}</div>
         </div>
       ) : null}
     </>

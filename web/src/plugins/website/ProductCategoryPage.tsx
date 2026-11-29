@@ -21,6 +21,7 @@ import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
 import { TreeTable } from '@/framework/components/TreeTable'
 import type { Column } from '@/framework/components/table/types'
 import { Button } from '@/framework/ui/button'
+import { DropdownMenuItem } from '@/framework/ui/dropdown-menu'
 import { Input } from '@/framework/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
 import { EditorSchemaGate } from './EditorSchemaGate'
@@ -371,8 +372,9 @@ export default function ProductCategoryPage() {
       title: t('plugin_website.productCategory.nameColumn'),
       mobile: 'title',
       render: (r) => (
-        <span className="block max-w-[18rem] truncate font-medium text-foreground" title={r.title}>
-          {r.title}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-medium text-foreground">{r.title}</span>
+          <span className="num shrink-0 text-xs text-muted-foreground md:hidden">{r.productCount}</span>
         </span>
       ),
     },
@@ -410,6 +412,7 @@ export default function ProductCategoryPage() {
         onRetry={() => void refetch()}
         retrying={isFetching}
         defaultExpandAll
+        mobileDense
         maxDepth={maxDepth}
         columnSettingsKey="plugin-website-product-categories"
         emptyText={t('plugin_website.empty')}
@@ -460,6 +463,28 @@ export default function ProductCategoryPage() {
             </Button>
           </Can>
         )}
+        mobileRowMenu={
+          has('website:product-category')
+            ? (row) => (
+                <>
+                  {(depths.get(row.id) ?? 1) < maxDepth ? (
+                    <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openCreate(row.id)}>
+                      <Plus aria-hidden="true" />
+                      {t('plugin_website.productCategory.addChild')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openEdit(row)}>
+                    <Pencil aria-hidden="true" />
+                    {t('common.edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="min-h-11 md:min-h-9 text-destructive focus:text-destructive" onSelect={() => void onDelete(row)}>
+                    <Trash2 aria-hidden="true" />
+                    {t('common.delete')}
+                  </DropdownMenuItem>
+                </>
+              )
+            : undefined
+        }
       />
       {formOpen && (
         <CategoryFormDialog

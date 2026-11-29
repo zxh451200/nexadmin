@@ -241,20 +241,24 @@ const BASE = '/plugins/ticket'
 const KEY = ['plugin_ticket'] as const
 
 export function useTickets(query: TicketQueryParams) {
+  const poll = useHiddenPause(8000)
   return useQuery({
     queryKey: [...KEY, 'tickets', query],
-    queryFn: () => api.get<Page<Ticket>>(`${BASE}/tickets`, query),
+    queryFn: () => api.get<Page<Ticket>>(`${BASE}/tickets`, query, { silent: true }),
     placeholderData: keepPreviousData,
-    refetchInterval: useHiddenPause(8000),
+    retry: false,
+    refetchInterval: (query) => query.state.error ? false : poll(),
   })
 }
 
 export function useReplies(ticketNo?: string) {
+  const poll = useHiddenPause(3000)
   return useQuery({
     queryKey: [...KEY, 'replies', ticketNo],
-    queryFn: () => api.get<RepliesResult>(`${BASE}/tickets/${ticketNo}/replies`, { since: 0, limit: 200 }),
+    queryFn: () => api.get<RepliesResult>(`${BASE}/tickets/${ticketNo}/replies`, { since: 0, limit: 200 }, { silent: true }),
     enabled: !!ticketNo,
-    refetchInterval: useHiddenPause(3000),
+    retry: false,
+    refetchInterval: (query) => query.state.error ? false : poll(),
   })
 }
 
@@ -786,8 +790,9 @@ export interface TicketStatsFilter {
 export function useTicketStats(filter: TicketStatsFilter) {
   return useQuery({
     queryKey: ['ticket', 'stats', filter],
-    queryFn: () => api.get<TicketStats>(`${BASE}/tickets/stats`, filter),
+    queryFn: () => api.get<TicketStats>(`${BASE}/tickets/stats`, filter, { silent: true }),
     placeholderData: keepPreviousData,
+    retry: false,
   })
 }
 

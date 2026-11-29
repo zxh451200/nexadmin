@@ -56,7 +56,7 @@ export default function WorkflowPage() {
   const [selected, setSelected] = useState<string | undefined>()
   const [starting, setStarting] = useState(false)
   const { data: stats } = useWorkflowStats()
-  // 定义列表提到页面级：发起按钮要据此禁用（没有已发布定义时点了也只是弹一个空态弹窗）
+  // 没有已发布定义时发起入口不可用，直接不渲染；加载期间也先隐藏，避免按钮闪现。
   const { data: defsData, isLoading: defsLoading } = useDefs({ page: 1, pageSize: 200 })
   const startable = (defsData?.list ?? []).some((d) => d.status === 'published')
 
@@ -95,13 +95,12 @@ export default function WorkflowPage() {
             </Can>
           </TabsList>
           <Can perm="workflow:start">
-            {/* disabled 时 title 不触发 tooltip（浏览器不给禁用元素派发鼠标事件），包一层 span 把原因带出来 */}
-            <span title={startable || defsLoading ? undefined : t('plugin_workflow.startNoPublished')}>
-              <Button onClick={() => setStarting(true)} disabled={!startable && !defsLoading}>
+            {startable ? (
+              <Button onClick={() => setStarting(true)}>
                 <Plus aria-hidden="true" />
                 {t('plugin_workflow.startAction')}
               </Button>
-            </span>
+            ) : null}
           </Can>
         </div>
         <TabsContent value="todo" className="m-0">

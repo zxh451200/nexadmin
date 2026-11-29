@@ -13,6 +13,7 @@ import { TreeTable } from '@/framework/components/TreeTable'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import type { Column } from '@/framework/components/table/types'
 import { Button } from '@/framework/ui/button'
+import { DropdownMenuItem } from '@/framework/ui/dropdown-menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/framework/ui/tabs'
 import { PostSection } from '@/framework/modules/post/PostPage'
 import { collectSubtreeIds, countDescendants, isTrimmed, useDeleteDept, useDeleteDepts, useMoveDept, useSortDepts, useDeptTree, type SysDept } from './api'
@@ -97,7 +98,7 @@ export default function DeptPage() {
 
   // 拖动会写排序 / 移动部门，没有 dept:update 就不摆手柄（后端按同一权限码拦）
   const canDrag = has('dept:update') && !filter.active && !trimmed
-  const sortColumn: Column<SysDept> = { key: 'sort', title: t('dept.col.sort'), align: 'end', render: (r) => <span className="num">{r.sort}</span> }
+  const sortColumn: Column<SysDept> = { key: 'sort', title: t('dept.col.sort'), align: 'end', mobile: 'hidden', render: (r) => <span className="num">{r.sort}</span> }
 
   const columns: Column<SysDept>[] = [
     {
@@ -106,12 +107,25 @@ export default function DeptPage() {
       mobile: 'title',
       render: (r) => (r.readonly ? <span className="text-muted-foreground" title={t('dept.readonlyHint')}>{r.name}</span> : r.name),
     },
-    { key: 'leaderName', title: t('dept.col.leader'), mobile: 'sub' },
-    { key: 'phone', title: t('dept.col.phone') },
-    { key: 'email', title: t('dept.col.email') },
+    {
+      key: 'leaderName',
+      title: t('dept.col.leader'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="hidden md:block">{r.leaderName}</span>
+          <span className="block max-w-[14rem] truncate md:hidden" title={[r.leaderName, r.phone].filter(Boolean).join(' · ')}>
+            {[r.leaderName, r.phone].filter(Boolean).join(' · ') || '—'}
+          </span>
+          <DictTag dict="sys_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
+    },
+    { key: 'phone', title: t('dept.col.phone'), mobile: 'hidden' },
+    { key: 'email', title: t('dept.col.email'), mobile: 'hidden' },
     // 拖拽可用时排序由拖动承担，再摆一列数字等于两套机制；只在拖拽被筛选禁用时露出来
     ...(canDrag ? [] : [sortColumn]),
-    { key: 'status', title: t('dept.col.status'), render: (r) => <DictTag dict="sys_status" value={r.status} /> },
+    { key: 'status', title: t('dept.col.status'), mobile: 'hidden', render: (r) => <DictTag dict="sys_status" value={r.status} /> },
   ]
 
   return (
@@ -136,6 +150,7 @@ export default function DeptPage() {
         }
         columns={columns}
         data={shown}
+        mobileDense
         loading={isLoading}
         hasFilters={filter.active}
         isError={isError}
@@ -178,6 +193,35 @@ export default function DeptPage() {
             </>
           )
         }
+        mobileRowMenu={(row) => {
+          if (row.readonly) return undefined
+          const canAdd = has('dept:create')
+          const canEdit = has('dept:update')
+          const canDelete = has('dept:delete')
+          if (!canAdd && !canEdit && !canDelete) return undefined
+          return (
+            <>
+              {canAdd ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openCreate(row.id)}>
+                  <Plus aria-hidden="true" />
+                  {t('dept.action.addChild')}
+                </DropdownMenuItem>
+              ) : null}
+              {canEdit ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9" onSelect={() => openEdit(row)}>
+                  <Pencil aria-hidden="true" />
+                  {t('common.edit')}
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <DropdownMenuItem className="min-h-11 md:min-h-9 text-destructive focus:text-destructive" onSelect={() => void onDelete(row)}>
+                  <Trash2 aria-hidden="true" />
+                  {t('common.delete')}
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          )
+        }}
       />
       <DeptFormDialog
         open={dialogOpen}

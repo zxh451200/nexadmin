@@ -22,12 +22,16 @@ import { DragChip, SortableHandle, SortableItem } from './table/SortableItem'
 import { alignClass, renderCell, type Column } from './table/types'
 import { useColumnSettings } from './table/use-column-settings'
 import { pointerFirstCollision, useDragCursor, useEdgeAutoScroll, useSortableSensors } from './table/use-sortable-sensors'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/framework/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/framework/ui/dropdown-menu'
 
 export interface TreeTableProps<T extends { id: string; children?: T[] }> {
   columns: Column<T>[]
   data: T[]
   rowActions?: (row: T) => ReactNode
+  /** 手机端行操作收进同一个更多菜单，避免与排序菜单并排多个入口。 */
+  mobileRowMenu?: (row: T) => ReactNode
+  /** 手机端改用紧凑树行，桌面端保持表格布局。 */
+  mobileDense?: boolean
   /** 同一父级内拖动排序；根级 parentId 为 null */
   onReorder?: (parentId: string | null, orderedIds: string[]) => void | Promise<unknown>
   /** 跨父级移动：拖到目标节点上会成为其最后一个子节点。 */
@@ -135,6 +139,8 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
   columns,
   data,
   rowActions,
+  mobileRowMenu,
+  mobileDense,
   onReorder,
   onMove,
   blockNest,
@@ -159,7 +165,7 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
 }: TreeTableProps<T>) {
   const { t } = useTranslation()
   const { ref: rootRef, compact: isMobile, phone } = useCompactLayout()
-  const dense = isMobile && !phone
+  const dense = isMobile && (mobileDense || !phone)
   const sensors = useSortableSensors()
   const { hidden, toggle, reset, visibleColumns } = useColumnSettings(columns, columnSettingsKey)
 
@@ -929,7 +935,7 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
                 )}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="row-actions flex items-center justify-end gap-1">{rowActions(node)}</div>
+                <div className="row-actions flex items-center justify-end gap-1 [&_svg]:stroke-[2.1]">{rowActions(node)}</div>
               </TableCell>
             ) : null}
           </>
@@ -1016,6 +1022,7 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
       parentId,
       nodes,
       nodes.map((node, index) => {
+        const mobileMenu = mobileRowMenu?.(node)
         const card = (
           <div
             className={cn(
@@ -1051,9 +1058,9 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
                 </>
               }
               actions={
-                onReorder ? (
+                onReorder || mobileMenu ? (
                   <>
-                    {rowActions ? <div className="flex items-center gap-1 [&>button]:size-10">{rowActions(node)}</div> : null}
+                    {!mobileMenu && rowActions ? <div className="flex items-center gap-1 [&>button]:size-10">{rowActions(node)}</div> : null}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button type="button" variant="ghost" size="icon" className="size-10" aria-label={t('common.more')}>
@@ -1061,22 +1068,28 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="min-w-40">
-                        <DropdownMenuItem
-                          disabled={index <= 0}
-                          className="min-h-11 md:min-h-9"
-                          onSelect={() => void nudgeRow(node.id, -1)}
-                        >
-                          <ChevronUp aria-hidden="true" />
-                          {t('dataTable.moveUp')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={index >= nodes.length - 1}
-                          className="min-h-11 md:min-h-9"
-                          onSelect={() => void nudgeRow(node.id, 1)}
-                        >
-                          <ChevronDown aria-hidden="true" />
-                          {t('dataTable.moveDown')}
-                        </DropdownMenuItem>
+                        {mobileMenu}
+                        {onReorder && mobileMenu ? <DropdownMenuSeparator /> : null}
+                        {onReorder ? (
+                          <DropdownMenuItem
+                            disabled={index <= 0}
+                            className="min-h-11 md:min-h-9"
+                            onSelect={() => void nudgeRow(node.id, -1)}
+                          >
+                            <ChevronUp aria-hidden="true" />
+                            {t('dataTable.moveUp')}
+                          </DropdownMenuItem>
+                        ) : null}
+                        {onReorder ? (
+                          <DropdownMenuItem
+                            disabled={index >= nodes.length - 1}
+                            className="min-h-11 md:min-h-9"
+                            onSelect={() => void nudgeRow(node.id, 1)}
+                          >
+                            <ChevronDown aria-hidden="true" />
+                            {t('dataTable.moveDown')}
+                          </DropdownMenuItem>
+                        ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </>
@@ -1088,7 +1101,7 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
           </div>
         )
         const children = isOpen(node) ? (
-          <div className="ms-4 mt-3 flex flex-col gap-3 border-s border-border ps-3">
+          <div className={cn('ms-4 flex flex-col border-s border-border ps-3', dense ? 'mt-1.5 gap-1.5' : 'mt-3 gap-3')}>
             {renderCards(node.children ?? [], node.id, depth + 1)}
           </div>
         ) : null

@@ -3,6 +3,7 @@ import { ChevronDown, FileDown, FilePen, OctagonX, Trash2, Upload } from 'lucide
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { ExportCsvButton } from '@/framework/components/export/ExportCsvButton'
 import { FileDropField } from '@/framework/components/FileDropField'
@@ -11,6 +12,7 @@ import { OptionPicker } from '@/framework/components/OptionPicker'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { useHeaderSort } from '@/framework/hooks/use-header-sort'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
@@ -191,6 +193,7 @@ function NewImportDialog({
 
 export default function ImportsPage() {
   const { t, i18n } = useTranslation()
+  const { has } = usePermission()
   const [draft, setDraft] = useState<{ source?: string[]; status?: string[] }>({})
   const [source, setSource] = useState<string | undefined>()
   const [status, setStatus] = useState<string | undefined>()
@@ -270,18 +273,33 @@ export default function ImportsPage() {
         </div>
       ),
     },
-    { key: 'total', title: t('plugin_imports.fields.totalRows'), align: 'end', render: (j) => <span className="num">{j.totalRows}</span> },
-    { key: 'ok', title: t('plugin_imports.fields.okRows'), align: 'end', render: (j) => <span className="num">{j.okRows}</span> },
+    {
+      key: 'total',
+      title: t('plugin_imports.fields.totalRows'),
+      align: 'end',
+      mobile: 'sub',
+      render: (j) => (
+        <span
+          className="num text-xs"
+          title={`${t('plugin_imports.fields.totalRows')}: ${j.totalRows} · ${t('plugin_imports.fields.okRows')}: ${j.okRows} · ${t('plugin_imports.fields.failRows')}: ${j.failRows}`}
+        >
+          {j.totalRows}<span className="mx-1 text-muted-foreground">/</span>{j.okRows}<span className="mx-1 text-muted-foreground">/</span><span className={j.failRows > 0 ? 'text-destructive' : undefined}>{j.failRows}</span>
+        </span>
+      ),
+    },
+    { key: 'ok', title: t('plugin_imports.fields.okRows'), align: 'end', mobile: 'hidden', render: (j) => <span className="num">{j.okRows}</span> },
     // 台账行数列不进排序：total/ok/fail 都是导入完成后落库的快照值，按它们排序意义有限；来源/状态/时间足够
     {
       key: 'fail',
       title: t('plugin_imports.fields.failRows'),
       align: 'end',
+      mobile: 'hidden',
       render: (j) => (j.failRows > 0 ? <Badge variant="destructive">{j.failRows}</Badge> : <span className="num">0</span>),
     },
     {
       key: 'status',
       title: t('plugin_imports.fields.status'),
+      mobile: 'sub',
       render: (j) => (
         <div className="flex flex-col items-start gap-1">
           <Badge variant={statusVariant(j.status)}>{t(`plugin_imports.status.${j.status}`)}</Badge>
@@ -292,11 +310,12 @@ export default function ImportsPage() {
         </div>
       ),
     },
-    { key: 'createdBy', title: t('plugin_imports.fields.createdBy'), render: (j) => j.createdBy },
+    { key: 'createdBy', title: t('plugin_imports.fields.createdBy'), mobile: 'hidden', render: (j) => j.createdBy },
     {
       key: 'createdAt',
       title: t('plugin_imports.fields.createdAt'),
       sortKey: 'created_at',
+      mobile: 'hidden',
       render: (j) => <span className="num text-xs text-muted-foreground">{formatTime(j.createdAt, i18n.language)}</span>,
     },
   ]
@@ -347,6 +366,7 @@ export default function ImportsPage() {
         hasFilters={hasActiveFilterValues({ source, status })}
         sort={sortProp}
         columnSettingsKey="plugin-imports-jobs"
+        mobileDense
         pagination={{
           page,
           pageSize,
@@ -393,62 +413,21 @@ export default function ImportsPage() {
             />
           </>
         }
-        rowActions={(j) => (
-          <div className="flex items-center justify-end gap-1">
-            {j.failRows > 0 ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="px-2 md:px-3"
-                  aria-label={t('plugin_imports.errorsCsv')}
-                  title={t('plugin_imports.errorsCsv')}
-                  onClick={() => void downloadErrorsCsv(j.id)}
-                >
-                  <FileDown aria-hidden="true" />
-                  <span className="hidden md:inline">{t('plugin_imports.errorsCsv')}</span>
-                </Button>
-                {/* 待修复 CSV：失败行按模板口径原样导出，修正后可直接再导入 */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="px-2 md:px-3"
-                  aria-label={t('plugin_imports.retryCsv')}
-                  title={t('plugin_imports.retryCsv')}
-                  onClick={() => void downloadRetryCsv(j.id)}
-                >
-                  <FilePen aria-hidden="true" />
-                  <span className="hidden md:inline">{t('plugin_imports.retryCsv')}</span>
-                </Button>
-              </>
-            ) : null}
-            <Can perm="imports:run">
-              {j.status === 'running' || j.status === 'pending' ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('plugin_imports.cancel')}
-                  title={t('plugin_imports.cancel')}
-                  disabled={cancelJob.isPending}
-                  onClick={() => void onCancel(j)}
-                >
-                  <OctagonX aria-hidden="true" className="text-destructive" />
-                </Button>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('plugin_imports.delete')}
-                  title={t('plugin_imports.delete')}
-                  disabled={remove.isPending}
-                  onClick={() => void deleteJob(j)}
-                >
-                  <Trash2 aria-hidden="true" className="text-destructive" />
-                </Button>
-              )}
-            </Can>
-          </div>
-        )}
+        rowActions={(j) => {
+          const actions: RowActionItem[] = []
+          if (j.failRows > 0) {
+            actions.push({ key: 'errors', label: t('plugin_imports.errorsCsv'), icon: <FileDown aria-hidden="true" />, onSelect: () => void downloadErrorsCsv(j.id) })
+            actions.push({ key: 'retry', label: t('plugin_imports.retryCsv'), icon: <FilePen aria-hidden="true" />, onSelect: () => void downloadRetryCsv(j.id) })
+          }
+          if (has('imports:run')) {
+            actions.push(
+              j.status === 'running' || j.status === 'pending'
+                ? { key: 'cancel', label: t('plugin_imports.cancel'), icon: <OctagonX aria-hidden="true" />, onSelect: () => void onCancel(j), disabled: cancelJob.isPending, destructive: true }
+                : { key: 'delete', label: t('plugin_imports.delete'), icon: <Trash2 aria-hidden="true" />, onSelect: () => void deleteJob(j), disabled: remove.isPending, destructive: true },
+            )
+          }
+          return <RowActions actions={actions} />
+        }}
       />
 
       <NewImportDialog open={importOpen} onOpenChange={setImportOpen} sources={sources.data ?? []} noSources={noSources} />

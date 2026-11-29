@@ -152,11 +152,27 @@ export default function UserPage() {
       ),
     },
     { key: 'nickname', title: t('user.col.nickname'), sortKey: 'nickname', mobile: 'title' },
-    { key: 'username', title: t('user.col.username'), sortKey: 'username', mobile: 'sub' },
-    { key: 'deptName', title: t('user.col.dept') },
+    {
+      key: 'username',
+      title: t('user.col.username'),
+      sortKey: 'username',
+      mobile: 'sub',
+      render: (u) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="num hidden md:inline">{u.username}</span>
+          <span className="num max-w-[12rem] truncate md:hidden">{u.username}</span>
+          <Badge variant={u.status === '1' ? 'success' : 'secondary'} className="md:hidden">
+            {t(u.status === '1' ? 'common.enable' : 'common.disable')}
+          </Badge>
+          {isLocked(u) ? <Badge variant="warning" className="md:hidden">{t('user.locked')}</Badge> : null}
+        </span>
+      ),
+    },
+    { key: 'deptName', title: t('user.col.dept'), mobile: 'hidden' },
     {
       key: 'roleNames',
       title: t('user.col.roles'),
+      mobile: 'hidden',
       // 角色多时只露前两枚、其余收进「+N」：行高不随角色数乱涨，全量名单悬停可看
       render: (u) =>
         u.roleNames.length ? (
@@ -172,10 +188,11 @@ export default function UserPage() {
           <span className="text-muted-foreground">-</span>
         ),
     },
-    { key: 'phone', title: t('user.col.phone') },
+    { key: 'phone', title: t('user.col.phone'), mobile: 'hidden' },
     {
       key: 'status',
       title: t('user.col.status'),
+      mobile: 'hidden',
       render: (u) => (
         <div className="flex flex-wrap items-center gap-2">
         <Can
@@ -199,6 +216,7 @@ export default function UserPage() {
       key: 'createdAt',
       title: t('user.col.createdAt'),
       sortKey: 'created_at',
+      mobile: 'hidden',
       render: (u) => {
         // 与全站列表同一套格式（到分钟、2 位补零）；toLocaleString 会带上秒、且空值渲染成 Invalid Date。
         const v = formatTime(u.createdAt, i18n.language)

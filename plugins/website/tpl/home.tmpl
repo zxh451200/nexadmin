@@ -310,7 +310,10 @@
               <h4>{{.T "home.intg.groupAuth"}}</h4>
             </div>
             <p class="hp-intg-group-desc">{{.T "home.intg.groupAuthDesc"}}</p>
-            <p class="hp-intg-names">{{.T "home.intg.authTools"}}</p>
+            <ul class="hp-intg-names" aria-label="{{.T "home.intg.authTools"}}">
+              <li>GitHub</li>
+              <li>OIDC</li>
+            </ul>
           </article>
           <article class="hp-intg-group">
             <div class="hp-intg-group-head">
@@ -318,7 +321,11 @@
               <h4>{{.T "home.intg.groupNotify"}}</h4>
             </div>
             <p class="hp-intg-group-desc">{{.T "home.intg.groupNotifyDesc"}}</p>
-            <p class="hp-intg-names">{{.T "home.intg.notifyTools"}}</p>
+            <ul class="hp-intg-names" aria-label="{{.T "home.intg.notifyTools"}}">
+              <li>{{.T "home.intg.wecom"}}</li>
+              <li>{{.T "home.intg.dingtalk"}}</li>
+              <li>{{.T "home.intg.feishu"}}</li>
+            </ul>
           </article>
           <article class="hp-intg-group">
             <div class="hp-intg-group-head">
@@ -326,7 +333,10 @@
               <h4>{{.T "home.intg.groupStorage"}}</h4>
             </div>
             <p class="hp-intg-group-desc">{{.T "home.intg.groupStorageDesc"}}</p>
-            <p class="hp-intg-names">{{.T "home.intg.storageTools"}}</p>
+            <ul class="hp-intg-names" aria-label="{{.T "home.intg.storageTools"}}">
+              <li>S3</li>
+              <li>Prometheus</li>
+            </ul>
           </article>
           <article class="hp-intg-group">
             <div class="hp-intg-group-head">
@@ -334,7 +344,10 @@
               <h4>{{.T "home.intg.groupExt"}}</h4>
             </div>
             <p class="hp-intg-group-desc">{{.T "home.intg.groupExtDesc"}}</p>
-            <p class="hp-intg-names">{{.T "home.intg.extTools"}}</p>
+            <ul class="hp-intg-names" aria-label="{{.T "home.intg.extTools"}}">
+              <li>Webhook</li>
+              <li>MCP</li>
+            </ul>
           </article>
         </div>
       </div>

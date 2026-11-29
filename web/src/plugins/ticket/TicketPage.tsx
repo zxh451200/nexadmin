@@ -3235,7 +3235,7 @@ function TicketThread({
         </div>
       ) : null}
 
-      <div ref={scrollerRef} className="min-h-32 flex-1 space-y-2 overflow-y-auto p-4">
+      <div ref={scrollerRef} className="min-h-32 flex-1 space-y-3 overflow-y-auto p-4">
         {loading && replies.length === 0 ? (
           /* 会话流加载骨架：按气泡形状占位（左右交错），与列表骨架同一语言 */
           <div className="flex flex-col gap-3">
@@ -3249,7 +3249,7 @@ function TicketThread({
             const a = item.act
             return (
               <SystemPill key={`act-${a.id}`}>
-                <span className="font-medium">{a.actorName || t(`plugin_ticket.repliers.${a.actorType}`)}</span>
+                <span className="font-medium text-foreground/80">{a.actorName || t(`plugin_ticket.repliers.${a.actorType}`)}</span>
                 {' · '}
                 {activityLabel(a)}
                 {' · '}
@@ -3271,9 +3271,10 @@ function TicketThread({
                 ) : undefined
               }
               meta={
-                <span>
-                  {r.replierName || t(`plugin_ticket.repliers.${r.replierType}`)} ·{' '}
-                  {formatTime(r.createdAt, i18n.language)}
+                <span className="inline-flex flex-wrap items-baseline gap-x-1">
+                  <span className="font-medium text-foreground/80">{r.replierName || t(`plugin_ticket.repliers.${r.replierType}`)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatTime(r.createdAt, i18n.language)}</span>
                 </span>
               }
             >
@@ -3457,7 +3458,7 @@ function LinkedTicketsPanel({
         <div className="mt-1.5 space-y-1.5">
       {sections.map((section) => (
         <div key={section.key} className="min-w-0">
-          <p className="text-[11px] text-muted-foreground">{section.label}</p>
+          <p className="text-[11px] font-medium text-foreground/80">{section.label}</p>
           <div className="divide-y divide-border/60">
             {section.rows.map((row) => (
               <div key={`${row.kind}-${row.ticketNo}`} className="flex min-w-0 flex-wrap items-center gap-2 py-1 text-xs">
@@ -3516,7 +3517,7 @@ function ReporterHistoryPanel({ ticketNo, onOpenTicket }: { ticketNo: string; on
     <div className="border-b px-4 py-2">
       <button
         type="button"
-        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-1 text-xs font-medium text-foreground"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -3532,13 +3533,13 @@ function ReporterHistoryPanel({ ticketNo, onOpenTicket }: { ticketNo: string; on
             <li key={r.ticketNo}>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+                className="flex w-full items-center gap-2 text-xs text-foreground hover:text-foreground"
                 onClick={() => onOpenTicket(r.ticketNo)}
               >
-                <span className="shrink-0 font-mono">{r.ticketNo}</span>
+                <span className="shrink-0 font-mono font-medium">{r.ticketNo}</span>
                 <Badge variant={statusVariant(r.status)}>{t(`plugin_ticket.status.${r.status}`)}</Badge>
-                <span className="truncate">{r.title}</span>
-                <span className="ms-auto shrink-0">{formatTime(r.createdAt, i18n.language)}</span>
+                <span className="truncate text-muted-foreground">{r.title}</span>
+                <span className="ms-auto shrink-0 text-muted-foreground">{formatTime(r.createdAt, i18n.language)}</span>
               </button>
             </li>
           ))}

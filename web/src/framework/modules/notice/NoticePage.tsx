@@ -130,18 +130,52 @@ export default function NoticePage() {
       ),
     },
     { key: 'type', title: t('notice.fields.type'), sortKey: 'type', mobile: 'hidden', render: (n) => <DictTag dict="notice_type" value={n.type} /> },
-    { key: 'level', title: t('notice.fields.level'), sortKey: 'level', render: (n) => <DictTag dict="notice_level" value={n.level} /> },
-    { key: 'status', title: t('notice.fields.status'), render: (n) => <DictTag dict="notice_status" value={n.status} /> },
-    { key: 'scope', title: t('notice.fields.scope'), render: (n) => t(`notice.scope.${n.scope}`) },
+    {
+      key: 'level',
+      title: t('notice.fields.level'),
+      sortKey: 'level',
+      mobile: 'sub',
+      render: (n) => (
+        <>
+          <span className="me-1 text-muted-foreground md:hidden">{t('notice.fields.level')}</span>
+          <DictTag dict="notice_level" value={n.level} />
+        </>
+      ),
+    },
+    {
+      key: 'status',
+      title: t('notice.fields.status'),
+      sortKey: 'status',
+      mobile: 'sub',
+      render: (n) => (
+        <>
+          <span className="me-1 text-muted-foreground md:hidden">{t('notice.fields.status')}</span>
+          <DictTag dict="notice_status" value={n.status} />
+        </>
+      ),
+    },
+    {
+      key: 'scope',
+      title: t('notice.fields.scope'),
+      mobile: 'sub',
+      render: (n) => (
+        <>
+          <span className="me-1 text-muted-foreground md:hidden">{t('notice.fields.scope')}</span>
+          {t(`notice.scope.${n.scope}`)}
+        </>
+      ),
+    },
     {
       key: 'readStats',
       title: t('notice.fields.readStats'),
+      mobile: 'sub',
       render: (n) =>
         n.status === 'draft' || !n.totalCount ? (
           <span className="text-muted-foreground">-</span>
         ) : (
           <div className="flex min-w-32 items-center gap-2">
-            <Progress className="w-20" value={Math.round((n.readCount / n.totalCount) * 100)} aria-label={t('notice.stats.readRate')} />
+            <span className="shrink-0 text-muted-foreground md:hidden">{t('notice.fields.readStats')}</span>
+            <Progress className="w-16 sm:w-20" value={Math.round((n.readCount / n.totalCount) * 100)} aria-label={t('notice.stats.readRate')} />
             <span className="num text-xs text-muted-foreground">
               {n.readCount}/{n.totalCount}
             </span>
@@ -152,6 +186,7 @@ export default function NoticePage() {
       key: 'publishedAt',
       title: t('notice.fields.publishedAt'),
       sortKey: 'published_at',
+      mobile: 'hidden',
       render: (n) => {
         const v = n.publishedAt ?? n.publishAt
         return v ? <span className="num">{fmt(v, i18n.language)}</span> : <span className="text-muted-foreground">-</span>
@@ -217,6 +252,7 @@ export default function NoticePage() {
         hasFilters={hasActiveFilterValues({ ...filters })}
         sort={sortProp}
         columnSettingsKey="notice-list"
+        mobileDense
         pagination={{
           page,
           pageSize,

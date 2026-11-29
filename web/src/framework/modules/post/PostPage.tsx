@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
 import { usePermission } from '@/framework/auth/usePermission'
 import { DataTable } from '@/framework/components/DataTable'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { DictTag } from '@/framework/components/DictTag'
 import { useAsyncJob } from '@/framework/hooks/use-async-job'
 import { SimpleFilterBar } from '@/framework/components/SimpleFilterBar'
@@ -81,9 +82,22 @@ export function PostSection() {
 
   const columns: Column<SysPost>[] = [
     { key: 'name', title: t('post.col.name'), mobile: 'title' },
-    { key: 'code', title: t('post.col.code'), mobile: 'sub' },
-    { key: 'deptId', title: t('post.col.dept'), render: (r) => (r.deptId ? deptNames.get(r.deptId) ?? '-' : '-') },
-    { key: 'status', title: t('post.col.status'), render: (r) => <DictTag dict="sys_status" value={r.status} /> },
+    {
+      key: 'code',
+      title: t('post.col.code'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="num hidden md:inline">{r.code}</span>
+          <span className="num max-w-[12rem] truncate md:hidden" title={[r.code, r.deptId ? deptNames.get(r.deptId) : ''].filter(Boolean).join(' · ')}>
+            {[r.code, r.deptId ? deptNames.get(r.deptId) : ''].filter(Boolean).join(' · ') || '—'}
+          </span>
+          <DictTag dict="sys_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
+    },
+    { key: 'deptId', title: t('post.col.dept'), mobile: 'hidden', render: (r) => (r.deptId ? deptNames.get(r.deptId) ?? '-' : '-') },
+    { key: 'status', title: t('post.col.status'), mobile: 'hidden', render: (r) => <DictTag dict="sys_status" value={r.status} /> },
     {
       key: 'remark',
       title: t('post.col.remark'),
@@ -128,6 +142,7 @@ export function PostSection() {
         }
         columns={columns}
         data={shown}
+        mobileDense
         rowKey="id"
         loading={isLoading}
         pagination={false}
@@ -155,20 +170,12 @@ export function PostSection() {
               }
             : undefined
         }
-        rowActions={(row) => (
-          <>
-            <Can perm="post:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} onClick={() => openEdit(row)}>
-                <Pencil className="size-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            <Can perm="post:delete">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} onClick={() => onDelete(row)}>
-                <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-              </Button>
-            </Can>
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('post:update')) actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="size-4" aria-hidden="true" />, onSelect: () => openEdit(row) })
+          if (has('post:delete')) actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="size-4" aria-hidden="true" />, onSelect: () => void onDelete(row), destructive: true })
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
       <PostFormDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} count={data.length} />
     </div>

@@ -158,28 +158,37 @@ export default function LoginLogPage() {
       key: 'loginType',
       title: t('loginLog.col.type'),
       mobile: 'sub',
-      render: (r) => <Badge variant={TYPE_VARIANT[r.loginType as LoginType]}>{t(`loginLog.type.${r.loginType}`, { defaultValue: r.loginType })}</Badge>,
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <Badge variant={TYPE_VARIANT[r.loginType as LoginType]}>{t(`loginLog.type.${r.loginType}`, { defaultValue: r.loginType })}</Badge>
+          <DictTag dict="login_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
     },
-    { key: 'ip', title: t('loginLog.col.ip'), sortKey: 'ip', render: (r) => <span className="num">{r.ip}</span> },
+    { key: 'ip', title: t('loginLog.col.ip'), sortKey: 'ip', mobile: 'sub', render: (r) => <span className="num text-xs">{r.ip}</span> },
     {
       key: 'location',
       title: t('loginLog.col.location'),
+      mobile: 'hidden',
       render: (r) => (r.location ? <span className="block max-w-[10rem] truncate" title={r.location}>{r.location}</span> : <span className="text-muted-foreground">-</span>),
     },
     {
       key: 'browser',
       title: t('loginLog.col.browser'),
+      mobile: 'hidden',
       render: (r) => (r.browser ? <span className="block max-w-[10rem] truncate" title={r.browser}>{r.browser}</span> : <span className="text-muted-foreground">-</span>),
     },
     {
       key: 'os',
       title: t('loginLog.col.os'),
+      mobile: 'hidden',
       render: (r) => (r.os ? <span className="block max-w-[10rem] truncate" title={r.os}>{r.os}</span> : <span className="text-muted-foreground">-</span>),
     },
-    { key: 'status', title: t('loginLog.col.status'), render: (r) => <DictTag dict="login_status" value={r.status} /> },
+    { key: 'status', title: t('loginLog.col.status'), mobile: 'hidden', render: (r) => <DictTag dict="login_status" value={r.status} /> },
     {
       key: 'failReason',
       title: t('loginLog.col.reason'),
+      mobile: 'hidden',
       // 未映射的原因会把原始错误串直接显示出来——截断 + 悬停看全文
       render: (r) => {
         if (!r.failReason) return <span className="text-muted-foreground">-</span>
@@ -191,7 +200,7 @@ export default function LoginLogPage() {
         )
       },
     },
-    { key: 'createdAt', title: t('loginLog.col.time'), sortKey: 'created_at', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span> },
+    { key: 'createdAt', title: t('loginLog.col.time'), sortKey: 'created_at', mobile: 'hidden', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span> },
   ]
 
   return (
@@ -238,6 +247,7 @@ export default function LoginLogPage() {
           </>
         }
         columns={columns}
+        mobileDense
         sort={{
           key: sort,
           desc,

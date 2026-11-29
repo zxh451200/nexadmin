@@ -15,6 +15,7 @@ import { DictTag, tagVariant } from '@/framework/components/DictTag'
 import { ExportCsvButton } from '@/framework/components/export/ExportCsvButton'
 import { FormGrid, FormGridFull, FormLayout } from '@/framework/components/FormLayout'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/framework/ui/form'
@@ -177,14 +178,17 @@ export function DictDataPanel({ type, onBack }: Props) {
       title: t('dict.data.value'),
       mobile: 'sub',
       render: (r) => (
-        <span className="num block max-w-[12rem] truncate" title={r.value}>
-          {r.value}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="num block max-w-[12rem] truncate" title={r.value}>
+            {r.value}
+          </span>
+          <DictTag dict="sys_status" value={r.status} className="md:hidden" />
         </span>
       ),
     },
-    { key: 'tag', title: t('dict.data.tag'), render: (r) => t(`dict.tag.${r.tag}`) },
-    { key: 'sort', title: t('common.sort'), align: 'end', render: (r) => <span className="num">{r.sort}</span> },
-    { key: 'status', title: t('common.status'), render: (r) => <DictTag dict="sys_status" value={r.status} /> },
+    { key: 'tag', title: t('dict.data.tag'), mobile: 'hidden', render: (r) => t(`dict.tag.${r.tag}`) },
+    { key: 'sort', title: t('common.sort'), align: 'end', mobile: 'hidden', render: (r) => <span className="num">{r.sort}</span> },
+    { key: 'status', title: t('common.status'), mobile: 'hidden', render: (r) => <DictTag dict="sys_status" value={r.status} /> },
     {
       key: 'remark',
       title: t('common.remark'),
@@ -249,6 +253,7 @@ export function DictDataPanel({ type, onBack }: Props) {
       <DataTable<DictDataRow>
         columns={columns}
         columnSettingsKey="dictData"
+        mobileDense
         toolbar={
           <Input
             value={keyword}
@@ -286,20 +291,12 @@ export function DictDataPanel({ type, onBack }: Props) {
             </Button>
           </Can>
         )}
-        rowActions={(row) => (
-          <>
-            <Can perm="dict:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} disabled={!isPlatform} onClick={() => openForm(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            <Can perm="dict:delete">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} disabled={!isPlatform} onClick={() => remove(row)}>
-                <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-              </Button>
-            </Can>
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('dict:update')) actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => openForm(row) })
+          if (has('dict:delete')) actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="size-4" aria-hidden="true" />, disabled: !isPlatform, onSelect: () => void remove(row), destructive: true })
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <ResponsiveDialog

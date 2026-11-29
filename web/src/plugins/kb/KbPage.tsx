@@ -3,6 +3,7 @@ import { AlertTriangle, BotMessageSquare, CircleCheck, CircleX, Clock, FileText,
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { FileDropField } from '@/framework/components/FileDropField'
 import { FilePickerDialog, PickFromLibraryButton } from '@/framework/components/FilePickerDialog'
@@ -11,6 +12,7 @@ import { Input } from '@/framework/ui/input'
 import { Label } from '@/framework/ui/label'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
@@ -389,6 +391,7 @@ function formatSize(bytes: number) {
  */
 export default function KbPage() {
   const { t, i18n } = useTranslation()
+  const { has } = usePermission()
   const confirm = useConfirm()
   const [uploadOpen, setUploadOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -538,6 +541,7 @@ export default function KbPage() {
     {
       key: 'status',
       title: t('plugin_kb.fields.status'),
+      mobile: 'sub',
       render: (d) => (
         <div className="flex min-w-28 flex-col gap-1">
           <Badge variant={d.status === 'ready' ? 'success' : d.status === 'failed' ? 'destructive' : 'warning'}>
@@ -550,10 +554,11 @@ export default function KbPage() {
         </div>
       ),
     },
-    { key: 'chunks', title: t('plugin_kb.fields.chunks'), align: 'end', render: (d) => <span className="num">{d.chunkCount}</span> },
+    { key: 'chunks', title: t('plugin_kb.fields.chunks'), align: 'end', mobile: 'sub', render: (d) => <span className="num text-xs">{d.chunkCount}</span> },
     {
       key: 'model',
       title: t('plugin_kb.fields.model'),
+      mobile: 'hidden',
       render: (d) => (
         <div className="flex min-w-40 flex-col gap-1">
           <span className="truncate text-xs" title={d.model}>
@@ -567,35 +572,8 @@ export default function KbPage() {
       key: 'createdAt',
       title: t('plugin_kb.fields.createdAt'),
       sortKey: 'created_at',
+      mobile: 'hidden',
       render: (d) => <span className="num text-xs text-muted-foreground">{formatTime(d.createdAt, i18n.language)}</span>,
-    },
-    {
-      key: 'actions',
-      title: t('plugin_kb.fields.actions'),
-      render: (d) => (
-        <div className="flex items-center gap-1">
-          <Can perm="kb:edit">
-            <Button variant="ghost" size="icon" title={t('plugin_kb.rename')} onClick={() => setRenameDoc(d)}>
-              <Pencil aria-hidden="true" />
-            </Button>
-            {d.status === 'failed' ? (
-              <Button variant="ghost" size="icon" title={t('plugin_kb.retry')} disabled={retry.isPending} onClick={() => void onRetry(d)}>
-                <RotateCcw aria-hidden="true" />
-              </Button>
-            ) : null}
-            {needReembed(d) ? (
-              <Button variant="ghost" size="icon" title={t('plugin_kb.reembed')} disabled={reembed.isPending} onClick={() => void onReembed(d)}>
-                <RefreshCw aria-hidden="true" />
-              </Button>
-            ) : null}
-          </Can>
-          <Can perm="kb:delete">
-            <Button variant="ghost" size="icon" title={t('common.delete')} onClick={() => void onDelete(d)}>
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </Can>
-        </div>
-      ),
     },
   ]
 
@@ -645,6 +623,23 @@ export default function KbPage() {
         retrying={docs.isFetching}
         hasFilters={statusFilter !== 'all'}
         sort={sortProp}
+        mobileDense
+        rowActions={(d) => {
+          const actions: RowActionItem[] = []
+          if (has('kb:edit')) {
+            actions.push({ key: 'rename', label: t('plugin_kb.rename'), icon: <Pencil aria-hidden="true" />, onSelect: () => setRenameDoc(d) })
+            if (d.status === 'failed') {
+              actions.push({ key: 'retry', label: t('plugin_kb.retry'), icon: <RotateCcw aria-hidden="true" />, onSelect: () => void onRetry(d), disabled: retry.isPending })
+            }
+            if (needReembed(d)) {
+              actions.push({ key: 'reembed', label: t('plugin_kb.reembed'), icon: <RefreshCw aria-hidden="true" />, onSelect: () => void onReembed(d), disabled: reembed.isPending })
+            }
+          }
+          if (has('kb:delete')) {
+            actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 aria-hidden="true" />, onSelect: () => void onDelete(d), destructive: true })
+          }
+          return <RowActions actions={actions} primaryKey="rename" />
+        }}
         pagination={{
           page,
           pageSize,

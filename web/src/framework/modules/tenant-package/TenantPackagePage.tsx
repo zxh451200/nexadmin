@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { pageAfterDelete } from '@/framework/hooks/page-fallback'
 import { DataTable, type Column } from '@/framework/components/DataTable'
@@ -15,6 +16,7 @@ import { FilterBar } from '@/framework/components/FilterBar'
 import { FormGrid, FormGridFull, FormLayout } from '@/framework/components/FormLayout'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { TreeSelect } from '@/framework/components/TreeSelect'
 import { hasActiveFilterValues } from '@/framework/components/table/use-client-filter'
 import { Button } from '@/framework/ui/button'
@@ -50,6 +52,7 @@ function formatMb(mb: number, unlimited: string) {
 
 export default function TenantPackagePage() {
   const { t, i18n } = useTranslation()
+  const { has } = usePermission()
   const confirm = useConfirm()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -131,12 +134,25 @@ export default function TenantPackagePage() {
     {
       key: 'menuIds',
       title: t('tenantPkg.menus'),
-      render: (r) => <span className="num">{t('tenantPkg.menuCount', { count: r.menuIds.length })}</span>,
+      mobile: 'sub',
+      render: (r) => (
+        <>
+          <span className="num hidden md:inline">{t('tenantPkg.menuCount', { count: r.menuIds.length })}</span>
+          <span className="num block max-w-[16rem] truncate md:hidden">
+            {[
+              t('tenantPkg.menuCount', { count: r.menuIds.length }),
+              `${t('tenantPkg.maxUsers')} ${r.maxUsers || unlimited}`,
+              `${t('tenantPkg.maxStorage')} ${formatMb(r.maxStorageMb, unlimited)}`,
+            ].join(' · ')}
+          </span>
+        </>
+      ),
     },
     {
       key: 'maxUsers',
       title: t('tenantPkg.maxUsers'),
       align: 'end',
+      mobile: 'hidden',
       render: (r) => <span className="num">{r.maxUsers || unlimited}</span>,
     },
     {
@@ -150,6 +166,7 @@ export default function TenantPackagePage() {
       key: 'maxStorageMb',
       title: t('tenantPkg.maxStorage'),
       align: 'end',
+      mobile: 'hidden',
       render: (r) => <span className="num">{formatMb(r.maxStorageMb, unlimited)}</span>,
     },
     {
@@ -211,6 +228,7 @@ export default function TenantPackagePage() {
         }
         columns={columns}
         data={data?.list ?? []}
+        mobileDense
         rowKey="id"
         loading={isLoading}
         isError={isError}
@@ -236,20 +254,12 @@ export default function TenantPackagePage() {
             </Button>
           </Can>
         )}
-        rowActions={(row) => (
-          <>
-            <Can perm="tenantPkg:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} onClick={() => openForm(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Can>
-            <Can perm="tenantPkg:delete">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} onClick={() => remove([row.id])}>
-                <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-              </Button>
-            </Can>
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('tenantPkg:update')) actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="size-4" aria-hidden="true" />, onSelect: () => openForm(row) })
+          if (has('tenantPkg:delete')) actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="size-4" aria-hidden="true" />, onSelect: () => void remove([row.id]), destructive: true })
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <ResponsiveDialog
