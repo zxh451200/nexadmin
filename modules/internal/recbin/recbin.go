@@ -20,6 +20,7 @@ const (
 	TypeDictType = pkgrecbin.TypeDictType
 	TypeDictData = pkgrecbin.TypeDictData
 	TypePost     = pkgrecbin.TypePost
+	TypeDept     = pkgrecbin.TypeDept
 	// TypeCustomer 由插件侧直接用 pkgrecbin.TypeCustomer，这里不别名——壳只服务 modules/* 既有代码。
 )
 

@@ -22,6 +22,8 @@ const (
 	TypeDictType = "dictType"
 	TypeDictData = "dictData"
 	TypePost     = "post"
+	// TypeDept 是部门：整棵子树逐行软删除进回收站（modules/system/dept）。
+	TypeDept = "dept"
 	// TypeCustomer 是 CRM 客户：源表 plg_crm_customer（plugins/crm），软删除进回收站。
 	TypeCustomer = "customer"
 )
@@ -34,6 +36,7 @@ var Tables = map[string]string{
 	TypeDictType: "sys_dict_type",
 	TypeDictData: "sys_dict_data",
 	TypePost:     "sys_post",
+	TypeDept:     "sys_dept",
 	TypeCustomer: "plg_crm_customer",
 }
 
@@ -65,6 +68,8 @@ var Keys = map[string][]string{
 	TypePost:     {"tenant_id", "code"},
 	TypeDictType: {"code"},
 	TypeDictData: {"type_id", "dict_value"},
+	// path 含雪花 ID 天然唯一；tenant_id 入键与建号查重的租户口径一致。
+	TypeDept: {"tenant_id", "path"},
 }
 
 // Child 是彻底删除时要一并物理清掉的关联表。
@@ -88,6 +93,10 @@ var Children = map[string][]Child{
 	},
 	TypePost: {
 		{Table: "sys_user_post", Column: "post_id"},
+	},
+	// 部门：软删除时 sys_role_dept 引用原样保留（还原后数据范围不丢），彻底删除才清。
+	TypeDept: {
+		{Table: "sys_role_dept", Column: "dept_id"},
 	},
 	// 用户：彻底删除时物理清角色/岗位/第三方身份绑定。sys_user_identity 有
 	// (provider, external_id) 唯一键，残留会让该外部身份此后每次登录都撞

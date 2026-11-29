@@ -2,6 +2,8 @@
 package dept
 
 import (
+	"gorm.io/gorm"
+
 	"nexadmin/core/database"
 	"nexadmin/pkg/idgen"
 )
@@ -19,6 +21,8 @@ type Dept struct {
 	Phone      string    `gorm:"size:32;not null" json:"phone"`
 	Email      string    `gorm:"size:100;not null" json:"email"`
 	Status     string    `gorm:"size:1;not null" json:"status"` // "1" 启用 "0" 停用
+	// DeletedAt 软删除列：删除（含整棵子树）即进回收站（recbin.TypeDept）。
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 	Children   []*Dept   `gorm:"-" json:"children,omitempty"`
 	// Readonly 仅在 scene=manage 的裁剪树里出现：为维持树结构而保留的范围外祖先节点，前端置灰、不可操作。
 	Readonly bool `gorm:"-" json:"readonly,omitempty"`

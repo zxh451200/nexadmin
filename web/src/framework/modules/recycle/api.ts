@@ -4,7 +4,7 @@ import type { Page } from '@/framework/request/types'
 
 // 与后端 recbin.Tables 的登记保持一致：只列真正会进回收站的类型，
 // 多列的筛选项永远查不到数据，只会让人以为那种数据丢了。
-export const RECYCLE_TYPES = ['user', 'notice', 'role', 'dictType', 'dictData', 'post', 'customer'] as const
+export const RECYCLE_TYPES = ['user', 'notice', 'role', 'dictType', 'dictData', 'post', 'dept', 'customer'] as const
 export type RecycleType = (typeof RECYCLE_TYPES)[number]
 
 export interface RecycleBatchItemResult {
