@@ -555,6 +555,16 @@ func (s *Service) InstTransfer(ctx context.Context, id idgen.ID, actor, to, comm
 	return s.act(ctx, id, actor, runtime.ActionTransfer, runtime.ActionInput{To: strings.TrimSpace(to), Comment: comment})
 }
 
+// InstDelegate 委派：把自己的一票交给另一人代审，被委派人表态即代表委托人表态。
+func (s *Service) InstDelegate(ctx context.Context, id idgen.ID, actor, to, comment string) (*InstView, error) {
+	return s.act(ctx, id, actor, runtime.ActionDelegate, runtime.ActionInput{To: strings.TrimSpace(to), Comment: comment})
+}
+
+// InstReduceSign 减签：把还没表态的审批人移出当前节点（加签的逆操作）。
+func (s *Service) InstReduceSign(ctx context.Context, id idgen.ID, actor, target, comment string) (*InstView, error) {
+	return s.act(ctx, id, actor, runtime.ActionReduceSign, runtime.ActionInput{Target: strings.TrimSpace(target), Comment: comment})
+}
+
 // TodoCount 是侧边栏待办徽标的数据源：当前用户（含公开任务）的待办实例数。
 func (s *Service) TodoCount(ctx context.Context, actor string) (int64, error) {
 	_, total, err := s.rt.ListMinePending(ctx, actor, "", 1, 1)

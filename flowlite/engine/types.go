@@ -47,6 +47,8 @@ const (
 	ActionReject      = "reject"
 	ActionCountersign = "countersign"
 	ActionTransfer    = "transfer"
+	ActionDelegate    = "delegate"
+	ActionReduceSign  = "reduce_sign"
 	ActionRollback    = "rollback"
 	ActionEscalate    = "escalate"
 	ActionWithdraw    = "withdraw"
@@ -115,9 +117,16 @@ type Instance struct {
 	// ReplacedApprovers 是转办产生的节点级审批人覆盖：key 是节点，value 是替换后的
 	// 审批人集合（转办即整组换成受让人）。回退清除该节点及其下游的覆盖。
 	ReplacedApprovers map[string][]string `json:"replacedApprovers,omitempty"`
-	Vars              map[string]string   `json:"vars"`
-	History           []Event             `json:"history"`
-	Revision          int64               `json:"revision"`
+	// RemovedApprovers 是减签摘掉的节点定义自带审批人：取有效审批人时排除。
+	// 加签名单里的人被减签时直接从 ExtraApprovers 摘除，不进这里。
+	RemovedApprovers map[string][]string `json:"removedApprovers,omitempty"`
+	// Delegated 是委派关系：节点 → {被委派人 → 委托人}。被委派人投出这一票时，
+	// 委托人的票同步记下（被委派人的表态即委托人的表态，钉钉/飞书口径），关系随即消除；
+	// 在被委派人表态前，委托人对该节点失去直接表决权。回退清除该节点及其下游的委派。
+	Delegated map[string]map[string]string `json:"delegated,omitempty"`
+	Vars      map[string]string            `json:"vars"`
+	History   []Event                      `json:"history"`
+	Revision  int64                        `json:"revision"`
 }
 
 // PendingTask 是某个待审批节点上的一位待办人。
@@ -205,9 +214,10 @@ func modeOf(n Node) string {
 }
 
 func effectiveApprovers(n Node, inst *Instance) []string {
-	// 转办覆盖优先：整组替换定义与加签的审批人集合。
+	// 转办覆盖优先：整组替换定义与加签的审批人集合（减签摘人两种来源都认）。
 	if replaced, ok := inst.ReplacedApprovers[n.Key]; ok {
-		return append([]string(nil), replaced...)
+		out := append([]string(nil), replaced...)
+		return exclude(out, inst.RemovedApprovers[n.Key])
 	}
 	out := append([]string(nil), n.Approvers...)
 	for _, a := range inst.ExtraApprovers[n.Key] {
@@ -215,7 +225,38 @@ func effectiveApprovers(n Node, inst *Instance) []string {
 			out = append(out, a)
 		}
 	}
+	out = exclude(out, inst.RemovedApprovers[n.Key])
+	// 委派：被委派人在委托人表态前代行其票权，计入审批人集合。
+	for _, to := range inst.Delegated[n.Key] {
+		if !contains(out, to) {
+			out = append(out, to)
+		}
+	}
 	return out
+}
+
+// exclude 返回 out 去掉 drop 之后的列表（保持原顺序）。
+func exclude(out, drop []string) []string {
+	if len(drop) == 0 {
+		return out
+	}
+	res := out[:0]
+	for _, a := range out {
+		if !contains(drop, a) {
+			res = append(res, a)
+		}
+	}
+	return res
+}
+
+// delegatingTo 返回 actor 在 node 上已委派的被委派人（没有则空串）。
+func delegatingTo(inst *Instance, node, actor string) string {
+	for to, from := range inst.Delegated[node] {
+		if from == actor {
+			return to
+		}
+	}
+	return ""
 }
 
 // satisfied 判断节点是否满足通过条件：

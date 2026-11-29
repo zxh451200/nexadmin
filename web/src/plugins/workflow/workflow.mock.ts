@@ -281,6 +281,34 @@ defineMock([
     },
   },
   {
+    method: 'POST',
+    url: '/plugins/workflow/instances/:id/delegate',
+    handler: ({ params, body }) => {
+      const x = insts.find((i) => i.id === params.id)
+      if (!x) throw new Error('not found')
+      // 委派：被委派人进待办，委托人的表态权交给被委派人
+      const to = String(body.to ?? '')
+      if (to) x.pending.push({ nodeKey: x.current[0] ?? '', nodeName: '委派审批', assignee: to })
+      x.history.push({ at: new Date().toISOString(), node: x.current[0] ?? '', actor: '1800000000000000001', action: 'delegate', comment: String(body.comment ?? '') })
+      x.updatedAt = new Date().toISOString()
+      return x
+    },
+  },
+  {
+    method: 'POST',
+    url: '/plugins/workflow/instances/:id/reduce-sign',
+    handler: ({ params, body }) => {
+      const x = insts.find((i) => i.id === params.id)
+      if (!x) throw new Error('not found')
+      // 减签：把被减人的待办移出
+      const target = String(body.target ?? '')
+      x.pending = x.pending.filter((p) => p.assignee !== target)
+      x.history.push({ at: new Date().toISOString(), node: x.current[0] ?? '', actor: '1800000000000000001', action: 'reduce_sign', comment: String(body.comment ?? '') })
+      x.updatedAt = new Date().toISOString()
+      return x
+    },
+  },
+  {
     method: 'GET',
     url: '/plugins/workflow/todo-count',
     handler: () => {

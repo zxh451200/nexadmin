@@ -135,16 +135,26 @@ func Approve(def Definition, inst *Instance, actor, comment string, now time.Tim
 	if !canAct(approvers, actor) {
 		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
 	}
+	// 委托人在被委派人表态前不能直接投票：委派即把这一票交给被委派人代行
+	if to := delegatingTo(inst, node.Key, actor); to != "" {
+		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", to)
+	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
 	}
 	inst.Votes[node.Key][actor] = VoteApprove
+	// 被委派人表态：委托人的票同记（委派即代为表态），随后解除委派关系
+	if from := inst.Delegated[node.Key][actor]; from != "" {
+		inst.Votes[node.Key][from] = VoteApprove
+		delete(inst.Delegated[node.Key], actor)
+	}
 	inst.History = append(inst.History, Event{At: now, Node: node.Key, Actor: actor, Action: ActionApprove, Comment: comment})
 	inst.Revision++
 	if !satisfied(modeOf(node), approvers, inst.Votes[node.Key]) {
 		return nil
 	}
 	inst.Done = appendUnique(inst.Done, node.Key)
+	delete(inst.Delegated, node.Key)
 	inst.Current = removeKey(inst.Current, node.Key)
 	targets, err := follow(def, inst, node)
 	if err != nil {
@@ -167,12 +177,20 @@ func Reject(def Definition, inst *Instance, actor, comment string, now time.Time
 	if !canAct(approvers, actor) {
 		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
 	}
+	if to := delegatingTo(inst, node.Key, actor); to != "" {
+		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", to)
+	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
 	}
 	inst.Votes[node.Key][actor] = VoteReject
+	if from := inst.Delegated[node.Key][actor]; from != "" {
+		inst.Votes[node.Key][from] = VoteReject
+		delete(inst.Delegated[node.Key], actor)
+	}
 	inst.History = append(inst.History, Event{At: now, Node: node.Key, Actor: actor, Action: ActionReject, Comment: comment})
 	inst.Done = appendUnique(inst.Done, node.Key)
+	delete(inst.Delegated, node.Key)
 	inst.Current = nil
 	inst.Status = StatusRejected
 	inst.Revision++
@@ -230,6 +248,101 @@ func Transfer(def Definition, inst *Instance, actor, to, comment string, now tim
 	return nil
 }
 
+// Delegate 委派：把 actor 在当前节点的一票临时交给 to 代审（钉钉/飞书口径）。
+// to 审批（同意或否决）时委托人的票同步记下，委派关系随即消除；在 to 表态前，
+// actor 对该节点失去直接表决权，也不能再叠加委派。已表态的人不能委派。
+func Delegate(def Definition, inst *Instance, actor, to, comment string, now time.Time) error {
+	if err := requireRunning(inst); err != nil {
+		return err
+	}
+	to = strings.TrimSpace(to)
+	if to == "" {
+		return fmt.Errorf("被委派人不能为空")
+	}
+	node, err := activeApproval(def, inst)
+	if err != nil {
+		return err
+	}
+	if !canAct(effectiveApprovers(node, inst), actor) {
+		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+	}
+	if to == actor {
+		return fmt.Errorf("不能委派给自己")
+	}
+	if inst.Votes[node.Key] != nil && inst.Votes[node.Key][actor] != "" {
+		return fmt.Errorf("已表态后不能再委派")
+	}
+	if pending := delegatingTo(inst, node.Key, actor); pending != "" {
+		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", pending)
+	}
+	if inst.Delegated == nil {
+		inst.Delegated = map[string]map[string]string{}
+	}
+	if inst.Delegated[node.Key] == nil {
+		inst.Delegated[node.Key] = map[string]string{}
+	}
+	inst.Delegated[node.Key][to] = actor
+	inst.History = append(inst.History, Event{At: now, Node: node.Key, Actor: actor, Action: ActionDelegate, Comment: trimComment(comment, "委派给 "+to)})
+	inst.Revision++
+	return nil
+}
+
+// ReduceSign 减签：把还没表态的审批人移出当前节点（加签的逆操作）。
+// 加签进来的人直接从加签名单摘除；节点定义自带的人记入减签名单，取有效审批人时排除。
+// 已表态的人不能减（票已落定，减掉会改变已完成投票的语义），也不能减掉唯一审批人。
+func ReduceSign(def Definition, inst *Instance, actor, target, comment string, now time.Time) error {
+	if err := requireRunning(inst); err != nil {
+		return err
+	}
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return fmt.Errorf("减签对象不能为空")
+	}
+	node, err := activeApproval(def, inst)
+	if err != nil {
+		return err
+	}
+	approvers := effectiveApprovers(node, inst)
+	if len(approvers) == 0 {
+		return fmt.Errorf("节点未配置审批人，无可减签对象")
+	}
+	if !canAct(approvers, actor) {
+		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+	}
+	if !contains(approvers, target) {
+		return fmt.Errorf("%s 不在当前审批人集合中", target)
+	}
+	if inst.Votes[node.Key] != nil && inst.Votes[node.Key][target] != "" {
+		return fmt.Errorf("%s 已表态，不能减签", target)
+	}
+	if len(approvers) == 1 {
+		return fmt.Errorf("不能减掉唯一审批人")
+	}
+	removed := false
+	for i, a := range inst.ExtraApprovers[node.Key] {
+		if a == target {
+			inst.ExtraApprovers[node.Key] = append(inst.ExtraApprovers[node.Key][:i], inst.ExtraApprovers[node.Key][i+1:]...)
+			removed = true
+			break
+		}
+	}
+	if !removed {
+		if inst.RemovedApprovers == nil {
+			inst.RemovedApprovers = map[string][]string{}
+		}
+		if !contains(inst.RemovedApprovers[node.Key], target) {
+			inst.RemovedApprovers[node.Key] = append(inst.RemovedApprovers[node.Key], target)
+		}
+	}
+	// 被减掉的恰好是某个委派的被委派人时，委派一并消除
+	if inst.Delegated != nil && inst.Delegated[node.Key] != nil {
+		delete(inst.Delegated[node.Key], target)
+	}
+	inst.History = append(inst.History, Event{At: now, Node: node.Key, Actor: actor, Action: ActionReduceSign, Comment: trimComment(comment, "减签 "+target)})
+	inst.Revision++
+	return nil
+}
+
 // Rollback 回退：把 token 退回某个审批节点，清除该节点及其下游的投票与完成标记，
 // 使其可重新审批。只允许回退到审批节点。是否允许某个人回退由宿主鉴权决定。
 func Rollback(def Definition, inst *Instance, actor, toNode, comment string, now time.Time) error {
@@ -252,6 +365,8 @@ func Rollback(def Definition, inst *Instance, actor, toNode, comment string, now
 		delete(inst.Votes, key)
 		delete(inst.ExtraApprovers, key)
 		delete(inst.ReplacedApprovers, key)
+		delete(inst.RemovedApprovers, key)
+		delete(inst.Delegated, key)
 	}
 	inst.Done = removeKeys(inst.Done, down)
 	inst.Current = []string{toNode}

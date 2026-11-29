@@ -269,6 +269,32 @@ func (h *handler) instTransfer(c *gin.Context) {
 	respond(c, v, err)
 }
 
+// POST /plugins/workflow/instances/:id/delegate  {"to":"用户ID","comment":"..."} —— 委派。
+func (h *handler) instDelegate(c *gin.Context) {
+	var f struct {
+		To      string `json:"to" binding:"required"`
+		Comment string `json:"comment"`
+	}
+	if !response.BindJSON(c, &f) {
+		return
+	}
+	v, err := h.svc.InstDelegate(c.Request.Context(), paramIDv(c), actor(c), f.To, f.Comment)
+	respond(c, v, err)
+}
+
+// POST /plugins/workflow/instances/:id/reduce-sign  {"target":"用户ID","comment":"..."} —— 减签。
+func (h *handler) instReduceSign(c *gin.Context) {
+	var f struct {
+		Target  string `json:"target" binding:"required"`
+		Comment string `json:"comment"`
+	}
+	if !response.BindJSON(c, &f) {
+		return
+	}
+	v, err := h.svc.InstReduceSign(c.Request.Context(), paramIDv(c), actor(c), f.Target, f.Comment)
+	respond(c, v, err)
+}
+
 // POST /plugins/workflow/instances/:id/rollback  {"toNode":"节点key","comment":"..."}
 func (h *handler) instRollback(c *gin.Context) {
 	var f struct {
@@ -362,6 +388,8 @@ func (h *handler) Register(r *gin.RouterGroup, d *core.Deps) {
 	g.POST("/instances/:id/reject", core.Perm("workflow:approve"), h.instReject)
 	g.POST("/instances/:id/countersign", core.Perm("workflow:approve"), h.instCountersign)
 	g.POST("/instances/:id/transfer", core.Perm("workflow:approve"), h.instTransfer)
+	g.POST("/instances/:id/delegate", core.Perm("workflow:approve"), h.instDelegate)
+	g.POST("/instances/:id/reduce-sign", core.Perm("workflow:approve"), h.instReduceSign)
 	g.GET("/todo-count", core.Perm("workflow:list"), h.todoCount)
 	g.GET("/stats", core.Perm("workflow:list"), h.stats)
 	g.POST("/instances/:id/rollback", core.Perm("workflow:approve"), h.instRollback)

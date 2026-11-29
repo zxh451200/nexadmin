@@ -40,6 +40,8 @@ const (
 	ActionReject      Action = "reject"
 	ActionCountersign Action = "countersign"
 	ActionTransfer    Action = "transfer"
+	ActionDelegate    Action = "delegate"
+	ActionReduceSign  Action = "reduce_sign"
 	ActionRollback    Action = "rollback"
 	ActionEscalate    Action = "escalate"
 	ActionWithdraw    Action = "withdraw"
@@ -101,7 +103,8 @@ type StartInput struct {
 type ActionInput struct {
 	Comment  string
 	Approver string // countersign 专用
-	To       string // transfer 专用：受让人
+	To       string // transfer / delegate 专用：受让人、被委派人
+	Target   string // reduce_sign 专用：减签对象
 	ToNode   string // rollback 专用
 }
 
@@ -290,6 +293,10 @@ func (s *Service) actOnce(ctx context.Context, id, actor string, act Action, in 
 		err = engine.Countersign(*def, state, actor, in.Approver, in.Comment, now)
 	case ActionTransfer:
 		err = engine.Transfer(*def, state, actor, in.To, in.Comment, now)
+	case ActionDelegate:
+		err = engine.Delegate(*def, state, actor, in.To, in.Comment, now)
+	case ActionReduceSign:
+		err = engine.ReduceSign(*def, state, actor, in.Target, in.Comment, now)
 	case ActionRollback:
 		err = engine.Rollback(*def, state, actor, in.ToNode, in.Comment, now)
 	case ActionEscalate:
@@ -341,7 +348,7 @@ func (s *Service) authorize(act Action, rec *store.Instance, def *engine.Definit
 		if rec.Submitter != actor {
 			return ErrNotOwner
 		}
-	case ActionCountersign, ActionTransfer, ActionEscalate:
+	case ActionCountersign, ActionTransfer, ActionDelegate, ActionReduceSign, ActionEscalate:
 		if !engine.IsActiveApprover(*def, state, actor) {
 			return engine.ErrNotApprover
 		}

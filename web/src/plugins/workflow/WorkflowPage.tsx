@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRightLeft, BellRing, CircleCheck, GitBranch, History, Pencil, Plus, Trash2, Undo2, UserPlus, XCircle } from 'lucide-react'
+import { ArrowRightLeft, BellRing, CircleCheck, GitBranch, History, Pencil, Plus, Trash2, Undo2, UserPlus, XCircle, Forward, UserMinus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
@@ -675,6 +675,10 @@ function InstanceDrawer({ id, onClose }: { id?: string; onClose: () => void }) {
   const [countersignOpen, setCountersignOpen] = useState(false)
   const [transferTo, setTransferTo] = useState<string[]>([])
   const [transferOpen, setTransferOpen] = useState(false)
+  const [delegateTo, setDelegateTo] = useState<string[]>([])
+  const [delegateOpen, setDelegateOpen] = useState(false)
+  const [reduceTargets, setReduceTargets] = useState<string[]>([])
+  const [reduceOpen, setReduceOpen] = useState(false)
   const [rollbackTo, setRollbackTo] = useState('')
   const detail = useInstance(id)
   const action = useWfAction()
@@ -705,6 +709,10 @@ function InstanceDrawer({ id, onClose }: { id?: string; onClose: () => void }) {
     setCountersignOpen(false)
     setTransferTo([])
     setTransferOpen(false)
+    setDelegateTo([])
+    setDelegateOpen(false)
+    setReduceTargets([])
+    setReduceOpen(false)
     setRollbackTo('')
   }, [id])
 
@@ -782,6 +790,41 @@ function InstanceDrawer({ id, onClose }: { id?: string; onClose: () => void }) {
       setComment('')
     } catch {
       // 失败原因由 http 拦截器统一弹出
+    }
+  }
+
+  // 委派与减签各支持一次选多人：逐个提交；减签失败中断，已提交的保留并按实际成功数提示。
+  const doDelegate = async () => {
+    if (!inst || delegateTo.length === 0) return
+    try {
+      for (const to of delegateTo) {
+        await action.mutateAsync({ id: inst.id, action: 'delegate', body: { to, comment: comment.trim() } })
+      }
+      toast.success(t('plugin_workflow.delegateDone', { count: delegateTo.length }))
+      setDelegateTo([])
+      setDelegateOpen(false)
+      setComment('')
+    } catch {
+      // 失败原因由 http 拦截器统一弹出
+    }
+  }
+
+  const doReduceSign = async () => {
+    if (!inst || reduceTargets.length === 0) return
+    let done = 0
+    try {
+      for (const target of reduceTargets) {
+        await action.mutateAsync({ id: inst.id, action: 'reduce-sign', body: { target, comment: comment.trim() } })
+        done++
+      }
+    } catch {
+      // 失败原因由 http 拦截器统一弹出；部分成功按实际成功数提示
+    }
+    if (done > 0) {
+      toast.success(t('plugin_workflow.reduceDone', { count: done }))
+      setReduceTargets([])
+      setReduceOpen(false)
+      setComment('')
     }
   }
 
@@ -913,6 +956,14 @@ function InstanceDrawer({ id, onClose }: { id?: string; onClose: () => void }) {
                   <ArrowRightLeft aria-hidden="true" />
                   {t('plugin_workflow.transfer')}
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => setDelegateOpen((v) => !v)} disabled={action.isPending || !myTask}>
+                  <Forward aria-hidden="true" />
+                  {t('plugin_workflow.delegate')}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setReduceOpen((v) => !v)} disabled={action.isPending || !myTask}>
+                  <UserMinus aria-hidden="true" />
+                  {t('plugin_workflow.reduceSign')}
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => void doAction('escalate', t('plugin_workflow.escalateConfirm'))} disabled={action.isPending || !myTask}>
                   <Undo2 aria-hidden="true" />
                   {t('plugin_workflow.escalate')}
@@ -973,6 +1024,42 @@ function InstanceDrawer({ id, onClose }: { id?: string; onClose: () => void }) {
                     </Button>
                     <Button size="sm" onClick={() => void doTransfer()} disabled={action.isPending || transferTo.length === 0}>
                       {t('plugin_workflow.transferSubmit')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {delegateOpen ? (
+                <div className="mt-2 space-y-2 rounded border bg-muted/20 p-2">
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    {t('plugin_workflow.delegate')}
+                    <RequiredMark />
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t('plugin_workflow.delegateHint')}</p>
+                  <ApproverPicker value={delegateTo} onChange={setDelegateTo} />
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setDelegateOpen(false)}>
+                      {t('common.cancel')}
+                    </Button>
+                    <Button size="sm" onClick={() => void doDelegate()} disabled={action.isPending || delegateTo.length === 0}>
+                      {t('plugin_workflow.delegateSubmit', { count: delegateTo.length })}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {reduceOpen ? (
+                <div className="mt-2 space-y-2 rounded border bg-muted/20 p-2">
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    {t('plugin_workflow.reduceSign')}
+                    <RequiredMark />
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t('plugin_workflow.reduceHint')}</p>
+                  <ApproverPicker value={reduceTargets} onChange={setReduceTargets} />
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setReduceOpen(false)}>
+                      {t('common.cancel')}
+                    </Button>
+                    <Button size="sm" onClick={() => void doReduceSign()} disabled={action.isPending || reduceTargets.length === 0}>
+                      {t('plugin_workflow.reduceSubmit', { count: reduceTargets.length })}
                     </Button>
                   </div>
                 </div>

@@ -4,7 +4,17 @@ import { api } from '@/framework/request/http'
 import type { Page, PageQuery } from '@/framework/request/types'
 
 export type WfStatus = 'running' | 'approved' | 'rejected' | 'cancelled'
-export type ReplierType = 'start' | 'approve' | 'reject' | 'countersign' | 'transfer' | 'rollback' | 'escalate' | 'withdraw'
+export type ReplierType =
+  | 'start'
+  | 'approve'
+  | 'reject'
+  | 'countersign'
+  | 'transfer'
+  | 'delegate'
+  | 'reduce_sign'
+  | 'rollback'
+  | 'escalate'
+  | 'withdraw'
 
 export interface WfNode {
   key: string
@@ -213,7 +223,7 @@ export function useStartInstance() {
 export function useWfAction() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: ({ id, action, body }: { id: string; action: 'approve' | 'reject' | 'countersign' | 'transfer' | 'rollback' | 'escalate' | 'withdraw'; body: Record<string, unknown> }) =>
+    mutationFn: ({ id, action, body }: { id: string; action: 'approve' | 'reject' | 'countersign' | 'transfer' | 'delegate' | 'reduce-sign' | 'rollback' | 'escalate' | 'withdraw'; body: Record<string, unknown> }) =>
       api.post<WfInst>(`${BASE}/instances/${id}/${action}`, body),
     onSuccess: invalidate,
   })
