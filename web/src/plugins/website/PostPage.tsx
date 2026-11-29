@@ -22,7 +22,7 @@ import {
   LocaleFormActions,
   LocaleFormProvider,
   LocalizedField,
-  LocaleSwitcher,
+  LocaleFormHeader,
   SharedFieldShell,
   useLocaleForm,
   useSharedField,
@@ -243,10 +243,7 @@ function PostFormBody({
         </>
       }
     >
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <LocaleSwitcher />
-        <span className="text-xs text-muted-foreground">{t('plugin_website.i18n.switchHint')}</span>
-      </div>
+      <LocaleFormHeader hint={t('plugin_website.i18n.switchHint')} />
       <div className="flex flex-col gap-5">
         <FormSection title={t('plugin_website.post.section.basic')}>
           <LocalizedField fieldKey="title" required />
@@ -593,10 +590,7 @@ function CategoryI18nBody({ row, onOpenChange }: { row: PostCategory; onOpenChan
         </>
       }
     >
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <LocaleSwitcher />
-        <span className="text-xs text-muted-foreground">{t('plugin_website.i18n.switchHint')}</span>
-      </div>
+      <LocaleFormHeader hint={t('plugin_website.i18n.switchHint')} />
       <div className="flex flex-col gap-3">
         <LocalizedField fieldKey="title" required />
         <LocaleFormActions />
@@ -750,13 +744,13 @@ function TaxonomyManager({ onOpenChange }: { onOpenChange: (v: boolean) => void 
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <RequiredMark /> {t('plugin_website.post.categoryTitleRequiredHint')}
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder={t('plugin_website.post.categoryTitle')}
               aria-label={t('plugin_website.post.categoryTitle')}
-              className="w-40"
+              className="w-full sm:w-40"
               maxLength={100}
             />
             <Input
@@ -764,10 +758,10 @@ function TaxonomyManager({ onOpenChange }: { onOpenChange: (v: boolean) => void 
               onChange={(e) => setNewSlug(e.target.value)}
               placeholder={t('plugin_website.post.categorySlug')}
               aria-label={t('plugin_website.post.categorySlug')}
-              className="w-40 font-mono"
+              className="w-full font-mono sm:w-40"
               maxLength={64}
             />
-            <Button size="sm" onClick={() => void create()} disabled={!newTitle.trim()}>
+            <Button size="sm" className="h-11 w-full sm:h-8 sm:w-auto" onClick={() => void create()} disabled={!newTitle.trim()}>
               <Plus aria-hidden="true" />
               {t('plugin_website.post.categoryCreate')}
             </Button>
@@ -832,20 +826,21 @@ function CategoryRow({
         <span className="num me-auto shrink-0 text-xs text-muted-foreground">
           {t('plugin_website.post.postsCount', { count: row.postCount })}
         </span>
-        <Button variant="ghost" size="sm" aria-label={t('plugin_website.post.categoryI18n')} onClick={onI18n}>
+        <Button variant="ghost" size="sm" className="h-11 sm:h-8" aria-label={t('plugin_website.post.categoryI18n')} onClick={onI18n}>
           <Globe aria-hidden="true" />
           {t('plugin_website.post.categoryI18n')}
         </Button>
         <Button
           variant="ghost"
           size="icon"
+          className="h-11 w-11 sm:h-9 sm:w-9"
           aria-label={t('common.save')}
           title={t('common.save')}
           onClick={() => void onSave(row, title, slug)}
         >
           <Pencil aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('common.delete')} onClick={onDelete}>
+        <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive sm:h-9 sm:w-9" aria-label={t('common.delete')} onClick={onDelete}>
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
@@ -865,22 +860,22 @@ function TagRow({
   const [name, setName] = useState(row.name)
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}
         onBlur={() => void onSave(row, name)}
         aria-label={t('plugin_website.post.tags')}
-        className="w-40"
+        className="min-w-0 flex-1 basis-32 sm:w-40 sm:flex-none"
         maxLength={64}
       />
       <span className="num ms-auto shrink-0 text-xs text-muted-foreground">
         {t('plugin_website.post.postsCount', { count: row.postCount })}
       </span>
-      <Button variant="ghost" size="icon" aria-label={t('common.save')} onClick={() => void onSave(row, name)}>
+      <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" aria-label={t('common.save')} onClick={() => void onSave(row, name)}>
         <Pencil aria-hidden="true" />
       </Button>
-      <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('common.delete')} onClick={onDelete}>
+      <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive sm:h-9 sm:w-9" aria-label={t('common.delete')} onClick={onDelete}>
         <Trash2 aria-hidden="true" />
       </Button>
     </div>

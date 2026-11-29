@@ -96,7 +96,7 @@ export function ResponsiveDialog({
               'text-start',
               useRight
                 ? 'flex shrink-0 items-start justify-between gap-3 border-b border-border px-6 pt-5 pb-4 dark:border-white/10'
-                : null,
+                : 'relative pe-12',
             )}
           >
             <div className="min-w-0">
@@ -107,14 +107,17 @@ export function ResponsiveDialog({
                 <DrawerDescription className="sr-only">{title}</DrawerDescription>
               )}
             </div>
-            {useRight ? (
-              <DrawerClose
-                aria-label={t('dialog.close')}
-                className="-me-2 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </DrawerClose>
-            ) : null}
+            <DrawerClose
+              aria-label={t('dialog.close')}
+              className={cn(
+                'flex shrink-0 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                useRight
+                  ? '-me-2 -mt-1 h-8 w-8'
+                  : 'absolute end-2 top-4 h-11 w-11',
+              )}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </DrawerClose>
           </DrawerHeader>
           <div
             className={cn(
@@ -135,7 +138,7 @@ export function ResponsiveDialog({
                 // 手机底部抽屉：整宽竖排，取消在上、主操作贴底
                 useRight
                   ? 'items-center justify-end px-6 py-3'
-                  : 'flex-col-reverse px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [&>button]:w-full',
+                  : 'flex-col-reverse px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [&>button]:h-11 [&>button]:w-full md:[&>button]:h-9',
               )}
             >
               {footer}

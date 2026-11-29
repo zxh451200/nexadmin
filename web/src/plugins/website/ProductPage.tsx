@@ -16,7 +16,7 @@ import {
   LocaleFormActions,
   LocaleFormProvider,
   LocalizedField,
-  LocaleSwitcher,
+  LocaleFormHeader,
   SharedFieldShell,
   useLocaleForm,
   useSharedField,
@@ -41,7 +41,6 @@ import { saveBlob } from '@/framework/components/export/csv'
 import { slugify } from './format'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
-import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/framework/ui/drawer'
 import { Input } from '@/framework/ui/input'
 import { Label } from '@/framework/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/framework/ui/tabs'
@@ -360,7 +359,7 @@ function SpecsEditor({
   return (
     <div className="flex flex-col gap-2">
       {specs.map((sp, i) => (
-        <div key={i} className="flex items-center gap-2">
+        <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input
             value={sp.label}
             maxLength={100}
@@ -368,7 +367,7 @@ function SpecsEditor({
             onChange={(e) => onChange(specs.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
             placeholder={t('plugin_website.product.specLabel')}
             aria-label={t('plugin_website.product.specLabel')}
-            className="w-40"
+            className="w-full sm:w-40"
           />
           <Input
             value={sp.value}
@@ -382,7 +381,7 @@ function SpecsEditor({
           <Button
             variant="ghost"
             size="icon"
-            className="text-destructive"
+            className="h-11 w-11 self-end text-destructive sm:h-9 sm:w-9 sm:self-auto"
             disabled={disabled}
             aria-label={t('common.delete')}
             onClick={() => onChange(specs.filter((_, j) => j !== i))}
@@ -394,7 +393,7 @@ function SpecsEditor({
       <Button
         variant="link"
         size="sm"
-        className="h-auto w-fit p-0"
+        className="h-11 w-fit justify-start p-0 sm:h-8"
         disabled={disabled}
         onClick={() => onChange([...specs, { label: '', value: '' }])}
       >
@@ -508,31 +507,23 @@ function ProductFormBody({
   }
 
   return (
-    // 长表单走右侧抽屉（模板 products 页形态）：字段多，居中弹窗又高又窄，侧滑面板装得下且不遮标题
-    // handleOnly：右面板不接内容拖拽——vaul 对 right 方向是「按哪儿都能甩」，图集空白处一拖面板就横移
-    <Drawer open direction="right" handleOnly onOpenChange={onOpenChange}>
-      <DrawerContent side="right" className="w-[min(92vw,46rem)]">
-        <DrawerHeader className="shrink-0 border-b border-border px-6 pb-4 pt-5">
-          <DrawerTitle>{editing ? t('plugin_website.product.edit') : t('plugin_website.product.create')}</DrawerTitle>
-          <DrawerDescription className="sr-only">{t('plugin_website.product.desc')}</DrawerDescription>
-          <DrawerClose asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="absolute top-3.5 end-4"
-              aria-label={t('common.close')}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </DrawerClose>
-        </DrawerHeader>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-          <div className="flex items-center justify-between gap-2 pb-1">
-            <LocaleSwitcher />
-            <span className="text-xs text-muted-foreground">{t('plugin_website.i18n.switchHint')}</span>
-          </div>
-          <div className="flex flex-col gap-5">
+    <ResponsiveDialog
+      open
+      onOpenChange={onOpenChange}
+      side="right"
+      size="lg"
+      title={editing ? t('plugin_website.product.edit') : t('plugin_website.product.create')}
+      footer={
+        <>
+          <Button variant="outline" className="h-11 md:h-9" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+          <Button className="h-11 md:h-9" disabled={save.isPending} onClick={() => void submit()}>
+            {save.isPending ? t('common.loading') : t('common.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5 [&_input]:h-11 md:[&_input]:h-8">
+        <LocaleFormHeader hint={t('plugin_website.i18n.switchHint')} />
         <FormSection title={t('plugin_website.product.basicSection')}>
           <LocalizedField fieldKey="title" required />
           <LocalizedField fieldKey="keywords" aiTarget="keywords" tags={{ max: maxKeywords }} placeholder={t('plugin_website.fields.productKeywordsPlaceholder')} />
@@ -743,15 +734,7 @@ function ProductFormBody({
           </SharedFieldShell>
         </FormSection>
       </div>
-        </div>
-        <DrawerFooter className="shrink-0 flex-row justify-end gap-2 border-t border-border px-6 py-3">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
-          <Button disabled={save.isPending} onClick={() => void submit()}>
-            {save.isPending ? t('common.loading') : t('common.save')}
-          </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+    </ResponsiveDialog>
   )
 }
 

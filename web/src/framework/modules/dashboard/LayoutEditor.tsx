@@ -226,16 +226,16 @@ export function LayoutEditor({ cards, base, saving, onSave, onExit, onReset }: P
         {live}
       </p>
 
-      <div className="sticky bottom-0 z-20 -mx-3 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-3 py-3 backdrop-blur-sm md:-mx-6 md:px-6">
-        <Button type="button" variant="ghost" className="min-h-10" disabled={saving} onClick={() => void reset()}>
+      <div className="sticky bottom-0 z-20 -mx-3 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm md:-mx-6 md:px-6">
+        <Button type="button" variant="ghost" className="min-h-11 md:min-h-10" disabled={saving} onClick={() => void reset()}>
           <RotateCcw className="me-1.5 size-4" aria-hidden="true" />
           {t('dashboard.layout.reset')}
         </Button>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" className="min-h-10" disabled={saving} onClick={() => void cancel()}>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Button type="button" variant="outline" className="min-h-11 flex-1 sm:min-h-10 sm:flex-none" disabled={saving} onClick={() => void cancel()}>
             {t('dashboard.layout.cancel')}
           </Button>
-          <Button type="button" className="min-h-10" disabled={saving || !dirty} onClick={() => void onSave(draft)}>
+          <Button type="button" className="min-h-11 flex-1 sm:min-h-10 sm:flex-none" disabled={saving || !dirty} onClick={() => void onSave(draft)}>
             {saving ? <Loader2 className="me-1.5 size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
             {t('dashboard.layout.save')}
           </Button>

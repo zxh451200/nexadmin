@@ -79,8 +79,8 @@ export function TagsInput({
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          // 高度对齐普通 Input（h-10 / md:h-8）：py-1 只留一行余量，芯片不把框撑高
-          'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1 text-base shadow-xs',
+          // 手机端 44px 输入高度，桌面端保持紧凑；芯片不把框撑得过高
+          'flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1 text-base shadow-xs',
           'transition-[color,box-shadow,border-color] duration-(--motion-fast) ease-(--ease-standard)',
           'focus-within:border-ring focus-within:outline-hidden focus-within:ring-2 focus-within:ring-ring/40',
           'dark:border-white/14 dark:bg-white/[0.045] md:min-h-8 md:text-sm',
@@ -89,14 +89,13 @@ export function TagsInput({
         onClick={() => inputRef.current?.focus()}
       >
         {words.map((w) => (
-          /* 芯片收薄到 22px（py-0 + 20px 删除钮 + 描边）：md:size-5 显式压掉 icon 按钮的 md:h-9，
-             否则 36px 的删除钮会把整框撑到 ~50px，比普通 Input 高出一截 */
+          /* 桌面删除钮保持 20px，手机用 32px 避免误触 */
           <Badge key={w.toLowerCase()} variant="secondary" className="gap-0.5 py-0 ps-2 pe-1">
             <span className="max-w-40 truncate">{w}</span>
             <Button
               variant="ghost"
               size="icon"
-              className="size-5 md:size-5 [&_svg]:size-3"
+              className="size-8 md:size-5 [&_svg]:size-3"
               disabled={disabled}
               aria-label={t('localeForm.tagsRemove', { word: w })}
               onClick={() => remove(w)}

@@ -9,7 +9,7 @@ import {
   LocaleFormActions,
   LocaleFormProvider,
   LocalizedField,
-  LocaleSwitcher,
+  LocaleFormHeader,
   SharedFieldShell,
   useLocaleForm,
   useSharedField,
@@ -295,10 +295,7 @@ function NavFormBody({
         </>
       }
     >
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <LocaleSwitcher />
-        <span className="text-xs text-muted-foreground">{t('plugin_website.i18n.switchHint')}</span>
-      </div>
+      <LocaleFormHeader hint={t('plugin_website.i18n.switchHint')} />
       <div className="flex flex-col gap-3">
         <LocalizedField fieldKey="label" required />
         {labelMissing ? <p className="text-xs text-destructive">{t('plugin_website.nav.required')}</p> : null}

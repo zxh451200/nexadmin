@@ -9,7 +9,7 @@ export type {
   TranslateBatch,
 } from './types'
 export { LocaleFormProvider, useLocaleForm, type LocaleFormApi, type LocaleFormProviderProps } from './LocaleFormProvider'
-export { LocaleSwitcher } from './LocaleSwitcher'
+export { LocaleFormHeader, LocaleSwitcher } from './LocaleSwitcher'
 export { LocalizedField, type LocalizedFieldProps } from './LocalizedField'
 export { LocaleFormActions } from './LocaleFormActions'
 export { SharedFieldShell, useSharedField } from './SharedFieldShell'

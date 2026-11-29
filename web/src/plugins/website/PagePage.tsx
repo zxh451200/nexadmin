@@ -13,7 +13,7 @@ import {
   LocaleFormActions,
   LocaleFormProvider,
   LocalizedField,
-  LocaleSwitcher,
+  LocaleFormHeader,
   SharedFieldShell,
   useLocaleForm,
   useSharedField,
@@ -121,10 +121,7 @@ function PageFormBody({ onOpenChange, editing }: { onOpenChange: (v: boolean) =>
         </>
       }
     >
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <LocaleSwitcher />
-        <span className="text-xs text-muted-foreground">{t('plugin_website.i18n.switchHint')}</span>
-      </div>
+      <LocaleFormHeader hint={t('plugin_website.i18n.switchHint')} />
       <div className="flex flex-col gap-3">
         <LocalizedField fieldKey="title" required />
         {titleMissing ? <p className="text-xs text-destructive">{t('plugin_website.page.required')}</p> : null}

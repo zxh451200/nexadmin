@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Globe } from 'lucide-react'
 import { Button } from '@/framework/ui/button'
@@ -132,5 +133,14 @@ export function LocaleSwitcher({ className }: { className?: string }) {
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+export function LocaleFormHeader({ hint, className }: { hint?: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:pb-1', className)}>
+      <LocaleSwitcher className="h-11 w-full justify-between md:h-9 md:w-auto" />
+      {hint ? <span className="hidden text-xs text-muted-foreground md:inline">{hint}</span> : null}
+    </div>
   )
 }

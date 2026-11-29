@@ -57,12 +57,12 @@ export function LocaleFormActions({ className }: { className?: string }) {
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
       {blanks.length ? (
         <>
-          <Button type="button" variant="outline" size="sm" onClick={fillBlankFromSource}>
+          <Button type="button" variant="outline" size="sm" className="h-11 sm:h-8" onClick={fillBlankFromSource}>
             <Copy aria-hidden="true" />
             {t('localeForm.fillFromSource')}
           </Button>
           {translate && aiEnabled ? (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runAi()}>
+            <Button type="button" variant="outline" size="sm" className="h-11 sm:h-8" disabled={busy} onClick={() => void runAi()}>
               {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
               {busy ? t('localeForm.aiWorking') : t('localeForm.aiFill')}
             </Button>
@@ -76,6 +76,7 @@ export function LocaleFormActions({ className }: { className?: string }) {
             type="button"
             variant="outline"
             size="sm"
+            className="h-11 sm:h-8"
             onClick={() => {
               confirmReview(active)
               toast.success(t('localeForm.machineConfirmed'))
