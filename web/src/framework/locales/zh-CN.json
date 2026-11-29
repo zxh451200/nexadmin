@@ -60,6 +60,8 @@
     "more": "更多",
     "refresh": "刷新",
     "export": "导出",
+    "exportXlsx": "导出 Excel (.xlsx)",
+    "exportCsv": "导出 CSV (.csv)",
     "import": "导入",
     "upload": "上传",
     "download": "下载",
@@ -235,7 +237,11 @@
     "recoveryCodePlaceholder": "输入恢复码",
     "recoveryCodeInvalid": "请输入有效的恢复码",
     "useRecoveryCode": "使用恢复码",
-    "useOtpCode": "使用验证码"
+    "useOtpCode": "使用验证码",
+    "passkeyButton": "使用通行密钥登录",
+    "passkeyBusy": "等待通行密钥验证…",
+    "passkeyFailed": "通行密钥登录未完成",
+    "passkeyUnsupported": "当前浏览器或设备不支持通行密钥"
   },
   "error": {
     "unknown": "未知错误",

@@ -23,6 +23,8 @@
       "status": "Status",
       "dataScope": "Data scope",
       "deptIds": "Custom departments",
+      "scopeRule": "Row-level rule expression",
+      "scopeRuleHint": "Grammar: column operator value, combined with AND / OR / parentheses; placeholders {userId} {deptId} {tenantId} bind at compile time; strings are single-quoted. When combined with department-scope roles the rule only narrows visibility.",
       "assignable": "Allow sub-admins to assign",
       "assignableHint": "When off, only super admins can assign this role to users",
       "assignableBuiltin": "The built-in super admin role can never be assigned by sub-admins",
@@ -33,7 +35,8 @@
       "codeRequired": "Please enter a role code",
       "codeFormat": "Letters, digits and underscore only, starting with a letter",
       "sortNumber": "Order must be an integer",
-      "deptRequired": "Please select at least one department"
+      "deptRequired": "Please select at least one department",
+      "ruleRequired": "Row-level rule cannot be empty"
     },
     "builtin": "Built-in",
     "assignable": {

@@ -25,6 +25,7 @@ const (
 	SceneVerifyCode = "verify_code" // 验证码（短信登录）
 	SceneBindPhone  = "bind_phone"  // 个人中心绑定手机号的验证码
 	SceneForgot     = "forgot"      // 忘记密码的短信验证码（验证码 key 按场景隔离，见 modules/internal/smscode）
+	SceneBindEmail  = "bind_email"  // 个人中心绑定邮箱的邮件验证码
 	SceneAccount    = "account"     // 账号创建 / 重置密码通知
 	SceneSecurity   = "security"    // 安全告警
 	SceneTest       = "test"        // 设置页「发送测试」
@@ -136,7 +137,7 @@ func recChannel(ch string) string {
 // mailScene 按邮件模板决定场景。
 func mailScene(tpl string) string {
 	switch tpl {
-	case mail.TplForgotCode:
+	case mail.TplForgotCode, mail.TplBindEmail:
 		return SceneVerifyCode
 	case mail.TplAccountCreated:
 		return SceneAccount

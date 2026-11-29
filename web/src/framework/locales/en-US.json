@@ -60,6 +60,8 @@
     "more": "More",
     "refresh": "Refresh",
     "export": "Export",
+    "exportXlsx": "Export Excel (.xlsx)",
+    "exportCsv": "Export CSV (.csv)",
     "import": "Import",
     "upload": "Upload",
     "download": "Download",
@@ -235,7 +237,11 @@
     "recoveryCodePlaceholder": "Enter a recovery code",
     "recoveryCodeInvalid": "Enter a valid recovery code",
     "useRecoveryCode": "Use a recovery code",
-    "useOtpCode": "Use the verification code"
+    "useOtpCode": "Use the verification code",
+    "passkeyButton": "Sign in with a passkey",
+    "passkeyBusy": "Waiting for passkey verification…",
+    "passkeyFailed": "Passkey sign-in did not complete",
+    "passkeyUnsupported": "This browser or device does not support passkeys"
   },
   "error": {
     "unknown": "Unknown error",
