@@ -103,6 +103,19 @@ func (s *Service) execute(rec *Record) {
 		s.log.Warn("backup: failed", zap.String("file", rec.FileName), zap.Error(err))
 	} else {
 		upd["status"], upd["size"], upd["sha256"] = StatusSuccess, res.Size, res.SHA256
+		// 异地副本：设置开启才上传；上传失败不影响备份本身的成功状态（本地文件是主副本）。
+		// 设置在执行时读，改开关即时生效；上传走独立超时，不占用 dump 的 2 小时窗口。
+		if set, e := s.Setting(context.Background()); e == nil && set.Remote {
+			upCtx, upCancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			st, msg := s.uploadRemoteWithCtx(upCtx, rec, path)
+			upCancel()
+			upd["remote_status"], upd["remote_error"] = st, msg
+			if st == RemoteFailed {
+				s.log.Warn("backup: remote upload failed", zap.String("file", rec.FileName), zap.String("error", msg))
+			} else {
+				s.log.Info("backup: remote uploaded", zap.String("file", rec.FileName))
+			}
+		}
 	}
 	if err := s.db.WithContext(context.Background()).Model(&Record{}).Where("id = ?", rec.ID).Updates(upd).Error; err != nil {
 		s.log.Error("backup: update record failed", zap.Error(err))

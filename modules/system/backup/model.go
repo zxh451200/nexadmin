@@ -33,6 +33,9 @@ type Record struct {
 	DurationMs int64    `gorm:"not null" json:"durationMs"`
 	Status     string   `gorm:"size:16;not null" json:"status"` // running | success | failed
 	Error      string   `gorm:"size:1000;not null" json:"error"`
+	// 异地副本：off（未开启或未上传）/ ok / failed；本地文件始终是主副本，上传失败不影响备份成功
+	RemoteStatus string `gorm:"size:16;not null;default:'off'" json:"remoteStatus"`
+	RemoteError  string `gorm:"size:500;not null;default:''" json:"remoteError,omitempty"`
 	CreatedBy  idgen.ID `json:"createdBy"`
 }
 
@@ -45,6 +48,8 @@ type Setting struct {
 	Schedule    string    `gorm:"size:5;not null" json:"schedule"`
 	KeepDays    int       `gorm:"not null" json:"keepDays"`
 	KeepCount   int       `gorm:"not null" json:"keepCount"`
+	// Remote 开启后，每次成功备份把文件上传对象存储（config.storage，local/S3 兼容）
+	Remote      bool      `gorm:"not null" json:"remote"`
 	LastRunDate string    `gorm:"size:10" json:"-"`
 	UpdatedAt   time.Time `json:"-"`
 }

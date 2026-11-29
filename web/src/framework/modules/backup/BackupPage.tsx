@@ -135,7 +135,17 @@ export default function BackupPage() {
           {t('backup.status.failed')}
         </Badge>
       )
-    return <Badge variant="success">{t('backup.status.success')}</Badge>
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Badge variant="success">{t('backup.status.success')}</Badge>
+        {r.remoteStatus === 'ok' && <Badge variant="info" title={t('backup.remote.okTitle')}>{t('backup.remote.ok')}</Badge>}
+        {r.remoteStatus === 'failed' && (
+          <Badge variant="warning" title={r.remoteError}>
+            {t('backup.remote.failed')}
+          </Badge>
+        )}
+      </span>
+    )
   }
 
   const columns: Column<BackupRecord>[] = [

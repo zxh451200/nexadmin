@@ -32,6 +32,7 @@
     "col": { "time": "Time", "size": "Size", "source": "Source", "status": "Status", "sha256": "SHA-256 (first 12)" },
     "source": { "manual": "Manual", "schedule": "Scheduled" },
     "status": { "running": "Running", "success": "Success", "failed": "Failed" },
+    "remote": { "ok": "Off-site synced", "okTitle": "Uploaded to object storage; downloads fall back here when the local file is missing", "failed": "Off-site upload failed" },
     "empty": {
       "title": "No backups yet",
       "restoreHint": "Stop the service first, then run the command below; a pre-restore backup is taken automatically and you must confirm."
@@ -47,6 +48,8 @@
       "keepDays": "Keep for",
       "keepCount": "Keep copies",
       "keepHint": "When both are set, a backup is removed if either rule matches; the newest successful backup is always kept.",
+      "remote": "Off-site copy",
+      "remoteHint": "Upload each successful backup to object storage (the local / S3 driver configured under file storage). The local file remains the primary copy; downloads fall back to the off-site copy when the local file is missing.",
       "unlimited": "Unlimited",
       "days": "{{count}} days",
       "copies": "{{count}} copies"

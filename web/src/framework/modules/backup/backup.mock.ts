@@ -32,7 +32,7 @@ const records: BackupRecord[] = Array.from({ length: 7 }, (_, i) => {
   }
 })
 
-let config: BackupConfig = { schedule: '03:00', keepDays: 30, keepCount: 10 }
+let config: BackupConfig = { schedule: '03:00', keepDays: 30, keepCount: 10, remote: false }
 
 const nextRun = (schedule: string): string | null => {
   if (!schedule) return null
@@ -80,7 +80,7 @@ defineMock([
     handler: ({ body }): BackupConfig => {
       const b = body as BackupConfig
       if (b.schedule && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.schedule)) mockError(400, 'schedule must be HH:MM')
-      config = { schedule: b.schedule ?? '', keepDays: Number(b.keepDays) || 0, keepCount: Number(b.keepCount) || 0 }
+      config = { schedule: b.schedule ?? '', keepDays: Number(b.keepDays) || 0, keepCount: Number(b.keepCount) || 0, remote: !!b.remote }
       return config
     },
   },

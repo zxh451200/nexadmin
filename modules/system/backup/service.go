@@ -17,8 +17,16 @@ import (
 	"nexadmin/core"
 	"nexadmin/core/config"
 	"nexadmin/core/ctl"
+	"nexadmin/core/storage"
 	logmod "nexadmin/modules/log"
 	"nexadmin/pkg/idgen"
+)
+
+// 异地副本状态机（sys_backup.remote_status）：off 未开启/未上传，ok 已上传，failed 上传失败。
+const (
+	RemoteOff    = "off"
+	RemoteOK     = "ok"
+	RemoteFailed = "failed"
 )
 
 const (
@@ -93,9 +101,16 @@ type Service struct {
 	init    config.Backup // yaml 里的初始设置（库里没有设置行时用）
 	dumper  Dumper
 	version string
+	cfg     *config.Config
 	now     func() time.Time
 	loc     *time.Location
 	free    func(dir string) (int64, bool)
+
+	// 异地副本的对象存储（与文件模块/导出中心同一份 config.storage）。懒初始化并缓存错误：
+	// 配置错误不该拦住本地备份，只在开启 remote 后体现为记录上的 remote_status=failed。
+	filesOnce sync.Once
+	files     storage.Storage
+	filesErr  error
 
 	executeFn  func(*Record)                                // 测试缝：非 nil 时用它替换异步导出主体
 	auditWrite func(context.Context, *logmod.OperLog) error // 测试缝：非 nil 时用它替换日志模块落库
@@ -111,7 +126,7 @@ func NewService(db *gorm.DB, log *zap.Logger, cfg *config.Config, version string
 		loc = time.UTC
 	}
 	return &Service{
-		db: db, log: log, dir: ctl.BackupDir(cfg), init: cfg.Backup, version: version,
+		db: db, log: log, dir: ctl.BackupDir(cfg), init: cfg.Backup, version: version, cfg: cfg,
 		dumper: toolDumper{cfg: cfg.Database}, now: time.Now, loc: loc, free: freeSpace,
 	}
 }
@@ -172,6 +187,7 @@ type ConfigInput struct {
 	Schedule  string `json:"schedule"`
 	KeepDays  int    `json:"keepDays"`
 	KeepCount int    `json:"keepCount"`
+	Remote    bool   `json:"remote"`
 }
 
 // Validate 检查设置是否合法。
@@ -199,7 +215,7 @@ func (s *Service) SaveSetting(ctx context.Context, in ConfigInput) (Setting, err
 	if err != nil {
 		return Setting{}, err
 	}
-	upd := map[string]any{"schedule": in.Schedule, "keep_days": in.KeepDays, "keep_count": in.KeepCount, "updated_at": s.now().UTC()}
+	upd := map[string]any{"schedule": in.Schedule, "keep_days": in.KeepDays, "keep_count": in.KeepCount, "remote": in.Remote, "updated_at": s.now().UTC()}
 	if in.Schedule != old.Schedule {
 		upd["last_run_date"] = ""
 	}
@@ -310,7 +326,8 @@ func (s *Service) Get(ctx context.Context, id idgen.ID) (*Record, error) {
 // Path 返回备份文件的完整路径；文件名不合法（路径穿越等）返回错误。
 func (s *Service) Path(r *Record) (string, error) { return ctl.BackupPath(s.dir, r.FileName) }
 
-// removeFiles 删除备份文件和 .sha256 旁路文件；文件已经不在了不算错。
+// removeFiles 删除备份文件和 .sha256 旁路文件，以及已上传的异地副本；
+// 文件/对象已经不在了不算错。
 func (s *Service) removeFiles(r *Record) error {
 	p, err := s.Path(r)
 	if err != nil {
@@ -321,7 +338,62 @@ func (s *Service) removeFiles(r *Record) error {
 			return err
 		}
 	}
+	if r.RemoteStatus == RemoteOK {
+		if st, err := s.remoteStore(); err == nil {
+			if err := st.Delete(context.Background(), remoteKey(r.FileName)); err != nil {
+				s.log.Warn("backup: remote delete failed", zap.String("file", r.FileName), zap.Error(err))
+			}
+		}
+	}
 	return nil
+}
+
+// ---- 异地副本 ----
+
+// remoteKey 备份在对象存储里的键：backups/<文件名>，与任务结果（jobs/）、文件模块（files/）互不混放。
+func remoteKey(fileName string) string { return "backups/" + fileName }
+
+// remoteStore 按需初始化对象存储（config.storage + 文件模块同一套目录约定）。
+// 初始化失败缓存错误：配置错误不拦本地备份，只在开启 remote 后体现为 failed。
+func (s *Service) remoteStore() (storage.Storage, error) {
+	s.filesOnce.Do(func() {
+		s.files, s.filesErr = storage.New(s.cfg.Storage, filepath.Join(s.cfg.DataDir, "uploads", "files"))
+	})
+	return s.files, s.filesErr
+}
+
+// uploadRemoteWithCtx 把本地备份文件上传对象存储；返回 (状态, 错误摘要)。本地文件不因上传结果改动。
+func (s *Service) uploadRemoteWithCtx(ctx context.Context, rec *Record, path string) (string, string) {
+	st, err := s.remoteStore()
+	if err != nil {
+		return RemoteFailed, clipErr("storage init: " + err.Error())
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return RemoteFailed, clipErr(err.Error())
+	}
+	defer f.Close()
+	// SHA256 已由 dump 流程算好，传给存储层省去 S3 驱动重读文件
+	opt := storage.PutOptions{ContentType: "application/gzip"}
+	if rec.SHA256 != "" {
+		opt.SHA256 = rec.SHA256
+	}
+	if err := st.Put(ctx, remoteKey(rec.FileName), f, rec.Size, opt); err != nil {
+		return RemoteFailed, clipErr("upload: " + err.Error())
+	}
+	return RemoteOK, ""
+}
+
+// RemoteObject 打开异地副本供下载回源；仅 remote_status=ok 的记录可用。
+func (s *Service) RemoteObject(ctx context.Context, r *Record) (*storage.Object, error) {
+	if r.RemoteStatus != RemoteOK {
+		return nil, ErrNotReady
+	}
+	st, err := s.remoteStore()
+	if err != nil {
+		return nil, err
+	}
+	return st.Get(ctx, remoteKey(r.FileName), nil)
 }
 
 // Delete 删除备份文件与记录；正在进行的备份不能删。

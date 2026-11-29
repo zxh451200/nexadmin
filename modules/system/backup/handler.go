@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
@@ -116,7 +117,7 @@ func (h *Handler) GetConfig(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	response.OK(c, ConfigInput{Schedule: set.Schedule, KeepDays: set.KeepDays, KeepCount: set.KeepCount})
+	response.OK(c, ConfigInput{Schedule: set.Schedule, KeepDays: set.KeepDays, KeepCount: set.KeepCount, Remote: set.Remote})
 }
 
 // PutConfig PUT /backups/config
@@ -134,7 +135,7 @@ func (h *Handler) PutConfig(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	response.OK(c, ConfigInput{Schedule: set.Schedule, KeepDays: set.KeepDays, KeepCount: set.KeepCount})
+	response.OK(c, ConfigInput{Schedule: set.Schedule, KeepDays: set.KeepDays, KeepCount: set.KeepCount, Remote: set.Remote})
 }
 
 // Create POST /backups：立即备份，异步执行，返回 status=running 的记录。
@@ -203,7 +204,22 @@ func (h *Handler) Download(c *gin.Context) {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		response.Fail(c, response.NotFound("backup.file_missing").Wrap(err))
+		// 本地文件不在（换机/本地清理）：已上传过异地副本的从对象存储流式回源
+		obj, remoteErr := h.svc.RemoteObject(c.Request.Context(), rec)
+		if remoteErr != nil {
+			response.Fail(c, response.NotFound("backup.file_missing").Wrap(err))
+			return
+		}
+		defer obj.Body.Close()
+		h.writeDownloadAudit(c, rec)
+		hd := c.Writer.Header()
+		hd.Set("Content-Type", "application/gzip")
+		hd.Set("Content-Disposition", `attachment; filename="`+rec.FileName+`"`)
+		hd.Set("X-Checksum-SHA256", rec.SHA256)
+		hd.Set("Cache-Control", "no-store")
+		hd.Set("X-Content-Type-Options", "nosniff")
+		c.Writer.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(c.Writer, obj.Body)
 		return
 	}
 	defer f.Close()

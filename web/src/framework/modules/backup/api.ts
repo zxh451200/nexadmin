@@ -16,6 +16,9 @@ export interface BackupRecord {
   durationMs: number
   status: BackupStatus
   error: string
+  /** 异地副本状态：off 未开启/未上传、ok 已上传、failed 上传失败（本地文件仍是主副本） */
+  remoteStatus?: 'off' | 'ok' | 'failed'
+  remoteError?: string
   createdBy: string
   createdAt: string
 }
@@ -43,6 +46,7 @@ export interface BackupConfig {
   schedule: string
   keepDays: number
   keepCount: number
+  remote: boolean
 }
 
 const KEY = ['backups'] as const

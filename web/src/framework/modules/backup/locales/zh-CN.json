@@ -32,6 +32,7 @@
     "col": { "time": "时间", "size": "大小", "source": "来源", "status": "状态", "sha256": "SHA-256（前 12 位）" },
     "source": { "manual": "手动", "schedule": "定时" },
     "status": { "running": "进行中", "success": "成功", "failed": "失败" },
+    "remote": { "ok": "异地已同步", "okTitle": "该备份已上传对象存储，本地文件缺失时会自动从异地回源", "failed": "异地上传失败" },
     "empty": {
       "title": "还没有备份",
       "restoreHint": "先停止服务再执行下面命令；校验通过后会自动做一份“恢复前备份”，并要求确认。"
@@ -47,6 +48,8 @@
       "keepDays": "保留天数",
       "keepCount": "保留份数",
       "keepHint": "两项同时设置时，任一条件命中即清理；始终至少保留最新的一份成功备份。",
+      "remote": "异地备份",
+      "remoteHint": "每次成功备份后把文件上传对象存储（文件存储配置的 local / S3）；本地文件仍是主副本，下载时本地缺失会自动从异地回源。",
       "unlimited": "不限制",
       "days": "{{count}} 天",
       "copies": "{{count}} 份"

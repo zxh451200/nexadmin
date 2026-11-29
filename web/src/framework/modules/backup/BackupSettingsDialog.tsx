@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { SwitchRow } from '@/framework/components/SwitchField'
 import { Button } from '@/framework/ui/button'
 import { Label } from '@/framework/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
@@ -29,12 +30,14 @@ export function BackupSettingsDialog({ open, onOpenChange, value }: Props) {
   const [time, setTime] = useState(OFF)
   const [days, setDays] = useState('30')
   const [count, setCount] = useState('10')
+  const [remote, setRemote] = useState(false)
 
   useEffect(() => {
     if (!open || !value) return
     setTime(value.schedule || OFF)
     setDays(String(value.keepDays))
     setCount(String(value.keepCount))
+    setRemote(value.remote)
   }, [open, value])
 
   const times = withCurrent(TIME_OPTIONS, time === OFF ? '' : time).filter(Boolean)
@@ -43,7 +46,7 @@ export function BackupSettingsDialog({ open, onOpenChange, value }: Props) {
 
   const submit = async () => {
     try {
-      await save.mutateAsync({ schedule: time === OFF ? '' : time, keepDays: Number(days), keepCount: Number(count) })
+      await save.mutateAsync({ schedule: time === OFF ? '' : time, keepDays: Number(days), keepCount: Number(count), remote })
       toast.success(t('common.operateSuccess'))
       onOpenChange(false)
     } catch {
@@ -116,6 +119,14 @@ export function BackupSettingsDialog({ open, onOpenChange, value }: Props) {
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">{t('backup.settings.keepHint')}</p>
+        </div>
+        <div className="space-y-2">
+          <SwitchRow
+            label={t('backup.settings.remote')}
+            description={t('backup.settings.remoteHint')}
+            checked={remote}
+            onCheckedChange={setRemote}
+          />
         </div>
       </div>
     </ResponsiveDialog>
