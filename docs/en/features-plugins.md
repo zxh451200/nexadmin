@@ -1,29 +1,78 @@
 ---
 title: Plugins and licensing
-summary: How plugins ship and install, what separates free from pro, what a licence file validates, and how to toggle a plugin at runtime.
+summary: Install, license, toggle, and remove plugins by task, with free/pro rules, validation, and the plugin inventory.
 ---
 
-Plugins ship as **source packages**, not shared libraries. Installing means dropping the source into `plugins/<id>` and rebuilding — there is no hot-plugging.
+# Plugins and licensing
+
+After reading this document, you can install, license, toggle, and remove a plugin, and you will know which data is deleted.
+
+## What do I want to do?
+
+| Task | Jump to |
+| --- | --- |
+| Install a plugin | [Install a plugin](#install-a-plugin) |
+| Import a licence | [Import a licence](#import-a-licence) |
+| Enable or disable a plugin | [Toggle a plugin](#toggle-a-plugin) |
+| Remove a plugin or its data | [Check before removal](#check-before-removal) |
+| Look up commands, versions or validation rules | [Reference](#reference) |
+
+## Install a plugin
+
+Plugins ship as **source packages**, not shared libraries. Installing means placing the source in `plugins/<id>` and rebuilding — there is no hot-plugging.
+
+1. **Entry**: find the target plugin on the plugin page, or prepare the plugin zip supplied by the vendor.
+2. **Action**: run `nexadmin plugin install <zip>`. It unpacks into the source tree and registers the import in `plugins/plugins.go`.
+3. **Done when**: rebuild and restart; the source is now in the binary and `nexadmin plugin list` lists the plugin. Free plugins can be enabled directly; pro plugins also need a licence.
+
+> **Note:**
+> Rebuild and restart after every install or removal so the change reaches the binary.
+
+## Import a licence
+
+### Check the edition and licence file
 
 | Edition | Declared as | Licence file |
 | --- | --- | --- |
-| Free | `Edition: Free` in the plugin struct | not needed |
-| Pro | `Edition: Pro` in the plugin struct | required at `data/licenses/<id>.lic` |
+| `free` | `Edition: Free` in the plugin struct | not needed |
+| `pro` | `Edition: Pro` in the plugin struct | required at `data/licenses/<id>.lic` |
 
 A licence is an ed25519-signed offline file. Its payload carries the plugin ID, customer name, issue and expiry dates, and optionally a bound domain.
 
-## When validation happens
+### Import and check the result
 
-Each plugin is validated at startup; only valid ones get their routes and menu entries mounted.
+1. **Entry**: open the target plugin on the plugin page and choose licence import.
+2. **Action**: select `data/licenses/<id>.lic` and submit it.
+3. **Done when**: validation passes and the routes and menu entries are mounted. If the response carries `needRestart`, restart as instructed.
 
-- Missing, expired or tampered licence → not mounted, with the reason shown on the plugin page.
-- After importing a licence, an already-compiled plugin is activated on the fly; when the response carries `needRestart`, restart as instructed.
-- Domain binding, expiry and the `requires_nexadmin` version range must all hold.
+Each plugin is validated at startup. Domain binding, expiry and the `requires_nexadmin` version range must all hold. A missing, expired or tampered licence prevents mounting, and the plugin page shows the reason.
 
-> [!NOTE]
-> Importing a licence only activates a plugin that is already compiled into the binary. If the source was never installed, no licence makes it appear.
+Importing a licence only tries to activate a plugin **already compiled into the binary**. If the source was never installed, no licence makes it appear.
 
-## Commands
+## Toggle a plugin
+
+1. **Entry**: open the plugin page and find the target plugin card.
+2. **Action**: use the card switch, backed by `POST /plugins/<id>/enabled`.
+3. **Done when**: disabling takes effect immediately. The plugin's routes return 403 with the reason, its sidebar entries disappear, and `GET /plugins/active` stops listing it.
+
+The disabled list is stored per node at `data/licenses/disabled.json`. Each node in a multi-node deployment has its own copy and must be checked separately.
+
+> **Note:**
+> Disabling never touches the database; plugin tables and rows remain.
+
+## Check before removal
+
+1. **Confirm the impact**: removal deletes the source and registration import, but keeps database tables and the licence file.
+2. **Decide whether to clear data**: consider `--purge` only after confirming the plugin data is no longer needed.
+3. **Remove**: run `nexadmin plugin remove <id>`, then rebuild and restart.
+4. **Done when**: the plugin no longer appears in `nexadmin plugin list`; without `--purge`, its tables and licence file remain.
+
+> **Warning:**
+> Stop the service and back up before using `--purge`. It drops the plugin's tables together with its migration records and cannot be undone.
+
+## Reference
+
+### Commands
 
 | Command | Purpose |
 | --- | --- |
@@ -32,22 +81,9 @@ Each plugin is validated at startup; only valid ones get their routes and menu e
 | `nexadmin plugin remove <id>` | Drop source and registration (tables and licence stay) |
 | `nexadmin plugin keygen` / `sign` / `revoke` | Issue and revoke licences (vendor side) |
 
-Install or remove is not enough on its own: rebuild and restart so the change reaches the binary.
+### Plugin inventory
 
-## Toggling at runtime
-
-Every card on the plugin page has a switch, backed by `POST /plugins/<id>/enabled`. Disabling takes effect immediately:
-
-- That plugin's routes return 403 with the reason.
-- Its sidebar entries disappear, and `GET /plugins/active` stops listing it.
-- The disabled list is stored per node at `data/licenses/disabled.json`, so a multi-node deployment has one copy each.
-
-> [!WARNING]
-> Disabling never touches the database — tables and rows remain. `--purge` is different: it drops the plugin's tables together with its migration records and cannot be undone. Stop the service and back up first.
-
-## Plugin inventory
-
-### Free
+#### Free plugins
 
 | ID | Name | Version |
 | --- | --- | --- |
@@ -59,9 +95,12 @@ Every card on the plugin page has a switch, backed by `POST /plugins/<id>/enable
 | `ldap` | LDAP/AD sign-in | 0.1.0 |
 | `maps` | Map services | 0.1.0 |
 | `realname` | ID verification | 0.1.0 |
-| `totp` | Two-factor authentication | 0.1.0 |
+| `totp` | Two-factor authentication | 1.0.0 |
+| `website-theme-auvex` | AUVEX CNC website theme | 1.0.0 |
+| `website-theme-solaris` | SOLARIS energy storage website theme | 1.0.0 |
+| `website-theme-torkon` | TORKON industrial tools website theme | 1.0.0 |
 
-### Pro
+#### Pro plugins
 
 | ID | Name | Version |
 | --- | --- | --- |
@@ -83,7 +122,7 @@ Every card on the plugin page has a switch, backed by `POST /plugins/<id>/enable
 | `website` | Company website | 0.6.0 |
 | `workflow` | Workflow | 0.2.0 |
 
-What each plugin does and where it sits in the menu is in the [Built-in module list](features-modules.md); how a plugin package is laid out and packaged is in the [Plugin development guide](plugin-dev.md).
+What each plugin does and where it sits in the menu is in the [Built-in module list](features-modules.md). Package layout and installation are in the [Plugin development guide](plugin-dev.md).
 
-> [!IMPORTANT]
+> **Important:**
 > Free and pro are runtime technical categories, not a legal licence statement. Pricing, trials and transfer terms are governed by the vendor's contract.

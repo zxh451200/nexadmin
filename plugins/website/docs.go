@@ -109,7 +109,7 @@ var docGroups = []docGroup{
 		{Slug: "plugin-dev", File: "plugin-development.md", Title: "插件开发指南",
 			Summary: "插件包结构、清单、后端与前端约定，以及打包和安装验证。"},
 	}},
-	{Key: "ref", Items: []docItem{
+	{Key: "use", Items: []docItem{
 		// 原「功能与权限清单」是 79k 字单页，已拆成索引 + 6 篇：模块 / 认证 / 权限 / 插件 / 权限码。
 		// 工程记录与手工复跑配方搬去 docs/_internal/（下划线开头，go:embed 不收录）。
 		{Slug: "features", File: "features.md", Title: "功能与权限清单",
@@ -122,12 +122,30 @@ var docGroups = []docGroup{
 			Summary: "开放平台接入、角色与数据范围、租户额度、演示站模式的判定口径。"},
 		{Slug: "features-plugins", File: "features-plugins.md", Title: "插件与授权",
 			Summary: "插件怎么交付与安装、free 与 pro 的区别、授权文件校验什么、运行期怎么启停。"},
-		{Slug: "features-permissions", File: "features-permissions.md", Title: "权限码与接口对照",
-			Summary: "权限码与后端接口的完整对照表，供实现与核对。"},
+	}},
+	{Key: "ops", Items: []docItem{
 		{Slug: "config", File: "配置参考.md", Title: "配置参考",
 			Summary: "配置文件加载规则与各分区的键、默认值和运行期开关。"},
 		{Slug: "deploy", File: "部署与运维指南.md", Title: "部署与运维指南",
-			Summary: "构建、单机/容器部署、升级、备份与日常运维。"},
+			Summary: "选择部署形态、完成最短上线路径，并按清单验收生产环境。"},
+		{Slug: "initialization-and-migrations", File: "初始化与迁移.md", Title: "初始化与迁移",
+			Summary: "浏览器与非交互初始化、迁移规则、checksum、存量库基线和失败恢复。"},
+		{Slug: "deployment-command-reference", File: "部署命令参考.md", Title: "部署命令参考",
+			Summary: "构建、运行形态、容器、systemd、启停、Windows 与插件恢复命令。"},
+		{Slug: "backup-restore-and-reinit", File: "备份恢复与恢复出厂.md", Title: "备份、恢复与恢复出厂",
+			Summary: "备份范围、数据库客户端、S3、SQL 与 bundle 恢复，以及破坏性恢复出厂。"},
+		{Slug: "security-and-reverse-proxy", File: "安全与反向代理.md", Title: "安全与反向代理",
+			Summary: "TLS、密钥、代理头、限流、端口、初始化令牌与安全加固。"},
+		{Slug: "monitoring-and-multi-instance", File: "监控与多实例.md", Title: "监控与多实例",
+			Summary: "检查服务健康、查看日志、接入 Prometheus，并配置多实例。"},
+		{Slug: "upgrades-and-public-demo-sites", File: "升级与公开演示站.md", Title: "升级与公开演示站",
+			Summary: "框架升级、迁移衔接、授权文件与公开演示站隔离要求。"},
+		{Slug: "troubleshooting", File: "故障排查.md", Title: "故障排查",
+			Summary: "按症状定位配置、启动、数据库、插件、认证、代理与恢复问题。"},
+	}},
+	{Key: "ref", Items: []docItem{
+		{Slug: "features-permissions", File: "features-permissions.md", Title: "权限码与接口对照",
+			Summary: "权限码与后端接口的完整对照表，供实现与核对。"},
 		{Slug: "media", File: "媒体能力接入.md", Title: "媒体能力接入",
 			Summary: "图片 WebP、视频托管与嵌入、地图选点的开关、接入方式与排障。"},
 		{Slug: "third-party", File: "第三方开源组件.md", Title: "第三方开源组件",
@@ -330,6 +348,7 @@ var htmlTagRe = regexp.MustCompile(`<[^>]+>`)
 // 这里在渲染后把 h2–h6 的 id 重写成 ASCII slug：汉字转拼音、拉丁字母与数字原样保留，
 // 其余字符作为分隔；重复标题追加 -2/-3。分享链接因此始终是无百分号编码的短 ASCII 串。
 var headingTagRe = regexp.MustCompile(`<h([2-6]) id="([^"]*)"([^>]*)>(.*?)</h([2-6])>`)
+var headingHrefRe = regexp.MustCompile(`href="#([^"]+)"`)
 
 // pinyinArgs 用无音调、单读音的默认口径：锚点只需稳定和可读，不需要处理多音字。
 var pinyinArgs = pinyin.NewArgs()
@@ -371,7 +390,8 @@ func docHeadingSlug(text string) string {
 
 func rewriteHeadingIDs(s string) string {
 	seen := map[string]int{}
-	return headingTagRe.ReplaceAllStringFunc(s, func(tag string) string {
+	ids := map[string]string{}
+	s = headingTagRe.ReplaceAllStringFunc(s, func(tag string) string {
 		m := headingTagRe.FindStringSubmatch(tag)
 		if m == nil {
 			return tag
@@ -391,8 +411,29 @@ func rewriteHeadingIDs(s string) string {
 			}
 		}
 		seen[id] = 1
+		ids[html.UnescapeString(m[2])] = id
+		textID := docHeadingSlug(m[4])
+		if _, exists := ids[textID]; !exists {
+			ids[textID] = id
+		}
 		open := `<h` + m[1] + ` id="` + html.EscapeString(id) + `"` + m[3] + `>`
 		return open + m[4] + `</h` + m[5] + `>`
+	})
+	return headingHrefRe.ReplaceAllStringFunc(s, func(href string) string {
+		m := headingHrefRe.FindStringSubmatch(href)
+		raw := html.UnescapeString(m[1])
+		decoded, err := url.PathUnescape(raw)
+		if err != nil {
+			decoded = raw
+		}
+		id, ok := ids[raw]
+		if !ok {
+			id, ok = ids[docHeadingSlug(decoded)]
+		}
+		if !ok {
+			return href
+		}
+		return `href="#` + html.EscapeString(id) + `"`
 	})
 }
 
@@ -439,9 +480,23 @@ func renderDocHTML(file string) (template.HTML, error) {
 			s = s[:i] + s[i+j+len("</h1>"):]
 		}
 	}
-	out := template.HTML(rewriteHeadingIDs(s))
+	out := template.HTML(rewriteHeadingIDs(inlineDocDiagrams(s)))
 	docHTMLCache.Store(file, out)
 	return out, nil
+}
+
+var docDiagramImgRe = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc="(/website-assets/docs/[^"]+\.svg)"[^>]*>`)
+
+func inlineDocDiagrams(src string) string {
+	return docDiagramImgRe.ReplaceAllStringFunc(src, func(tag string) string {
+		m := docDiagramImgRe.FindStringSubmatch(tag)
+		b, err := staticFS.ReadFile("static/" + m[1][len("/website-assets/"):])
+		if err != nil {
+			return tag
+		}
+		svg := strings.Replace(string(b), "<svg ", `<svg class="docs-diagram" `, 1)
+		return `<div class="docs-diagram-wrap" tabindex="0">` + svg + `</div>`
+	})
 }
 
 // docNav 组装侧边栏：组名走 i18n，链接带语言前缀，标题来自实际语言文件。

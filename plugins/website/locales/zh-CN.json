@@ -433,6 +433,8 @@
   "layout.subNav": "展开「%s」的子导航",
   "docs.index.title": "文档中心",
   "docs.group.start": "入门",
+  "docs.group.use": "使用与功能",
+  "docs.group.ops": "配置与运维",
   "docs.search": "搜索全部文档",
   "docs.search.hint": "搜索标题与全文，按 / 聚焦、Esc 清空。",
   "docs.search.results": "搜索结果",

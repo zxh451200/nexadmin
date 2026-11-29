@@ -2692,6 +2692,50 @@
     window.NexChat.mount(root, { t: msg, openImage: openChatImage });
   }
 
+  // 文档新页固定从顶部开始；前进 / 后退和刷新则恢复本篇的阅读位置。
+  if (document.querySelector('.docs-shell')) {
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    var docsResetKey = 'nex-docs-scroll-reset';
+    var docsPositionsKey = 'nex-docs-scroll-positions';
+    var readDocsPositions = function () {
+      try { return JSON.parse(sessionStorage.getItem(docsPositionsKey) || '{}'); } catch (err) { return {}; }
+    };
+    var saveDocsScroll = function () {
+      try {
+        var positions = readDocsPositions();
+        positions[window.location.href] = window.scrollY;
+        sessionStorage.setItem(docsPositionsKey, JSON.stringify(positions));
+      } catch (err) { /* ignore */ }
+    };
+    var restoreDocsScroll = function () {
+      if (window.location.hash) return;
+      var reset = false;
+      try { reset = sessionStorage.getItem(docsResetKey) === '1'; } catch (err) { /* ignore */ }
+      if (reset) {
+        try { sessionStorage.removeItem(docsResetKey); } catch (err) { /* ignore */ }
+      }
+      var nav = performance.getEntriesByType('navigation')[0];
+      var type = nav ? nav.type : 'navigate';
+      var positions = readDocsPositions();
+      var y = !reset && (type === 'back_forward' || type === 'reload') ? (positions[window.location.href] || 0) : 0;
+      window.scrollTo(0, y);
+    };
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('a[href]');
+      if (!link || link.hasAttribute('download') || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var url = new URL(link.href, window.location.href);
+      if (url.origin === window.location.origin && /(?:^|\/)docs(?:\/|$)/.test(url.pathname) && !url.hash) {
+        saveDocsScroll();
+        try { sessionStorage.setItem(docsResetKey, '1'); } catch (err) { /* ignore */ }
+      }
+    });
+    window.addEventListener('pagehide', saveDocsScroll);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) restoreDocsScroll(); });
+  } else if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'auto';
+  }
+
   window.__siteInit = initSite;
   initSite();
+  if (document.querySelector('.docs-shell')) restoreDocsScroll();
 })();

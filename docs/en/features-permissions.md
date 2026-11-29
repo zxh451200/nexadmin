@@ -1,14 +1,47 @@
 ---
 title: Permission codes and endpoints
-summary: The full mapping between permission codes and backend endpoints.
+summary: Look up permission codes, troubleshoot 403 responses, and check endpoints, access markers, platform gates, and extra conditions.
 ---
 
-Generated from source, grouped by module; endpoints sharing a permission code are on one line.
+# Permission codes and endpoints
 
-- Paths omit the `/api/v1` prefix (`/healthz` and `/metrics` are at the root).
-- **Login only** = a valid login is required but no permission code is checked; **public** = no login (some protected by credentials, one-time state, signatures or rate limits).
-- **Also platform-level** = the endpoints on that line carry `core.RequirePlatform()` on top of the permission code and only accept a platform-level caller (super admin, or a request resolving to the default tenant — `core.IsPlatformCaller`, `core/router.go:51`), so a non-platform caller gets 403 + `error.platform_only` even with the permission code in place; the two checks run in registration order, and read endpoints never carry this gate.
-- Where one permission code mixes gated and ungated endpoints (`ticket:edit`, `region:sync`) they are split across two lines rather than sharing one.
+After reading this lookup table, you can find the endpoint for a permission code, understand its access requirements, and troubleshoot a 403 in order. It is not a configuration tutorial.
+
+## What do I want to do?
+
+| Task | Jump to |
+| --- | --- |
+| Look up a permission code or endpoint | [How to look up a permission code](#how-to-look-up-a-permission-code) |
+| Troubleshoot a 403 | [Troubleshoot a 403](#troubleshoot-a-403) |
+| Check every permission code and endpoint | [Full permission map](#full-permission-map) |
+
+## How to look up a permission code
+
+1. **Entry**: check menu / button permissions in Role Management, or start from the endpoint's `core.Perm` registration or the plugin's own `Perm`.
+2. **Action**: find `module:action` or the module name here, then check the access requirement, endpoints and parenthetical conditions on that row.
+3. **Done when**: you know the required permission code and whether login, a platform-level caller or the super admin is also required.
+
+This table is generated from source and grouped by module. Endpoints sharing a permission code usually share a row; rows split when platform gating differs.
+
+- Paths omit the `/api/v1` prefix; `/healthz` and `/metrics` are at the root.
+- **Login only**: a valid login is required, but no permission code is checked.
+- **Public**: no login is required; credentials, one-time state, signatures or rate limits may still protect the endpoint.
+- **Also platform-level**: `core.RequirePlatform()` runs in addition to the permission code and accepts only a platform-level caller.
+- A platform-level caller is the super admin, or a request resolving to the default tenant, as decided by `core.IsPlatformCaller` (`core/router.go:51`).
+- A non-platform caller gets 403 + `error.platform_only` even with the permission code.
+- Permission and platform checks run in registration order. The `core.RequirePlatform()` gate is not attached to read endpoints.
+- Codes such as `ticket:edit` and `region:sync` split gated and ungated endpoints into separate rows.
+- Parentheses in the module and endpoint columns are additional conditions; do not read the permission code alone.
+
+## Troubleshoot a 403
+
+1. **Check the route**: verify the method, full path and whether the plugin is mounted; rule out a wrong path or disabled plugin first.
+2. **Check this table**: find the row and its permission code and Login only / Public / Also platform-level marker.
+3. **Read the reason**: `error.platform_only` means the platform gate failed; `TENANT_EXPIRED` means the tenant expired or was suspended. See [Open platform and access](features-access.md) for other tenant quota and AI reasons.
+4. **Check access context**: confirm the role has the code or a matching wildcard, then check data scope, tenant state, IP allowlist and plugin licence.
+5. **Done when**: you know which gate rejected the request. Do not bypass a 403 by removing platform checks or widening data scope.
+
+## Full permission map
 
 | Module | Permission | Endpoints |
 | --- | --- | --- |
@@ -25,7 +58,7 @@ Generated from source, grouped by module; endpoints sharing a permission code ar
 | core | Loopback only + `X-Shutdown-Token` (registered only by processes started via `start`; otherwise 404) | `POST /system/shutdown` |
 | core setup wizard | Exists only when uninitialized; loopback, or with `X-Setup-Token` | `GET /setup/env`<br>`POST /setup/execute`<br>`POST /setup/test-cache`<br>`POST /setup/test-db`<br>`POST /setup/test-s3`<br>`POST /setup/test-ai` |
 | dashboard | Login only | `DELETE /dashboard/layout`<br>`GET /dashboard/layout`<br>`GET /dashboard/stats`<br>`PUT /dashboard/layout` |
-| exportcenter | Login only (users touch their own tasks; `job:all` touches all) | `DELETE /jobs/:id`<br>`GET /jobs`<br>`GET /jobs/:id`<br>`GET /jobs/:id/download` (each download writes a Module=Export Center, type=download operation log; the task DTO carries `expiresAt`, shown as "kept until")<br>`POST /jobs/:id/cancel`<br>`POST /jobs/:id/retry` |
+| exportcenter | Login only (users touch their own tasks; `job:all` touches all) | `DELETE /jobs/:id`<br>`GET /jobs`<br>`GET /jobs/:id`<br>`GET /jobs/:id/download` (each download writes a Module=Export Center, type=download operation log; the task DTO carries `expiresAt`, shown as "kept until")<br>`POST /jobs/download-batch` (batch download: selected tasks' downloadable result files are streamed as one zip; ownership and downloadable state are checked per task, unauthorized or fileless tasks are skipped, none left returns 404; duplicate result names use "task ID-file name"; the whole batch writes one type=download_batch operation log)<br>`POST /jobs/:id/cancel`<br>`POST /jobs/:id/retry` |
 | file | `file:delete` | `DELETE /file-groups/:id`<br>`DELETE /files`<br>`DELETE /files/:id` |
 | file | `file:upload` | `DELETE /files/upload/:id`<br>`HEAD /files/upload/:id`<br>`PATCH /files/upload/:id`<br>`POST /file-groups`<br>`POST /files`<br>`POST /files/upload`<br>`PUT /file-groups/:id`<br>`PUT /files/:id`<br>`PUT /files/move` |
 | file | `file:list` | `GET /file-groups`<br>`GET /files` |
@@ -75,7 +108,7 @@ Generated from source, grouped by module; endpoints sharing a permission code ar
 | config | `config:delete` (also platform-level) | `DELETE /configs`<br>`DELETE /configs/:id` |
 | config | Login only | `GET /config/upload` |
 | config | `config:list` | `GET /configs`<br>`GET /configs/:id`<br>`GET /configs/upload`<br>`GET /configs/upload-types` |
-| config | `settings:list` | `GET /settings` (reads are not platform-gated, but a non-platform caller receives masked credential fields: `restrictSecrets` plus the context-based masking of `url` inside `robots` — see §4) |
+| config | `settings:list` | `GET /settings` (reads are not platform-gated, but a non-platform caller receives masked credential fields: `restrictSecrets` plus the context-based masking of `url` inside `robots` — see [Configuration reference §4](config.md)) |
 | config | Public | `GET /settings/public` |
 | config | `config:create` (also platform-level) | `POST /configs` |
 | config | `config:update` (also platform-level) | `POST /configs/refresh-cache`<br>`PUT /configs/:id`<br>`PUT /configs/upload` |
@@ -137,12 +170,6 @@ Generated from source, grouped by module; endpoints sharing a permission code ar
 | codegen (plugin) | `codegen:download` | `POST /plugins/codegen/download` (stateless rendering as well) |
 | codegen (plugin) | `codegen:install` (also platform-level) | `POST /plugins/codegen/install/plan`<br>`POST /plugins/codegen/install` (`install/plan` is a read-only preflight; `install` writes rendered files into the project root, which belongs to no tenant. By default it also adds the module's blank import inside the marker block of `internal/modules/modules.go`, which can be turned off; a non-platform caller gets 403 even holding `codegen:install`) |
 | codegen (plugin) | `codegen:edit` (also platform-level) | `POST /plugins/codegen/configs`<br>`DELETE /plugins/codegen/configs/:id`<br>`DELETE /plugins/codegen/configs` (stored in `plg_codegen_config`, which has no `tenant_id`) |
-
-Preview and install plans return a structured validation report. Checks follow the selected generation scope: full-stack output runs Go compilation, TypeScript typechecking, SQL parsing and migration protection; backend-only skips TypeScript; frontend-only skips Go, SQL and migration checks. Download and installation continue only when validation passes. Compiler, type or SQL errors and migration conflicts block download and installation. If Go, Node.js or frontend dependencies are unavailable, the affected check is shown as a warning rather than reported as passed.
-
-Saved generation configs support full-stack, backend-only and frontend-only scopes. Field settings can override display labels, placeholders and initial form values. String fields also support minimum/maximum length and regex rules; the server validates them and emits matching Zod and Go request validation.
-
-Before writing, the UI shows a read-only install plan and labels each file as new, unchanged, skipped, overwrite, protected or module registration. Existing files are preserved by default. With overwrite enabled, originals and a manifest are backed up first; a failed write is rolled back, and successful installs retain the backup in the operating system's temporary directory for manual recovery. Planning and writing reject path traversal and symlinks, and target hashes are rechecked before writing so changes made after planning are not overwritten. Applied business migrations and migrations with different existing content remain protected regardless of the overwrite option.
 | cron (plugin, prefix `/plugins/cron`) | `cron:edit` | `DELETE /plugins/cron/jobs/:id`<br>`POST /plugins/cron/jobs`<br>`PUT /plugins/cron/jobs/:id`<br>`PUT /plugins/cron/jobs/:id/enabled` |
 | cron (plugin) | `cron:clean` | `DELETE /plugins/cron/logs` |
 | cron (plugin) | `cron:list` | `GET /plugins/cron/handlers`<br>`GET /plugins/cron/jobs`<br>`GET /plugins/cron/stats` |
@@ -159,7 +186,7 @@ Before writing, the UI shows a read-only install plan and labels each file as ne
 | im (plugin) | `im:reply` | `POST /plugins/im/conversations/:no/messages`<br>`POST /plugins/im/conversations/:no/messages/:seq/recall`<br>`POST /plugins/im/conversations/:no/claim`<br>`POST /plugins/im/conversations/:no/release`<br>`POST /plugins/im/conversations/:no/typing`<br>`GET /plugins/im/quick-replies`<br>`POST /plugins/im/conversations/:no/attachments` |
 | im (plugin) | `im:edit` | `POST /plugins/im/conversations/:no/close`<br>`PUT /plugins/im/conversations/:no/tags`<br>`PUT /plugins/im/conversations/:no/note`<br>`POST /plugins/im/quick-replies`<br>`PUT /plugins/im/quick-replies/:id`<br>`DELETE /plugins/im/quick-replies/:id`<br>`POST /plugins/im/conversations/:no/transfer`<br>`POST /plugins/im/conversations/:no/merge`<br>`PUT /plugins/im/settings` |
 | im (plugin) | Super admin (`middleware.RequireSuper`, operation-logged) | `DELETE /plugins/im/conversations/:no`<br>`POST /plugins/im/conversations-delete` |
-| im (plugin) | Public (IP rate-limited; the unguessable conversation number acts as the visitor's capability token) | `GET /plugins/im/visitor/status`<br>`POST /plugins/im/visitor/conversations`<br>`GET /plugins/im/visitor/conversations/:no/messages`<br>`POST /plugins/im/visitor/conversations/:no/messages`<br>`POST /plugins/im/visitor/conversations/:no/read`<br>`POST /plugins/im/visitor/conversations/:no/typing`<br>`POST /plugins/im/visitor/conversations/:no/rating`<br>`POST /plugins/im/visitor/conversations/:no/attachments`<br>`GET /plugins/im/visitor/attachments/:token`<br>`GET /plugins/im/visitor/stream/:no` |
+| im (plugin) | Public (IP rate-limited; the unguessable conversation number acts as the visitor's capability token) | `GET /plugins/im/visitor/status`<br>`POST /plugins/im/visitor/conversations`<br>`GET /plugins/im/visitor/conversations/:no/messages`<br>`POST /plugins/im/visitor/conversations/:no/messages`<br>`POST /plugins/im/visitor/conversations/:no/read`<br>`POST /plugins/im/visitor/conversations/:no/typing`<br>`POST /plugins/im/visitor/conversations/:no/handoff`<br>`POST /plugins/im/visitor/conversations/:no/rating`<br>`POST /plugins/im/visitor/conversations/:no/attachments`<br>`GET /plugins/im/visitor/attachments/:token`<br>`GET /plugins/im/visitor/stream/:no` |
 | kb (plugin, prefix `/plugins/kb`; documents and chunks are platform-level tables, the whole group gated by `core.RequirePlatformFeature()`) | `kb:list` | `GET /plugins/kb/documents`<br>`GET /plugins/kb/settings`<br>`GET /plugins/kb/status`<br>`POST /plugins/kb/ask` |
 | kb (plugin) | `kb:edit` | `POST /plugins/kb/documents` (multipart upload, sync split and vectorize)<br>`POST /plugins/kb/documents/:id/reembed`<br>`PUT /plugins/kb/settings` |
 | kb (plugin) | `kb:delete` (operation-logged) | `DELETE /plugins/kb/documents/:id` (cascades chunks) |
@@ -189,4 +216,34 @@ Before writing, the UI shows a read-only install plan and labels each file as ne
 | media (plugin, prefix `/plugins/media`) | `media:optimize` | `GET /plugins/media/stats`<br>`GET /plugins/media/images`<br>`GET /plugins/media/video/config`<br>`GET /plugins/media/video/assets`<br>`POST /plugins/media/video/upload`<br>`POST /plugins/media/video/assets`<br>`DELETE /plugins/media/video/assets/:id`<br>`DELETE /plugins/media/video/assets` |
 | media (plugin) | `media:optimize` (also platform-level) | `PUT /plugins/media/video/config` (this one route only: it is the streaming credential, stored in `plg_media_setting` with no `tenant_id`; video assets themselves are tenant-owned and stay writable) |
 
-Permission points registered but not enforced at the route layer (menus / buttons): `dashboard:view`, `message:list`, `profile:view`, `docs:view`; enforced inside handlers: `notice:platform`, `job:all`.
+## Additional permission behaviour
+
+### Code generator validation and writes
+
+Preview and install plans return a structured validation report. Checks follow the selected generation scope:
+
+- Full-stack output: Go compilation, TypeScript typechecking, SQL parsing and business-migration checks.
+- Backend-only: skip TypeScript.
+- Frontend-only: skip Go, SQL and migration checks.
+
+Migration checks verify whether a business migration was applied or conflicts with an existing file. Compiler, type or SQL errors and migration conflicts block download and installation. Download and installation continue only when validation passes.
+
+If Go, Node.js or frontend dependencies are unavailable, the affected check is shown as a warning rather than reported as passed.
+
+Saved generation configs support full-stack, backend-only and frontend-only scopes. Field settings can override display labels, placeholders and initial form values.
+
+String fields also support minimum/maximum length and regex rules. The server validates them and emits matching Zod and Go request validation.
+
+Before writing, the UI shows a read-only install plan and labels each file as new, unchanged, skipped, overwrite, protected or module registration. Existing files are preserved by default.
+
+With overwrite enabled, originals and a manifest are backed up first. A failed write is rolled back; successful installs retain the backup in the operating system's temporary directory for manual recovery.
+
+Planning and writing reject path traversal and symlinks. Target hashes are rechecked before writing so changes made after planning are not overwritten.
+
+Applied business migrations and migrations with different existing content remain protected regardless of the overwrite option.
+
+### Permission points checked outside the route layer
+
+These permission points are registered but not enforced at the route layer; menu / button permissions only affect the UI: `dashboard:view`, `message:list`, `profile:view`, `docs:view`.
+
+`notice:platform` and `job:all` are enforced inside handlers, so the route-table code alone does not describe every check.

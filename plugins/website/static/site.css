@@ -20,6 +20,13 @@
   /* Linear 式深色主题：近黑底、白/灰主按钮、低饱和靛紫仅作品牌点缀；
      亮色在 html[data-scheme="light"] 整块覆盖。 */
   --bg: #08090a;
+  --docs-diagram-bg: #101216;
+  --docs-diagram-card: #191c22;
+  --docs-diagram-border: #7c8495;
+  --docs-diagram-title: #f7f8f8;
+  --docs-diagram-muted: #c3c9d4;
+  --docs-diagram-accent: #a5adff;
+  --docs-diagram-accent-card: #202744;
   /* 商品详情页签条底色：跟随页面底，深浅两套主题各自解析 */
   --pd-bg: var(--bg);
   --bg-soft: #0b0c0e;
@@ -1564,9 +1571,28 @@ html[data-scheme="light"] .shot-light { display: block; }
   .docs-toc-side .docs-disclosure[open] { max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; }
 }
 .docs-body h1 { margin-bottom: 0.8em; }
-/* 配图：宽度跟正文（图本身 960 宽，缩到 820 仍清楚），上下留白比段落大一点，读起来像独立的一块。
-   窄屏按比例缩到容器宽——不强行撑到 640，否则整页会横向滚动。 */
+/* 配图宽度跟正文；窄屏保持可读字号，由配图容器横向滚动，避免撑宽整个页面。 */
 .docs-body img { display: block; max-width: 100%; height: auto; margin: 24px 0 26px; }
+/* 文档 SVG 内联后可继承当前主题；保留外链 SVG 的固定深色样式作为降级。 */
+.docs-body .docs-diagram-wrap { max-width: 100%; margin: 24px 0 26px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.docs-body .docs-diagram-wrap:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 4px; border-radius: 12px; }
+.docs-body .docs-diagram { display: block; width: 100%; max-width: 100%; height: auto; margin: 0; }
+@media (max-width: 760px) {
+  .docs-body .docs-diagram { min-width: 720px; }
+}
+.docs-body .docs-diagram > rect:first-of-type { fill: var(--docs-diagram-bg); stroke: none; }
+.docs-body .docs-diagram > rect:not(:first-of-type) { fill: var(--docs-diagram-card); stroke: var(--docs-diagram-border); }
+.docs-body .docs-diagram > rect[fill="#202744"],
+.docs-body .docs-diagram > rect[fill="#191f35"] { fill: var(--docs-diagram-accent-card); stroke: var(--docs-diagram-accent); }
+.docs-body .docs-diagram > rect[width="3"] { fill: var(--docs-diagram-accent); stroke: none; }
+.docs-body .docs-diagram text { fill: var(--docs-diagram-muted); }
+.docs-body .docs-diagram text[font-weight="600"] { fill: var(--docs-diagram-title); }
+.docs-body .docs-diagram text[fill="#a5adff"] { fill: var(--docs-diagram-accent); }
+.docs-body .docs-diagram text[fill="#f7f8f8"] { fill: var(--docs-diagram-title); }
+.docs-body .docs-diagram line { stroke: var(--docs-diagram-muted); }
+.docs-body .docs-diagram line[stroke="#a5adff"] { stroke: var(--docs-diagram-accent); }
+.docs-body .docs-diagram marker path { fill: var(--docs-diagram-muted); }
+.docs-body .docs-diagram marker path[fill="#a5adff"] { fill: var(--docs-diagram-accent); }
 .docs-foot { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-3); }
 .docs-foot a { color: var(--text-2); }
 .docs-foot a:hover { color: var(--text); }
@@ -2333,6 +2359,13 @@ html[data-scheme="light"] {
   --text-3: #6f747d;
   --lead: #4f535a;
   --prose: #3b3e44;
+  --docs-diagram-bg: #f7f8f8;
+  --docs-diagram-card: #ffffff;
+  --docs-diagram-border: #8a93a3;
+  --docs-diagram-title: #17191e;
+  --docs-diagram-muted: #4b5563;
+  --docs-diagram-accent: #4f46a5;
+  --docs-diagram-accent-card: #eef0ff;
   --accent: #5e6ad2;
   --accent-soft: rgba(94, 109, 210, 0.1);
   --accent-2: #5e6ad2;

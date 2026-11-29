@@ -1,66 +1,98 @@
 ---
 title: Plugin Development Guide
-summary: Plugin package layout, manifest, backend and frontend conventions, plus packaging and install checks.
+summary: Build a plugin from edition choice and scaffolding through real-database acceptance, packaging, review, licensing, and security troubleshooting.
 ---
 
 # NexAdmin Plugin Development Guide
 
-This guide explains how to build and package a NexAdmin plugin. It uses Scheduled Jobs (cron), part of the initial free plan, to illustrate package structure. Obtain its released free install package from the vendor's marketplace or standalone plugin source repository. Framework source packages and default `nexadmin new` projects do not include cron or a paid cron example.
+Read this guide to build a NexAdmin plugin, verify it against real APIs and databases, package and install it, and complete review, licensing, and security troubleshooting.
 
-Base services and optional general-purpose plugins are free; business enhancements are paid. The initial free plan covers `cron`, `codegen`, `imports`, `totp`, `ldap`, `maps` and `crm`; other plugins are planned as pro. This does not mean every existing package has changed edition or that LDAP / TOTP are compiled and mounted. Check manifests, Go registration and runtime state. See the [Quickstart](quickstart.md) for free-plugin verification.
+## Shortest development path
 
-> Who this is for: developers who can write Go (Gin + GORM) and React. You do not need to understand the whole framework — only this document and the cron example.
+1. Choose an edition: `free` for free plugins, `pro` for paid plugins.
+2. Scaffold with `plugin create` in a derived project, or prepare a source package from the cron example.
+3. Build backend and frontend: register the module, routes, permissions, three-engine migrations, and UI.
+4. Verify for real: connect to the actual backend and database; check APIs, migrations, menus, lifecycle, and isolation.
+5. Package and install: run `plugin lint`, then install, build, and run in a clean derived project.
+6. Review and license: submit feature and verification notes; the platform issues pro licenses.
+7. Troubleshoot security: inspect lifecycle, integrity checks, licensing, SSRF, and duplicate work across nodes.
 
-## 1. Three things to understand first
+A plugin is a **source package, not a binary**. Installation places source in agreed directories and then recompiles it; Go cannot hot-load code at runtime.
+One plugin contains a backend Go package, a frontend directory, and `plugin.yaml`. Install and uninstall never modify framework code. Plugins may depend only on `core/` and `pkg/`; never modify the framework or import built-in modules or other plugins.
 
-**A plugin is source code, not a binary.** Go cannot hot-load code at runtime, so plugins are delivered as source packages: install = place files into the agreed directories + recompile. Buyers receive readable, modifiable source — which is also how NexAdmin itself is delivered.
+Base services and optional general-purpose plugins are free; business enhancements are paid. This guide uses cron from the initial free plan. Obtain its released free package from the vendor marketplace or standalone plugin source repository.
 
-**Plugins come in free and professional (pro) editions.** `edition: free` skips license validation; `edition: pro` only works after the buyer imports a license file. Licenses are issued by the platform — authors do not implement license checks themselves.
+Framework source packages and default `nexadmin new` projects include neither cron nor a paid cron example. The guide is for developers who know Go (Gin + GORM) and React.
 
-**A plugin is self-contained.** One plugin = one backend Go package + one frontend directory + one manifest (`plugin.yaml`). Installing and uninstalling only touch these places and never modify framework code.
+## Choose an edition
 
-## 2. Package layout
+| Edition | Licensing | Delivery |
+| --- | --- | --- |
+| `edition: free` | No license validation | Install source, build, and restart |
+| `edition: pro` | Buyer imports a platform-issued license | Available when licensed and ready |
 
+The initial free plan covers `cron`, `codegen`, `imports`, `totp`, `ldap`, `maps`, and `crm`; others are planned as pro. The plan does not mean every existing package has changed edition or that LDAP / TOTP are compiled and mounted.
+
+Check the manifest, Go registration, and runtime state. See the [Quickstart](quickstart.md) for free-plugin verification.
+
+## Scaffold the plugin
+
+1. Prerequisites: derive a project using the [Quickstart](quickstart.md). Do not write business plugins in the framework template.
+2. Action: run the command below. An existing target is never overwritten.
+
+```bash
+go run ./cmd/nexadmin plugin create <id> --out <dir> [--name <name>] [--edition free|pro]
 ```
+
+3. Action: replace the sample ID, permission prefix, and table prefix. Replace example `nexadmin/...` imports with the derived project's Go module path.
+4. Done: the package has the structure below, and `plugin.yaml` is in the zip root or its single top-level subdirectory.
+
+```text
 cron/                         # directory name = plugin id
-├── plugin.yaml               # manifest (required)
+├── plugin.yaml               # required
 ├── backend/                  # installed to plugins/cron/
-│   ├── plugin.go             # registers the plugin in init()
-│   ├── *.go                  # your business code
+│   ├── plugin.go             # registers in init()
+│   ├── *.go
 │   └── migrations/
 │       ├── mysql/001_init.sql
 │       ├── mariadb/001_init.sql
 │       └── postgres/001_init.sql
 └── web/                      # installed to web/src/plugins/cron/
-    ├── route.tsx             # frontend routes
+    ├── route.tsx
     ├── api.ts
-    ├── cron.mock.ts          # frontend mock (optional; backend-free demo only)
+    ├── cron.mock.ts          # optional, backend-free demo only
     ├── CronPage.tsx
     └── locales/{zh-CN,en-US}.json
 ```
 
-`plugin.yaml` must be findable in the zip root or in its single top-level subdirectory.
+Alternatively, copy `web/` to `web/src/plugins/<id>/`, copy `backend/` to `plugins/<id>/`, and copy the package-root `plugin.yaml` to `plugins/<id>/plugin.yaml`.
 
-## 3. The manifest: plugin.yaml
+The directory must exactly match the manifest `id`, such as `i18n-editor`, never `i18neditor`; the Go package name may differ. Add `_ "nexadmin/plugins/<id>"` between the marker lines in `plugins/plugins.go`; the install command does this automatically.
+
+## Fill in plugin.yaml
+
+1. Prerequisites: decide the plugin ID, version, edition, table ownership, and menus.
+2. Action: follow the example and keep Go `ID`, `Name`, `Version`, and `Edition` identical to the manifest.
+3. Done: `plugin lint` passes and permissions, routes, and menus correspond.
 
 ```yaml
 id: cron                     # lowercase letters/digits/hyphens, globally unique, max 48
 name: Scheduled Jobs
 version: 1.0.0
-description: Scheduled jobs (5-field cron scheduling, run now, failure retry, run logs)
+description: Scheduled jobs (5-field scheduling, run now, failure retry, run logs)
 author: NexAdmin
-edition: free                # free cron example; paid plugins use pro
+edition: free                # paid plugins use pro
 requires_nexadmin: ">=0.1.0"
-migration_target: platform     # platform (default) | tenant; declare table ownership when isolation is enabled
+migration_target: platform     # platform (default) | tenant
 
-menus:                       # written idempotently into sys_menu on install/mount
-  - parent: /system          # parent node: a directory uses its path; a button uses the menu's perm
+menus:                       # idempotently written into sys_menu on install/mount
+  - parent: /system          # directory uses path; button uses menu perm
     type: menu               # dir | menu | button
-    title: plugin_cron.menu  # i18n key; copy lives in web/locales
+    title: plugin_cron.menu  # i18n key
     path: /system/cron
     component: plugins/cron/CronPage
     perm: cron:list
-    icon: Timer              # lucide icon name
+    icon: Timer
     sort: 100
   - parent: cron:list
     type: button
@@ -69,15 +101,19 @@ menus:                       # written idempotently into sys_menu on install/mou
     sort: 10
 ```
 
-Rules:
-- Every permission code must start with `<id>:` (enforced at install time).
-- Never hard-code Chinese copy for menus — always use i18n keys.
-- Whether a menu is visible to a role is decided by the buyer in "Role Management", not by you.
-- Migration targets default to `platform`; a `tenant_id` column does not automatically move a table into a tenant business database. Declare `tenant` only when every table is physically split per tenant and queries do not join control-plane data. With `database.isolation` enabled, platform-plugin tables belong in `platform_tables` and `tenant`-plugin tables in `tables`; the manifest and config must agree. Workflow currently uses platform storage, so all five `plg_workflow_*` tables belong in `platform_tables`.
+- Every permission starts with `<id>:`; installation enforces this.
+- Menu copy uses i18n keys, never hard-coded Chinese. Buyers assign role visibility in Role Management.
+- `migration_target` defaults to `platform`. A `tenant_id` column does not move a table into a tenant database.
+- Declare `migration_target: tenant` only when every table is physically tenant-split and queries do not join control-plane data.
+- With `database.isolation`, platform-plugin tables belong in `platform_tables` and tenant-plugin tables in `tables`; manifest and config must agree. Workflow uses platform storage, so all five `plg_workflow_*` tables belong in `platform_tables`. See the [Configuration Reference](config.md).
 
-## 4. Backend
+## Build the backend
 
-### 4.1 Entry point
+### Register the module and APIs
+
+1. Prerequisites: decide `<id>`, permission codes, and tables.
+2. Action: statically register the plugin in `init()` and routes in `Register`.
+3. Done: APIs live under `/api/v1/plugins/<id>/...`, each protected by `core.Perm(...)`.
 
 ```go
 package cron
@@ -100,7 +136,7 @@ type module struct{}
 
 func (*module) Name() string { return "cron" }
 
-// Register registers routes. r is already /api/v1 and requires login by default.
+// r is already /api/v1 and requires login by default.
 func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
     g := r.Group("/plugins/cron")
     g.GET("/jobs", core.Perm("cron:list"), listJobs(d))
@@ -108,113 +144,64 @@ func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
 }
 ```
 
-`ID`, `Version` and `Edition` must match `plugin.yaml`.
+Backend conventions:
 
-#### Tenant data and deletion protection
+| Item | Requirement |
+| --- | --- |
+| Tables | `plg_<id>_`, such as `plg_cron_job` |
+| Permissions | `<id>:`, such as `cron:list`; the backend is authoritative. Wildcards such as `module:*` may assist frontend UI |
+| Dependencies | Only `core/` and `pkg/`; never modify core/framework or import built-in modules or other plugins |
+| Primary keys | Snowflake IDs (`pkg/idgen`), serialized as strings in APIs |
+| Tenant data | Tables carry `tenant_id`; every query includes the current tenant condition |
+| Outbound requests | Prevent SSRF: forbid internal and loopback addresses and set timeouts; see cron's `ssrf.go` |
+| Built-in tables | Do not query other modules' tables directly. If unavoidable, use table-name constants and handle absence without panicking |
 
-Tenant deletion uses an explicit registry rather than runtime schema scanning. A module implements `nexadmin/core/tenant.Provider`, and enabled modules and plugins are collected automatically at startup:
+`core.Deps` provides `DB`, `Cache`, `Auth`, `Log`, `Config`, nil-safe `Notify` (in-app/email/SMS/bot), nil-safe `Bus` (cross-instance broadcast), `PluginRuntime`, `OnClose`, `APIDoc`, plus the login-free `Public` and super-admin-only `Admin` route groups.
 
-```go
-func (*module) TenantTables() []tenant.Table {
-    return []tenant.Table{{Name: "plg_cron_job", Column: "tenant_id"}}
-}
-```
+### Add database migrations
 
-Declare real tenant-scoped business tables only; soft-deleted rows also block deletion. Register pending jobs, retry deliveries, callbacks and foreign-key references that remain functionally relevant after deletion. Platform-shared configuration and append-only audit/usage/history tables may be omitted and handled by platform retention policies. Disabled modules and plugins are not collected. The registry only decides whether deletion is allowed; it never cascades or replaces declarations with scattered hard-coded table lists.
+1. Prerequisites: confirm platform / tenant ownership and differences among the three engines.
+2. Action: place same-named SQL under `backend/migrations/<engine>/` in mysql, mariadb, and postgres directories, numbered from `001_init.sql` and `002_xxx.sql`.
+3. Constraint: **append only**. A released migration never changes; put changes in a new file.
+4. Constraint: **structure only; no `INSERT` / `UPDATE` / `DELETE`**. Seeders own menus, dictionaries, templates, and existing-menu reconciliation; see `modules/system/menu/reconcile.go`.
+5. Done: filename sets match; `migrate --dry-run` has no DML warnings; a real database applies files in name order without repeats.
 
-### 4.2 Background tasks (optional)
+The runner records versions and tokenizes per engine. It recognizes single/double quotes, MySQL/MariaDB backticks, escaped quotes, PostgreSQL dollar quotes, and executable comments; semicolons inside quotes, default expressions, and `DO` blocks are not split.
 
-Implement `plugin.Starter` if you need a resident goroutine (a scheduler, a consumer), or need to register process-local events, cross-instance events or asynchronous jobs. A plugin without a `Starter` cannot register jobs; implement `Starter` even if you only need job registration and no background goroutine.
+Check auto-increment/key types, `TEXT` defaults, booleans, and `ON UPDATE`. `DELIMITER` and stored-program syntax such as `CREATE PROCEDURE` / `FUNCTION` / `TRIGGER` / `EVENT` are rejected; use ordinary SQL or application code.
+
+### Add background tasks
+
+1. Choose: implement `plugin.Starter` for resident goroutines, process-local/cross-instance events, or async jobs. Job registration alone also requires `Starter`.
+2. Action: initialize quickly in `Start`, launch resident work in a goroutine, and handle the supplied `ctx`.
+3. Register: use only this run's injected `d.PluginRuntime`; global `event.Subscribe` / `job.Register` are forbidden.
+4. Done: `Start` does not block; tasks work after readiness. Ending the run ctx revokes registrations and cancels started tasks.
 
 ```go
 func (m *module) Start(ctx context.Context, d *core.Deps) error {
-    go scheduler.Run(ctx) // must not block; ctx is cancelled when this run ends or the process exits
+    go scheduler.Run(ctx) // non-blocking; ctx ends with the run or process
     return nil
 }
 ```
 
-The framework waits synchronously for `Start` to return, so initialization must finish quickly. Before `Start` finishes, routes are already registered but blocked by the readiness gate with HTTP 503 and `Retry-After: 1`; `/plugins/active` and plugin menus are unavailable. If `Start` returns an error or panics, this run's readiness closes, `needRestart=true` is set, routes remain registered but are rejected by the gate, and a restart is required after fixing the cause. Do not start a permanent loop that blocks `Start`; launch resident work in a goroutine and handle the supplied ctx correctly.
+Before each `Starter.Start`, the manager injects `d.PluginRuntime`, typed as `*core/lifecycle.Runtime`. Register extensions as follows:
 
-Before each `Starter.Start`, the plugin manager injects `d.PluginRuntime`, a `*core/lifecycle.Runtime`, for that run. Register runtime extensions through it inside `Start`:
+| Runtime capability | Registration |
+| --- | --- |
+| Process-local events | `d.PluginRuntime.Subscribe(...)` |
+| Cross-instance events | `d.PluginRuntime.SubscribeCluster(d.Bus, ...)` |
+| Async jobs | `d.PluginRuntime.RegisterJob(type, handler)` |
 
-- `d.PluginRuntime.Subscribe(...)`: process-local events.
-- `d.PluginRuntime.SubscribeCluster(d.Bus, ...)`: cross-instance events.
-- `d.PluginRuntime.RegisterJob(type, handler)`: asynchronous jobs.
+The framework waits synchronously for `Start`. Before it returns, routes exist but the readiness gate rejects them with HTTP 503 and `Retry-After: 1`; `/plugins/active` and menus are unavailable.
 
-Do not use the global `event.Subscribe` / `job.Register` APIs; `plugin lint` rejects both. When the run ctx ends, these registrations are revoked automatically and jobs already started through this runtime are cancelled.
+An error or panic closes readiness and sets `needRestart=true`; routes remain but are rejected, and the fix requires a restart. Plugin readiness is not process-level `/readyz`.
 
-### 4.3 Conventions (violations are rejected in review)
+## Build the frontend
 
-- API paths: `/api/v1/plugins/<id>/...`.
-- Table prefix: `plg_<id>_`, e.g. `plg_cron_job`.
-- Permission code prefix: `<id>:`, e.g. `cron:list`. Every endpoint needs `core.Perm(...)`.
-- You may only depend on `core/` and `pkg/`. **Do not modify core, do not modify framework, do not import built-in modules or other plugins.**
-- Framework capabilities available in `core.Deps`: `DB`, `Cache`, `Auth`, `Log`, `Config`, the unified notify entry `Notify` (in-app / email / SMS / bot, nil-safe), cross-instance event broadcast `Bus` (nil-safe), current-run extensions `PluginRuntime`, shutdown cleanup registration `OnClose`, runtime API docs `APIDoc`, plus the `Public` route group (no login) and the super-admin-only `Admin` group. Do not query other modules' tables directly; if you truly must read a built-in table (like cron's `clean_logs`), use table-name constants and handle a missing table without panicking.
-- Business primary keys use snowflake IDs (`pkg/idgen`), serialized as strings in APIs.
-- Tenant isolation: tenant-scoped tables carry `tenant_id`, and queries must include the current tenant condition.
-- Outbound requests (HTTP callbacks etc.) must guard against SSRF: internal and loopback addresses are forbidden, and timeouts are required. cron's `ssrf.go` is a ready reference.
-
-### 4.4 Database migrations
-
-Place them in `backend/migrations/<engine>/` — **mysql, mariadb and postgres must all be present**, named `001_init.sql`, `002_xxx.sql` and so on, **append-only** (a released migration never changes; changes go into new files). The runtime executes files in name order, records applied versions, and never re-executes.
-
-The migration runner tokenizes SQL by database engine. It recognizes single/double quotes, MySQL/MariaDB backticks, escaped quotes, PostgreSQL dollar quotes and executable comments; semicolons inside quotes, default expressions or `DO` blocks are not split. `DELIMITER` and stored-program syntax such as `CREATE PROCEDURE`/`FUNCTION`/`TRIGGER`/`EVENT` are rejected — rewrite them as ordinary SQL or move them into application code.
-
-**Migrations change structure only — no `INSERT`/`UPDATE`/`DELETE`.** The runner warns about every DML statement in `migrate --dry-run`. Seed data (menus, dictionaries, templates) belongs in a Seeder, and reconciling the menu shape of an existing install lives there too (see `modules/system/menu/reconcile.go`).
-
-Watch the engine differences: auto-increment/primary-key types, `TEXT` defaults, boolean types, `ON UPDATE` syntax. cron's three SQL files are a ready comparison.
-
-### 4.5 Tests
-
-The repository no longer keeps Go/frontend automated tests (removed in commit 22ff72c on 2026-11-08; the Python helper tests under `scripts/ci` still run in CI). A plugin must at least pass `go build ./...` and `go vet ./...`; describe the scope and result of migration, lifecycle and menu-write verification against a real database. Automated tests may supplement this but never replace real-API integration.
-
-### 4.6 Providing import sources (optional)
-
-If your plugin owns master data worth bulk-importing, implement `Provider` from `pkg/importspec` and it shows up in the Import Center — **you do not depend on the imports plugin itself**:
-
-```go
-func (m *module) ImportSources(db *gorm.DB) []importspec.Source {
-    svc := NewService(db, zapLog{zap.NewNop()}) // your plugin's logger adapter
-    return []importspec.Source{{
-        Name: "crm_customers", Title: "客户导入", TitleKey: "imports.source.crm_customers.title",
-        Columns: []importspec.Column{
-            {Key: "name", Label: "客户名称", LabelKey: "imports.source.crm_customers.name", Required: true, Example: "张三"},
-        },
-        Handler: func(ctx context.Context, row int, vals map[string]string) error { /* persist one row */ },
-    }}
-}
-```
-
-Add those two keys to the backend locale packs, otherwise the source name and template headers fall back to the Chinese strings in code. They live under `imports.source.<source name>` in `core/i18n/locales/<lang>.yaml` (the `imports` block already exists — just add the source under `source:`), with identical key paths in `zh-CN.yaml` and `en-US.yaml`:
-
-```yaml
-imports:
-  source:
-    crm_customers:
-      title: Customer import   # source name for Source.Name (dropdown and job list)
-      name: Customer name      # one key per column, named after Column.Key
-      phone: Phone
-      remark: Remark
-```
-
-- `imports.source.<Source.Name>.title` backs `TitleKey`; every `Column.Key` backs the `LabelKey` of the same name. Column keys take no extra prefix such as `title.`.
-- Keep the two declarations in sync: `Source{Name: "crm_customers"}` ↔ `imports.source.crm_customers`, and `Column{Key: "name"}` ↔ `imports.source.crm_customers.name`. A mismatch does not error — it silently falls back to `Title`/`Label`, so check the YAML nesting first when debugging.
-- Leaving `TitleKey`/`LabelKey` empty always uses the fallback text (effectively Chinese-only). Omit them only when the source truly has a single language.
-- Per-row business error texts (e.g. `dict_data.sort_invalid`) live in the same `imports.source.<source name>` block; the `Handler` translates them with `i18n.T(ctx, key)` before returning.
-
-Rules:
-
-- Sources are collected when the Import Center mounts. Plugin modules reach the core wrapped, and the collector unwraps them first (`core.UnwrapModule`). A duplicate name logs a warning and is skipped; it never panics. Built-in modules may implement the same interface (no reverse dependency on the plugin); two ship out of the box: `crm_customers` (`plugins/crm/import.go`) and `dict_data` (`modules/system/dict/importsource.go`).
-- `Label` is the fallback header. When `TitleKey`/`LabelKey` are set, the source name and template headers render in the request language, and parsing accepts the headers of **every configured language** — so a template downloaded in one language still imports after switching. Add the keys when you add a language.
-- `Handler` handles exactly one row; returning an error marks that row failed (other rows continue). The report is read by humans, so translate before returning — `i18n.T(ctx, key)`, never a bare key such as `crm.name_required`.
-- Large files run on a background goroutine with `context.Background()` (tenant and language restored from the job row). Use the `ctx` you are given and never cache request-scoped state.
-- Match by a business key and update-then-insert, so importing the same file twice does not duplicate rows — see `plugins/crm/import.go`.
-
-## 5. Frontend
-
-The frontend directory matches built-in modules exactly; after install it lives at `web/src/plugins/<id>/`, and its routes, mocks and i18n copy are discovered automatically — **no framework file changes needed**.
-
-### 5.1 Routes
+1. Prerequisites: backend routes and permissions are fixed; the frontend lives at `web/src/plugins/<id>/`.
+2. Action: export `routes` and match each route `path` to the `plugin.yaml` menu `path`.
+3. Action: add both locales, pages, and APIs; mocks are optional.
+4. Done: discovery needs no framework edits; the sidebar comes from server-side `sys_menu`.
 
 ```tsx
 // web/route.tsx
@@ -231,15 +218,28 @@ export const routes: ModuleRoute[] = [
 ]
 ```
 
-The sidebar actually comes from the server-side `sys_menu` (i.e. the `menus` in `plugin.yaml`), so the `path` here must match the `path` in `plugin.yaml`.
+Frontend rules:
 
-Contributions merge by owner: `framework` < `plugin` < `pages`. Only `pages` may override another owner's route; a plugin overriding a framework route or a duplicate route within the same owner fails the build. A plugin route declares ownership through `plugin`; when replacing a route that still depends on plugin activation, explicitly set `requiresPlugin: '<id>'` — an override does not inherit the previous plugin dependency.
+| Item | Requirement |
+| --- | --- |
+| i18n | Namespace `plugin_<id>`; synchronize `locales/zh-CN.json` and `en-US.json`. Every dynamic-key value needs copy |
+| Components | Use only `@/framework/components` and `@/framework/ui`, such as `DataTable`, `FilterBar`, `ResponsiveDialog`, `FormLayout`, `PageHeader`; never directly use `ui/table`, `ui/dialog`, `ui/sheet`, `ui/drawer` |
+| Colors | Semantic tokens such as `bg-card`, `text-muted-foreground`, `border-border`; never `#fff` or `bg-blue-500` |
+| Layout | Mobile first; logical classes `ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, never `ml-` or `pl-`; touch targets at least 40px on mobile |
+| Forms and buttons | Prefer Select for enums, dictionaries, foreign keys, booleans, and time; icon buttons carry `aria-label` or `title` |
+| Permissions | Gate buttons by permission; frontend UI is auxiliary and backend `core.Perm` remains authoritative |
 
-Plugin activation has three states: `undefined` means not loaded yet and temporarily filters plugin contributions; `null` means the backend is unavailable and retains them; an array filters by the enabled plugin IDs in it. Retaining contributions on `null` is a degraded display policy, not authorization. `/plugins/active` does not list a plugin before its Starter is ready.
+The ESLint direct-primitive rule currently covers `src/pages/**` and built-in module pages, not `src/plugins/**`, so plugins receive no such warning and review must check manually. The color rule warns across `src/**`.
 
-A normal route also needs a matching frontend page at the same path. External-link menus have no frontend route, so ownership comes from their `<plugin-id>:<action>` permission namespace and follows the same active-state filter as plugin routes. The plugin ID must satisfy the framework ID rules; external links without a valid plugin namespace skip this filter. Backend menu queries apply runtime availability to registered plugins as well, preventing disabled entries from leading to HTTP 403.
+Routes merge as `framework` < `plugin` < `pages`; only `pages` overrides another owner. A plugin overriding a framework route or a same-owner duplicate fails the build. Explicitly set `requiresPlugin: '<id>'` when replacing a route that still depends on plugin activation; overrides do not inherit it.
+Activation has three states: `undefined` means not loaded and temporarily filters contributions; `null` means backend unavailable and retains them; an array filters by enabled IDs. `null` is degraded display, not authorization; `/plugins/active` excludes the plugin until Starter readiness.
 
-If the page is just a configuration block, make it a System Settings section instead of a standalone sidebar entry: declare `settings` on the route (`component` points to a section component without `PageContainer` / `PageHeader`), keep the `plugin.yaml` menu at its original parent with `hidden: true`, and redirect the legacy path with `<Navigate>` to `/system/settings?tab=<key>`. Do not reparent the menu under `settings:list` just to "put it under settings": role assignment fills in ancestors, which silently grants `settings:list`. The menu row still supplies the permission code, so role grants are unaffected. Within the same owner, duplicate settings sections with the same `key` keep the first discovered item and log a warning. See `plugins/ldap/route.tsx` and `plugins/maps/route.tsx`:
+### Put a configuration page in System Settings
+
+1. Choose: use this when the page is only a settings section, not a standalone sidebar entry.
+2. Action: declare route `settings`; `component` points to a section without `PageContainer` / `PageHeader`. Keep the manifest menu at its original parent with `hidden: true`.
+3. Action: redirect the legacy path with `<Navigate>` to `/system/settings?tab=<key>`. Do not reparent under `settings:list`: role assignment fills ancestors and would silently grant it.
+4. Done: the section opens, the legacy path redirects, and the menu row still supplies its permission. Same-owner sections with the same `key` keep the first and warn.
 
 ```tsx
 {
@@ -250,243 +250,316 @@ If the page is just a configuration block, make it a System Settings section ins
 }
 ```
 
-### 5.2 Conventions
+See `plugins/ldap/route.tsx` and `plugins/maps/route.tsx`.
 
-- **i18n**: the namespace is fixed to `plugin_<id>`, written in both `locales/zh-CN.json` and `en-US.json` with the top-level key `plugin_cron`. Dynamically composed keys (e.g. `` t(`plugin_cron.type.${v}`) ``) must have copy for every value.
-- **Components**: use only `@/framework/components` and `@/framework/ui`, e.g. `DataTable`, `FilterBar`, `ResponsiveDialog`, `FormLayout`, `PageHeader`. Do not use `ui/table`, `ui/dialog`, `ui/sheet` or `ui/drawer` directly (the ESLint rule currently covers `src/pages/**` and built-in module pages, not `src/plugins/**`; plugins get no warning, so review checks this manually).
-- **List states**: pass query `isLoading`, `isError`, `isFetching` and `refetch` to `DataTable` / `TreeTable` as `loading`, `isError`, `retrying` and `onRetry`. The component distinguishes initial-load failures from refresh failures that retain stale rows and offers an inline retry. Pass `hasFilters` once filters are applied to distinguish a truly empty list from zero matches; `hasActiveFilterValues` detects active server-side filter parameters. Pass `total={data.total ?? data.length}` when pagination is disabled to show the match count. Never submit a filtered subset as a full-list ordering: retain the sorting intent and disable it explicitly with `sortable.disabled` + `disabledReason` (or `reorderDisabledReason` and no sorting callback for tree tables), explaining why. Join list copy with `t('common.listSeparator')` instead of hard-coding Chinese punctuation.
-- **Colors**: semantic tokens only (`bg-card`, `text-muted-foreground`, `border-border`…). Never `#fff` or `bg-blue-500` — hard-coded colors break the dark theme (ESLint warns across `src/**`).
-- **Layout**: mobile first; use logical classes (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) instead of `ml-`, `pl-` so RTL languages also work. Touch targets are at least 40px on mobile.
-- **Form controls**: prefer Select over Input wherever applicable (enums, dictionaries, foreign keys, booleans and time all have ready controls).
-- **Buttons**: icon buttons must carry `aria-label` or `title`, which auto-generates hover hints.
-- **Permissions**: gate button visibility with permission codes, same as built-in pages; wildcards such as `module:*` are supported. The frontend is only a UI aid; declare endpoints with `core.Perm` and rely on authoritative backend enforcement.
-- **Dashboard cards (optional)**: export `cards: DashboardCard[]` from `web/cards.tsx` (types from `@/framework/modules/dashboard/types`); they appear on the dashboard after install and can be hidden and reordered by users. `id` uses `<plugin-id>-<meaning>` (only `[a-z0-9-_.]`, max 64), `title` is an i18n key under the `plugin_<id>` namespace, `perm` is the plugin's own permission code, and the component uses `React.lazy` and fetches its own data; the backend endpoint is required, while a mock is optional. Duplicate cards with the same id within one owner keep the first item and log a warning. See the cron plugin's `cron-overview`.
+### List states and dashboard cards
 
-### 5.3 Mocks (optional)
+- Pass query `isLoading`, `isError`, `isFetching`, and `refetch` to `DataTable` / `TreeTable` as `loading`, `isError`, `retrying`, and `onRetry`, distinguishing initial failure from refresh failure with retained rows.
+- Pass `hasFilters` after applying filters to distinguish empty from zero matches; use `hasActiveFilterValues` for server parameters. With pagination off, pass `total={data.total ?? data.length}`.
+- Never submit a filtered subset as a full-list ordering. Disable it with `sortable.disabled` + `disabledReason` and explain why; tree tables use `reorderDisabledReason` and remove the sorting callback.
+- Join list copy with `t('common.listSeparator')`, never hard-coded Chinese punctuation.
+- Optional cards: export `cards: DashboardCard[]` from `web/cards.tsx`, using types from `@/framework/modules/dashboard/types`. Use `<plugin-id>-<meaning>` for `id` (only `[a-z0-9-_.]`, max 64), a plugin i18n key for `title`, a plugin permission for `perm`, and `React.lazy` with self-fetching data. A backend endpoint is required. Same-owner duplicate IDs keep the first and warn. See cron's `cron-overview`.
 
-`web/<id>.mock.ts` may use `defineMock` / `createCrudMock` to serve endpoints for a backend-free demo. When using mocks, `npm run dev` enables them; disable mocks and start the backend for real-API integration (`VITE_MOCK=false npm run dev`). State the APIs, databases and scenarios verified in the submission notes. Mocks are optional; real-API integration is not.
+### Mocks and real-API integration
 
-## 6. Local development workflow
+`web/<id>.mock.ts` may use `defineMock` / `createCrudMock` for a backend-free demo. `npm run dev` enables mocks; for real integration, start the backend and use `VITE_MOCK=false npm run dev`. Submission notes must list verified APIs, databases, and scenarios. Mocks are optional; real-API integration is not.
 
-1. Derive a development project using the [Quickstart](quickstart.md). Prepare the package structure outside that project, or use the free cron package you obtained as a reference; you can also generate a full-stack skeleton with `go run ./cmd/nexadmin plugin create <id> --out <dir> [--name <name>] [--edition free|pro]` (manifest, backend entry, frontend route/page/api/mock, bilingual locales) — an existing target is never overwritten. Give your own plugin a new ID, permission prefix and table prefix; do not write business code in the framework template. Replace example `nexadmin/...` imports with the derived project's actual Go module path.
-2. Frontend: put `web/` into `web/src/plugins/<id>/`. Run `npm run dev` for mock-based development when mocks are provided; for real-API integration, start the backend and run `VITE_MOCK=false npm run dev`.
-3. Backend: put `backend/` into `plugins/<id>/`, and copy the package-root `plugin.yaml` to `plugins/<id>/plugin.yaml`. The directory name must exactly match the manifest `id` (e.g. `i18n-editor`, not `i18neditor`; the Go package name may differ); the manager locates the manifest and `migrations/` by ID. Add `_ "nexadmin/plugins/<id>"` between the marker lines in `plugins/plugins.go` (the install command does this automatically).
-4. Sign a development license (required for pro plugins) and put it in `data/licenses/<id>.lic`:
+## Verify real APIs and databases
+
+1. Prerequisites: source is in a derived project, real database/cache connections work, and a pro plugin has a development license.
+2. Action: run `go run ./cmd/nexadmin plugin list`. Free shows `-` under `LICENSE`; pro shows `active` only after signature verification. This does not prove compilation or mounting.
+3. Action: run `migrate --dry-run`; check three-engine SQL, no DML, table ownership, and target database. Then migrate the real database.
+4. Action: build and start. A platform super admin checks runtime state, logs, menus, and actual APIs in Development & Security → Plugin Management; ordinary tenants receive only business permissions.
+5. Action: disable mocks and verify CRUD, permission denial, tenant isolation, error reports, and page states; inspect database rows and file results.
+6. Action: verify disable/enable, restart, and upgrade; document verified and unverified scope.
+7. Done: APIs, database, menus, and lifecycle meet expectations. Since 2026-11-08 (commit 22ff72c), the repository has removed Go/frontend automated tests; Python helper tests under `scripts/ci` remain in CI. At minimum pass `go build ./...` and `go vet ./...`; builds and unit tests never replace real acceptance.
+
+> Plugin migrations, menu writes, and hot mounting are not yet fully verified against a real database. State your verification scope and results explicitly.
+
+## Package and install
+
+1. Prerequisites: real API/database acceptance is complete; exclude `node_modules`, `.git`, license files, and keys.
+2. Action: package and lint.
 
 ```bash
-go run ./cmd/nexadmin plugin keygen            # first time: generate a dev key pair
-mkdir -p data/licenses                       # sign does not create the parent directory
-go run ./cmd/nexadmin plugin sign --key .dev-keys/private.pem \
-  --plugin <id> --customer Test --expires 2027-12-31 --out data/licenses/<id>.lic
+zip -r cron-1.0.0.zip cron/
+go run ./cmd/nexadmin plugin lint cron-1.0.0.zip
 ```
 
-   Append the base64 public key printed by `keygen` as a separate line in local `config/license-keys.pub`, preserving existing keys (`#` comments are supported), then restart the development process to reload its trust set. **Do not modify `core/plugin/pubkey.go`, commit private keys, or ship development trust settings or test licenses in production packages.** The additional-key file is framework-managed during upgrades; recheck local development settings afterward. Self-signed licenses are for isolated development, not a substitute for purchased licenses.
-5. Inspect disk state with `go run ./cmd/nexadmin plugin list`. Free plugins show `-` in the `LICENSE` column; pro development licenses show `active` only after verification. This does not prove compilation or mounting.
-6. Rebuild and start the server, then have a platform super admin verify runtime status, logs and actual endpoints in System Management → Plugin Management. Ordinary tenants receive business-use permissions only.
-
-## 7. Packaging and install verification
+3. Action: install, build, and inspect in a clean derived project.
 
 ```bash
-zip -r cron-1.0.0.zip cron/        # directory name = plugin id; the package must not contain node_modules, .git, license files or keys
-```
-
-Verify installation in a clean derived project (substitute the actual package filename and plugin ID below):
-
-```bash
-go run ./cmd/nexadmin plugin lint cron-1.0.0.zip  # package layout: plugin.yaml + backend/ + web/
 go run ./cmd/nexadmin plugin install cron-1.0.0.zip
-# Inside a framework or derived source project, lint by plugin ID:
 go run ./cmd/nexadmin plugin lint --layout source cron
 go build ./... && go vet ./...
 cd web && npx tsc --noEmit && npx eslint src
 ```
 
-`plugin lint` never executes plugin code and runs automatically during install, packaging and admin rebuilds. It checks valid SemVer; Go `plugin.Register` ID/Name/Version/Edition against the manifest (string constants and `plugin.Free/Pro` supported; dynamic registration refused); entry `init` functions limited to static registration, with global event subscriptions and job registration refused in favor of `d.PluginRuntime`; static `export const routes` paths/permissions against manifest menus (hidden auxiliary routes require `hidden: true`, no menu and plugin-owned permissions); optional mock files, which must be non-empty when present; identical zh/en locale key sets covering static `t(...)`/`i18nKey` and menu titles, with dynamic keys restricted to fixed literal namespaces; and identical mysql/mariadb/postgres migration filename sets. `common.*`, `dataTable.*` and `localeForm.*` come from the host locales. It does not type-check TypeScript — still build and perform real-API integration before publishing.
+4. Action: after startup, check `plugins/plugins.go`, startup logs, and `GET /api/v1/plugins`; visit the real page and API.
+5. Done: installation, migration, build, mounting, menus, and the business flow pass. `plugin list` reads only disk manifests and offline licenses; it does not prove blank imports, migrations, or mounting.
 
-CLI `plugin install` and `plugin remove` also write persistent recovery records. A source-only install does not replace the executable, so recompiling later is not blocked by the old executable hash gate. See "Admin marketplace installs" below for recovery commands.
+![Plugin lifecycle: free plugins work after installation; pro plugins need a license; root routes require a restart](/website-assets/docs/plugin-lifecycle.en.svg)
 
-Re-installing over an existing plugin uses `go run ./cmd/nexadmin plugin install --force <dir-or-zip>`. The three relaxation switches are independent of each other and must all come before the path (the install subcommand uses standard `flag.Parse` and does not parse options after positional args):
+Repackage an installed plugin with `go run ./cmd/nexadmin plugin pack [--out <path.zip>] <id>`, producing a zip of `plugin.yaml + backend/ + web/`; `--out` precedes positional arguments. `release pack` packages the framework.
 
-- `--force`: only allows replacing an already-installed plugin. Before overwriting, the old sources are persistently backed up to `data/plugins/backups/` (database and licenses excluded).
-- `--allow-incompatible`: skips the `requires_nexadmin` version check. CLI only; the admin marketplace never skips it.
-- `--allow-modified`: allows overwriting even when the installed sources have local modifications against the install ledger's SHA-256 fingerprints (or the legacy ledger has no baseline); without it the install is refused, protecting local customizations.
+The installer rejects zip-slip archives and caps extracted file count and size. Install, remove, and rebuild serialize across processes through `.nexadmin-plugin.lock` at the project root, with a two-minute wait.
 
-To repackage an installed plugin as a release bundle: `go run ./cmd/nexadmin plugin pack [--out <path.zip>] <id>` (produces a zip of `plugin.yaml + backend/ + web/`, the inverse of install; `--out` also precedes positional args). `release pack` packages the framework itself. `plugin list` reads the on-disk manifest and offline licenses — it does not prove that the Go blank import, migrations and runtime mounting succeeded; also check `plugins/plugins.go`, the startup log and the runtime `GET /api/v1/plugins`.
+Only marketplace plugins in the ledger may be overwritten or removed by the marketplace; bundled sources are protected. Legacy unmanaged plugins require CLI `plugin remove --allow-unmanaged <id>`; the admin has no bypass.
 
-The install command rejects zip-slip archives and caps the extracted file count and total size. Install, removal and rebuild are serialized across processes through `.nexadmin-plugin.lock` in the project root, with a two-minute wait limit. Only marketplace plugins recorded in the install ledger may be overwritten or removed through the marketplace; bundled project sources are protected from both operations. A legacy manually installed plugin absent from the ledger can only be removed explicitly with the CLI's `plugin remove --allow-unmanaged <id>`; the admin UI has no bypass. Uninstall and disabling:
+## Submit for review and licensing
 
-- `plugin remove <id>`: deletes `plugins/<id>/`, `web/src/plugins/<id>/` and removes the import from `plugins.go`; **data tables and the license file are kept** — after reinstall the data comes back as it was. Recompile and restart to take effect.
-- `plugin remove --purge <id>`: **stop the service and back up the database first**; on top of remove, connects to the database and cleans up — drops tables with the `plg_<id>_%` prefix (platform plugins clean the platform database; `migration_target: tenant` plugins clean each tenant business database) and deletes `sys_menu` rows by the manifest's menu codes; if the manifest is missing, tables are still cleaned by prefix and menus must be handled manually. The license file is kept. It is refused while the service is running; if the database cannot be cleaned the command aborts without deleting files, and can be retried after stopping the service and fixing the cause.
-- Temporarily disabling (no code deleted, no data touched): set `disabled_plugins: [<id>]` in `config/config.yaml`; after restart the plugin is not mounted at all, the plugin management page shows "disabled" and `plugin list` shows `disabled`. Free plugins have no license gate; pro plugins may also be disabled without revoking a license, but license import is unavailable while disabled — enable the plugin first. Removing it from the config and restarting restores the plugin. The runtime switch (`POST /api/v1/plugins/<id>/enabled`, permission `plugin:edit`) writes the node-local `data/licenses/disabled.json` overlay. Both sources are unioned and **configuration takes precedence**: a configuration-disabled plugin cannot be enabled from the page (HTTP 400 with guidance to change the configuration). Multi-node deployments do not synchronize the operator overlay; switch each node separately, while cluster consistency remains configuration-driven. See the limitations below.
+### Submission and acceptance
 
-### Admin marketplace installs (batch, environment preflight, update protection)
+Submit a one-pager with features, screenshots, supported databases, verified/unverified scope, and pricing suggestion. Failed review is returned with reasons.
 
-Install/update/upload/remove/rebuild in the admin "Plugin Management → Marketplace" share one set of protections:
+Required:
 
-- **Environment preflight**: on load the page calls `GET /api/v1/plugins/market/environment`, checking the project source tree, `go`/`npm` availability, web dependencies (vite/typescript in `node_modules`) and managed-restart capability; when not ready it shows per-item guidance and disables the affected action buttons. A production single-binary deployment has no sources or toolchain — operate in a derived project on the build host and publish from there.
-- **Batch updates**: "Update all" first downloads every package and passes each through the pre-install checks (this phase writes nothing to the project), then lands all sources inside one rollback boundary, and finally builds and restarts exactly once.
-- **Failure recovery and persistent journals**: when a failure is detected during the source-change or build phase of install, update, batch update or rebuild, restore the plugin sources, dependency manifests, frontend artifacts, install ledger and executable from before this run. Each transaction has its own directory under `data/plugins/recovery/job-*/`, containing `manifest.json`, `events.jsonl`, source snapshots and `executable.backup`. Candidate and old executables use transaction-specific `exe.<job-id>.new` and `exe.<job-id>.old` paths so concurrent jobs cannot overwrite each other. Unresolved `prepared`, `activating` or `recovery_required` records block server startup and new source changes. **Automatic restart failure after transaction commit is outside rollback scope**: sources, build artifacts, ledger and executable may already have been replaced; the job reports an error, and you must restart manually and verify the version and plugin state.
-- **Recovery commands**: stop the server and run `nexadmin-server recover-plugin-change --status` to inspect records. `--rollback --yes` auto-selects only when exactly one `prepared` / `activating` / `recovery_required` transaction is unresolved; multiple unresolved transactions are rejected. With none unresolved, it selects the newest `ready` record. `--accept-current --yes` first requires every unresolved transaction to be rolled back, then accepts the current sources and binary outside the newest `ready` / `restored` recovery point. `nexadmin-server recover-plugin-change --rollback --yes` and `nexadmin-server recover-plugin-change --accept-current --yes` share `.nexadmin-plugin.lock` with install, remove and rebuild so recovery writes cannot interleave with concurrent source changes. Records that replaced the executable first verify at startup that the running program path matches the transaction's canonical exe path, then verify its SHA-256; starting a copied binary or an old `.old` copy is refused. Source-only records that have not replaced the executable skip this gate. A `.initializing` marker distinguishes a crash before manifest creation from corruption, and pruning an old recovery point also removes its old executable.
-- **Rollback boundary**: automatic and manual recovery do not promise rollback of databases, licenses, uploads or user data; applied data changes need separate backups or manual handling. `plugin remove --purge` deletes database objects and is not automatically reversible. An old executable copy alone contains no old sources, dependencies, frontend artifacts, ledger or runtime data and is not a complete recovery point.
-- **Local-modification protection**: the install ledger (`data/plugins/installed.json`) records SHA-256 fingerprints of every plugin's sources; before updating, the admin compares them and asks for explicit confirmation when local modifications or an unknown baseline are detected. Pre-overwrite sources are persistently backed up under `data/plugins/backups/`.
-- **Package identity check**: a catalog entry whose id/edition/version disagrees with the in-package manifest is refused.
-- The temporary zip of an uploaded install is deleted once the job takes it over, whether it succeeds or fails.
+1. Complete manifest; conventional ID, permissions, tables, and API prefixes; append-only migrations for all three engines with no DML.
+2. No changes to `core/`, `web/src/framework/`, or built-in modules, and no imports of built-in modules or other plugins.
+3. Every API checks permissions; tenant queries include tenant conditions; no hard-coded secrets, user-data upload, unguarded SSRF, or requests without timeouts.
+4. Frontend: mocks optional, zh/en copy complete, no hard-coded colors, mobile usable, `tsc` / `eslint` without errors, and real-API scope/results documented.
+5. Backend `go build` / `go vet` pass; dependencies are commercially usable open source at exact versions, with no commercially licensed components.
+6. No built-in license validation, phone-home, or backdoor code.
+7. Recommended: upgrade notes, incompatible changes, and plain known limits without exaggeration.
 
-### The website plugin marketplace (website plugin)
+### Free and pro licensing
 
-`config/plugin-market.yaml` drives both the admin "Plugin Marketplace" and the website:
+Free plugins need no `.lic`. For pro plugins:
 
-- `/plugins`: search, category, free/pro filters; `/plugins/<id>`: details, install methods and license notes.
-- `/plugins/<id>/download`: the server pulls source from the catalog's `url` or the GitHub `repo`/`ref`, locates the plugin via `subdir`, verifies the in-package `plugin.yaml` `id`/`edition`/`version`, and repackages into a `plugin.yaml + backend/ + web/` install bundle. Artifacts are cached on disk for 6 hours; the route has its own rate limit (30 req/min/IP) and responds with `X-Checksum-SHA256`.
-- `/plugins/<id>/download.sha256`: a `sha256sum`-format checksum file matching the download artifact, verifiable with `sha256sum -c`. Zip timestamps are pinned to 1980-01-01 during packaging, so repacking the same source yields identical bytes and checksums are comparable across instances.
-- `/plugins/index.json`: a machine-readable catalog (download URLs, install commands, source URLs) for scripts and external tools.
-- The detail page's "One-click install in admin" links to `/admin/system/plugin?tab=market&plugin=<id>`; after login you land on the admin marketplace filtered to that plugin.
-- The catalog's `edition` must match the plugin package, otherwise the download is refused; `subdir` only accepts relative paths inside the repository.
+1. The author submits the package; after review, the platform lists it.
+2. The buyer purchases; the platform signs a license bound to plugin, customer, expiry, and optional domains.
+3. After source installation and build, a platform super admin imports it in Plugin Management. Restart when `needRestart=true`; `false` means active.
+4. Expiry takes the plugin offline automatically with 403 and state `expired`; a renewed license restores it. Vendor revocation produces `revoked`.
 
-Both the website and the admin read this YAML directly — changes take effect immediately; `plugin market sync` only exports JSON (default stdout, `--docs` writes to a directory) and no longer drives the website display. The docs-site marketplace page keeps only an introduction and links; browsing/downloading/installing all live on the website `/plugins`.
+`needRestart=true` means full activation needs a restart. Common cases are site-root pages, startup authentication/identity extensions, or a `Starter.Start` error/panic. The framework does not mutate the live router merely to claim immediate activation.
 
-**Display, signing and stats**
+Authors must not implement licensing; the framework centralizes it. Licensing deters accidental piracy and sharing, not determined source modification. Real protection comes from contracts, upgrades, and support.
 
-- Optional catalog fields `screenshots` / `changelog_url` / `versions`: the detail page shows screenshots and version history; for old versions to be downloadable, `versions` must carry a `ref` (GitHub tag), and the website fetches the matching tag via `?version=`.
-- Package signing: after the website process sets `NEXADMIN_MARKET_SIGN_KEY=<PKCS8 PEM private key>`, the download page offers `.sig` and the public key at `/plugins/signing-key.pub`; verify with `nexadmin plugin verify --sig <file> --key <pubkey file> <zip>`. The signature is **the marketplace instance's Ed25519 signature over the final package** (over the SHA-256 digest), not the author's; customer sites can use their own keys.
+For isolated pro development, issue a development license:
 
-**Download integrity verification (before install, before extraction)**
+```bash
+go run ./cmd/nexadmin plugin keygen
+mkdir -p data/licenses
+go run ./cmd/nexadmin plugin sign --key .dev-keys/private.pem \
+  --plugin <id> --customer Test --expires 2027-12-31 --out data/licenses/<id>.lic
+```
 
-Market installs hand the downloaded bytes straight to `go build` / `npm build`, i.e. they execute unverified source on the build host. `market.Download` therefore confirms the bytes against the catalog declaration **before extracting** (implementation: `core/plugin/market/verify.go`). Verification sources, in priority order:
+Append the base64 public key from `keygen` as a separate line in local `config/license-keys.pub`, preserving existing keys and `#` comments, then restart. **Never modify `core/plugin/pubkey.go`, commit private keys, or ship development trust settings/test licenses in release packages.** The file is framework-managed during upgrades; recheck it afterward. Self-signed licenses do not replace purchased licenses.
 
-| Source | When it applies | When no checksum is available |
-| --- | --- | --- |
-| Catalog field `checksum` (SHA-256 of the package zip, 64 hex digits; `versions[].checksum` overrides it for a pinned old version) | declared → must match | —— (a malformed value is refused outright) |
-| Catalog field `checksum_url` (direct link to a `sha256sum`-format file, http(s)) | declared → must match | failing to fetch or parse it refuses the install |
-| Website sidecar (`url` pointing at `<site>/plugins/<id>/download` automatically fetches the same path + `.sha256`) | fetched → must match; no manual field needed | a 404 sidecar counts as "no checksum" and falls back to the default policy |
-| None of the three (GitHub `repo` zipball, plain direct link without a sidecar) | —— | default policy: install with an explicit warning; `NEXADMIN_MARKET_REQUIRE_CHECKSUM=1` turns it into a refusal |
+## Security troubleshooting
 
-- The default is "warn and continue" because a `repo` entry with an empty `ref` follows the default branch, whose bytes change on every push, so it cannot carry a pinned checksum; refusing outright would break every one-click install in existing deployments. Continuing is not "safe" — it only records honestly in the warning log that the package was never integrity-checked, instead of pretending verification passed. Strict deployments set `NEXADMIN_MARKET_REQUIRE_CHECKSUM=1`, add `checksum`/`checksum_url` to the entry, or route downloads through the website endpoint.
-- A verification failure refuses the install: **no extraction, nothing written under `plugins/`, `plugins.go` untouched**, and the temporary zip is deleted on the spot. There is no bypass switch (the CLI's `--force`/`--allow-incompatible`/`--allow-modified` never affect integrity verification). Messages are localized through i18n (`plugin.market.checksum_*`, kept in sync in `core/i18n/locales/{zh-CN,en-US}.yaml`).
-- SHA-256 only answers "are these the bytes I meant to check" — it guards against transport/cache substitution and against a catalog that no longer matches the package. When the checksum comes from the same download channel as the package, it **does not authenticate the publisher**; that remains the job of the Ed25519 signature (`.sig` plus a pinned public key). The two are complementary; do not treat a checksum as a signature.
-- Producer and consumer stay separate: the website's own `/plugins/<id>/download` fetch (`market.Package`) does not verify anything — it is the side that *produces* the `.sha256`, so there is nothing to compare against. Verification happens only in the client-side `Download`.
-- `nexadmin plugin install <local zip>` has no catalog entry to compare with, so the operator supplying the file owns its trustworthiness; verify it first with `nexadmin plugin verify`.
+| Symptom | Check and fix |
+| --- | --- |
+| APIs return 503 after `Start` | Check blocking initialization, errors, or panic; fix and restart, then inspect `needRestart` and `Retry-After: 1` |
+| `plugin lint` refuses | Check static registration, global subscriptions, manifest/route/locale/migration consistency; see the validation appendix |
+| Update refused | Check source SHA-256 against the ledger, `requires_nexadmin`, and package identity |
+| Market checksum fails | **No bypass**; nothing is extracted or written under `plugins/`, `plugins.go` is untouched, and the temporary zip is deleted |
+| License `invalid` | Check `domains` against `site.domain` / `site.domains` / `sso.issuer` or first Host; use `license.allow_dev_hosts` for local development |
+| License `expired` / `revoked` | Renew/import, or inspect the offline revocation list and public keys; there is no online lookup |
+| Duplicate work across nodes | No plugin distributed lock exists; implement deduplication. Cron uses optimistic `UPDATE ... WHERE last_slot < ?` and checks affected rows |
 
-### Display, localization and statistics
+SHA-256 proves bytes match an expected value; it is **not a publisher signature**. Ed25519 `.sig` plus a pinned public key authenticates the source; the two are complementary. See [Monitoring & Multi-instance](monitoring-and-multi-instance.md) for more boundaries.
 
-- Market catalog entries use `i18n` maps to localize name/description (see the YAML comments above); category names, placeholder prices like `TBD/Free` and date formats come from the website's language dictionary — no need to invent a second convention in the plugin.
-- Public downloads are counted per download; ratings are anonymous 1–5 stars, one row per IP per plugin, re-ratable or clearable (`score=0`). Admin one-click installs do not count as public downloads.
-- Private/self-hosted GitHub: `NEXADMIN_MARKET_GITHUB_API` overrides the API root (GitHub Enterprise).
+## Disable and uninstall
 
-The website plugin owns the language list, dictionaries, per-language publishing and the docs/CMS split — plugin authors do not handle these. See the "region / languages" section of the Configuration reference and the pre-production verification section of the Deployment guide for details.
+- Temporary config disable: set `disabled_plugins: [<id>]` in `config/config.yaml` and restart. Nothing mounts; the page and `plugin list` show `disabled`. Remove it and restart to restore.
+- Runtime disable: the plugin card calls `POST /api/v1/plugins/<id>/enabled` with `plugin:edit`, writes node-local `data/licenses/disabled.json`, and persists across restarts.
+- The two sources are unioned and **configuration wins**. A config-disabled plugin cannot be enabled from the page; the page returns 400 with guidance. Nodes do not sync automatically; switch each node or distribute configuration.
+- `plugin remove <id>` deletes `plugins/<id>/`, `web/src/plugins/<id>/`, and the `plugins.go` import; **tables and license are kept**, so reinstall restores data. Recompile and restart.
+- `plugin remove --purge <id>`: **stop the service and back up the database first**. Besides removal, drop `plg_<id>_%` tables (platform plugins: platform database; tenant plugins: each tenant database) and delete `sys_menu` by manifest menu codes. Without a manifest, tables are still dropped by prefix and menus are manual; the license is kept. Running services are refused. If database cleanup fails, files remain; stop, fix, and retry.
+- Pro plugins may be disabled without revoking the license, but license import is unavailable while disabled; enable first. Free plugins have no license gate.
 
-## 8. Submission and review
+## Reference: runtime toggling and multi-node boundaries
 
-Attach a one-pager: feature introduction, screenshots, supported databases, verified and unverified parts, pricing suggestion. Review checks the list below item by item; failures are returned with reasons.
+### Immediate effects and restart requirements
 
-**Must pass**
-- Manifest fields complete; `id`, permission codes, table names and API path prefixes follow the conventions.
-- Migrations present for all three databases, append-only.
-- No modification of `core/`, `web/src/framework/` or any built-in module; no imports of built-in modules or other plugins.
-- Every endpoint has permission checks; tenant-scoped queries carry tenant conditions.
-- No hard-coded secrets, no uploading user data to external services; outbound requests have SSRF protection and timeouts.
-- Frontend: mocks optional, zh/en copy complete, no hard-coded colors, usable on mobile, `tsc` and `eslint` clean; real-API integration scope and results documented.
-- Backend: `go build` and `go vet` pass.
-- Dependencies: open-source with commercially usable licenses only, exact versions; no commercially licensed components.
-- No built-in license validation, phone-home or backdoor code.
+Immediate:
 
-**Recommended**
-- Provide upgrade notes: how to migrate to the new version, any incompatible changes.
-- State known limitations plainly; do not overstate features.
+- Plugin routes use runtime state; disabled requests return 403 with a reason.
+- `GET /plugins/active` and sidebar `MenuVisible` use the same criterion, leaving no menu that leads to 403.
+- Current-run `PluginRuntime` event/job registrations are revoked on local disable, and started jobs are cancelled.
 
-## 9. Licensing and sales workflow
+Restart required:
 
-**Free plugins** (`edition: free`, e.g. cron / codegen / imports / totp / ldap / maps / crm) do not validate a license. Customers install the source, rebuild and restart; no `.lic` is needed.
+- `Starter.Start` error/panic closed readiness.
+- Established WebSocket / SSE connections; guards are appended, not removed.
+- Service singletons created with `sync.Once`.
+- Workers that must relaunch after disable unless the Module implements `plugin.RestartableStarter`.
 
-**Pro plugins** (`edition: pro`):
+`RestartableStarter` must provide `Done()` from `Start`; after ctx cancellation and confirmed task exit, the framework calls `Start` again with a fresh ctx. **No official plugin implements it yet**, so worker plugins need a restart after disable/re-enable. Re-enable leaves `needRestart=true`, with routes and menus unavailable. Revocation is not code hot unloading and does not automatically recover workers.
 
-1. The author submits the plugin package → after platform review it is listed in the plugin marketplace.
-2. The buyer purchases → the platform signs a license file with its private key (bound to the plugin, customer name, expiry, optionally domains).
-3. After the customer installs and builds the source, a platform super admin imports the license in Plugin Management. The manager tries to activate compiled plugins: `needRestart=true` means restart as instructed; `needRestart=false` means it is already live.
-4. When the license expires the plugin automatically goes offline (routes return 403, state `expired`); after renewal, importing the new license restores it. A license revoked by the vendor is in state `revoked` (see §11).
-
-**What does `needRestart` mean?** It means the plugin needs a restart to become fully available. Three common cases are registering pages at the site root (for example the website plugin), participating in startup-time authentication/identity extensions, or a `Starter.Start` error/panic that closes readiness. The framework will not mutate the live router just to claim "immediate activation", so it reports the restart honestly.
-
-Authors do not need to — and should not — implement licensing themselves. Validation is centralized in the framework; plugin code must not contain any license logic.
-
-> License validation guards against casual piracy and file sharing, not determined cracking — with source delivery, a capable buyer can remove the check. Real protection comes from contracts, upgrade services and support. Authors should put value into continuous updates and service.
-
-## 10. FAQ
-
-
-**Can a plugin be frontend-only or backend-only?** A backend-only plugin may omit `web/`, with `menus` in the manifest filled in as needed. Frontend-only packages are currently not supported by the installer: a missing `backend/` directory is refused outright (`plugin lint` blocks it too); for frontend-page-only changes use the framework's page-override mechanism.
-
-**My plugin needs to change built-in features.** Not allowed. If the framework needs an extension point, file a framework request — do not work around it by modifying core or framework.
-
-**Will framework upgrades break plugins?** Plugins depend only on the public interfaces of `core/` and `framework/`. The framework honors the ownership contract: incompatible changes to those interfaces are flagged in upgrade notes ahead of time and reflected in the `requires_nexadmin` version range.
-
-**How do I release a new version?** Bump `version` in `plugin.yaml`, append new migration files, repackage and resubmit (`plugin pack`). Released migration files never change. Listing is maintained by the vendor in `config/plugin-market.yaml` (read directly by the website and admin; effective immediately); customers install with one click in the admin "Plugin Marketplace", and pro plugins are gated by the runtime license check.
-
-**Anything special for multi-instance deployments?** There is no distributed lock available for plugins — background tasks must prevent duplicate execution themselves; the cron example uses optimistic database claiming (`UPDATE ... WHERE last_slot < ?` and checks affected rows) as a reference. Multi-instance requirements and known concurrency windows are governed by §10 of the Deployment & Operations Guide.
-
-## 11. Known limitations (current version)
-
-This section describes boundaries that are "just how the framework is today", not a to-do list. Skim it before writing a plugin to save a round of rework.
-
-### Domain binding
-
-The license's `domains` are compared against the site domain: exact match, or a `*.example.com` wildcard. The site domain comes from `site.domain` / `site.domains` / `sso.issuer`, falling back to the first request's `Host` when none is set; loopback addresses can be allowed via `license.allow_dev_hosts`.
-
-On mismatch the plugin state is `invalid`, routes return 403, and the reason shows on the plugin management page. No `domains` in the license means no domain binding.
-
-### License expiry
-
-Expired licenses go offline automatically — no restart needed. A periodic admin check (`CheckEvery`, default hourly) refreshes the state on the plugin management page; there is also a real-time check before every plugin route is entered, so a slightly stale page state does not affect enforcement.
-
-### Framework version range
-
-`requires_nexadmin` is validated when the plugin mounts, and also by `nexadmin plugin install`. If unsatisfied, the plugin is not mounted (state `invalid` — even a valid license won't help).
-
-- CLI installs can skip it with `--allow-incompatible`; the admin marketplace has no such switch.
-- An empty value, or an unknown framework version (dev builds without a version number), passes through.
-- An unparsable range counts as unsatisfied.
-
-### Revocation and public keys
-
-Licenses are **not** checked online — only offline revocation exists: the vendor uses `plugin revoke` (or export from the license admin) to produce a signed revocation list `config/license-revoked.json`, distributed with upgrade packages. After signature verification the framework marks licenses whose serial numbers appear in the list as `revoked` (403, reason shown on the plugin management page); file changes need no restart.
-
-> [!WARNING]
-> Offline revocation is an auxiliary measure, not strong protection: with source delivery, buyers can delete the list or remove the check, and old licenses without serial numbers cannot be individually revoked. What really works is shorter validity windows and timely renewal. If the private key leaks or wholesale revocation is needed, remove the corresponding public key from the key set (`config/license-keys.pub` or the built-in list) — all licenses signed by that key become invalid.
-
-Multiple public keys are supported: the built-in key plus keys appended in `config/license-keys.pub` (one base64 key per line, `#` starts a comment). The license file's `kid` selects which key; old license files without `kid` try all keys in turn. To rotate keys, append the new key first and remove the old one after old licenses expire — no source changes needed. The built-in key is the development key and must be replaced before official release (`nexadmin release check` blocks on it).
-
-### Runtime toggling: what takes effect immediately
-
-**Starter readiness**: before `Start` finishes, plugin routes remain registered but are blocked by the gate with 503 and `Retry-After: 1`; `/plugins/active` and menus are unavailable. An error or panic in `Start` closes this run's readiness and sets `needRestart=true`, so the plugin is not considered enabled. This is plugin startup state, distinct from process-level `/readyz`.
-
-**Takes effect immediately** (no restart):
-
-- The plugin's own routes — `gate` / `admit` decide from runtime state; after disabling, requests return 403 with a reason
-- Availability in `GET /plugins/active`
-- Sidebar menu visibility — `MenuVisible` uses the same criterion as `/plugins/active`, so no entry is left that leads to a 403
-- Process-local/cross-instance event subscriptions and asynchronous job handlers registered through the current run's `PluginRuntime` — revoked when the local node is disabled, with started jobs cancelled
-
-This revokes runtime registrations; it is not plugin-code hot unloading and does not mean background workers restart automatically.
-
-**Requires a restart**:
-
-- Starter `Start` returned an error or panicked and closed this run's readiness
-- Established WebSocket / SSE connections — guards are appended, not removed
-- Service singletons created with `sync.Once` inside the plugin
-- Background workers that must be relaunched after disabling, unless the Module implements `plugin.RestartableStarter`
-
-The `RestartableStarter` contract: when `Start` returns it must provide `Done()`; after ctx cancellation all tasks confirm their exit before the framework calls `Start` again with a fresh ctx on re-enable.
-
-**No official plugin implements it yet**, so a plugin with a worker that is disabled and then re-enabled requires a restart: re-enabling sets `needRestart=true`, and routes and menus stay unavailable in the meantime — the framework does not pretend it is alive.
-
-The revocation above applies only to the current node. The operator overlay in multi-node deployments still does not sync automatically: the disabled list is a node-local file (`data/licenses/disabled.json`), so either toggle node by node or use the `disabled_plugins` config distributed with your config. `nexadmin plugin list` reads only disk and config, not this overlay.
+This applies only to the current node. Runtime disable files do not sync; `nexadmin plugin list` reads disk and config, not the overlay.
 
 ### Hot mounting
 
-A plugin's routes can mount immediately on license import only after it declares the "API-only" hot-mount contract. No official plugin declares it yet, so after importing a license go by the returned `needRestart` and restart if required.
+Only an "API-only" plugin implementing `plugin.RuntimeRoutes` with `RequiresRootRoutes() bool` returning `false`, and every route under `/api/v1/plugins/<id>/`, may mount immediately on license import. Official plugins have not declared this individually; follow `needRestart`.
 
-Declaration: implement `plugin.RuntimeRoutes`'s `RequiresRootRoutes() bool` returning `false`, with all routes under `/api/v1/plugins/<id>/`. Hot-mounted `Dispatch` uses the same runtime gate as static routes: enabled state, licensing and Starter readiness must all pass; before readiness it likewise returns 503 with `Retry-After: 1`.
+Hot-mounted `Dispatch` shares the static runtime gate; before readiness it returns 503 with `Retry-After: 1`.
 
-### Real-database verification scope
+## Reference: overwrite installation and recovery
 
-Plugin migrations, menu writes and hot-mounting are not yet fully verified against a real database. State your verification scope explicitly in the submission notes; do not substitute unit-test conclusions for it.
+### Overwrite switches
+
+Use `go run ./cmd/nexadmin plugin install --force <dir-or-zip>` to overwrite. The three relaxation switches are independent and must precede the path; the subcommand uses standard `flag.Parse` and does not parse options after positional arguments.
+
+- `--force`: overwrite only an installed plugin; persist old source under `data/plugins/backups/`, excluding database and licenses.
+- `--allow-incompatible`: skip `requires_nexadmin`; CLI only, never the admin marketplace.
+- `--allow-modified`: overwrite despite local source changes against ledger SHA-256 or a missing legacy baseline. Default refusal protects customization.
+
+CLI install/remove also writes persistent recovery records. Source-only changes do not replace the executable, so later compilation is not blocked by the old executable hash gate.
+
+### Admin marketplace installation
+
+1. Environment preflight: `GET /api/v1/plugins/market/environment` checks the source tree, `go` / `npm`, vite/typescript in `node_modules`, and managed restart. Per-item guidance and disabled buttons appear when unready. Production single-binary deployments have no source/toolchain; operate in a derived project on the build host and publish afterward.
+2. Batch update: "Update all" downloads and pre-checks every package without writing, lands all sources in one rollback boundary, then builds and restarts once.
+3. Local changes: `data/plugins/installed.json` stores source SHA-256. Changes or unknown baselines require confirmation; pre-overwrite sources are backed up under `data/plugins/backups/`.
+4. Package identity: catalog id/edition/version must match the manifest.
+5. Uploaded temporary zips are deleted after the job takes over, regardless of outcome.
+
+Failures during source-change/build phases of install, update, batch update, or rebuild restore pre-run sources, dependency manifests, frontend artifacts, ledger, and executable. Each transaction has `data/plugins/recovery/job-*/` with `manifest.json`, `events.jsonl`, source snapshots, and `executable.backup`; executables use transaction-specific `exe.<job-id>.new` / `exe.<job-id>.old`.
+
+Unresolved `prepared`, `activating`, or `recovery_required` records block startup and new source changes. **Automatic restart failure after commit is outside rollback scope**: sources, artifacts, ledger, and executable may already be replaced; restart manually and verify version and plugin state.
+
+Stop the service and run:
+
+```bash
+nexadmin-server recover-plugin-change --status
+nexadmin-server recover-plugin-change --rollback --yes
+nexadmin-server recover-plugin-change --accept-current --yes
+```
+
+- `--rollback --yes` auto-selects only with exactly one unresolved transaction; multiple are refused. With none unresolved, it selects the newest `ready`.
+- `--accept-current --yes` first rolls back every unresolved transaction, then accepts current sources/binary outside the newest `ready` / `restored` point.
+- Recovery shares `.nexadmin-plugin.lock` with install, remove, and rebuild.
+- Records that replaced the executable verify at startup that the running path matches the canonical exe path, then SHA-256; copied or old `.old` binaries are refused. Source-only records skip this gate.
+- `.initializing` identifies a crash before manifest creation and leaves only ignorable initialization residue; pruning an old point also deletes its old executable.
+
+**Recovery excludes databases, licenses, uploads, and user data**. Applied data changes need separate backups or manual handling. `remove --purge` is outside automatic rollback. One old executable lacks old sources, dependencies, frontend artifacts, ledger, and runtime data, so it is not a complete recovery point.
+
+## Reference: market verification, signing, and publishing
+
+### Verification precedence
+
+Market installs pass downloaded source to `go build` / `npm build`, so `market.Download` checks bytes **before extraction**; see `core/plugin/market/verify.go`.
+
+| Source | Condition | If unavailable |
+| --- | --- | --- |
+| Catalog `checksum`: zip SHA-256, 64 hex digits; `versions[].checksum` overrides old versions | Declared values must match | Malformed values are refused |
+| Catalog `checksum_url`: http(s) `sha256sum` file | Declared values must match | Fetch/parse failure refuses install |
+| Website sidecar: for `url` at `<site>/plugins/<id>/download`, fetch the same path + `.sha256` | Fetched values must match | 404 means no checksum and falls back |
+| None, such as a GitHub `repo` zipball or plain link without sidecar | —— | Warn and continue by default; `NEXADMIN_MARKET_REQUIRE_CHECKSUM=1` refuses |
+
+The default exists because an empty `ref` follows a changing default branch and cannot pin bytes; refusal would break current one-click installs. Continuing only logs honestly that integrity was not checked; it is not "safe." Strict deployments set `NEXADMIN_MARKET_REQUIRE_CHECKSUM=1`, add checksum fields, or use the website endpoint.
+
+Verification failure **cannot be bypassed**: no extraction, nothing under `plugins/`, `plugins.go` untouched, and the temporary zip deleted. `--force`, `--allow-incompatible`, and `--allow-modified` do not affect it. Error keys `plugin.market.checksum_*` stay synchronized in `core/i18n/locales/{zh-CN,en-US}.yaml`.
+
+SHA-256 guards transport/cache substitution and catalog/package mismatch; when value and package share a channel it cannot authenticate the publisher. Ed25519 `.sig` + pinned public key provides source authentication.
+
+The website's `/plugins/<id>/download` repackaging (`market.Package`) does not verify because it produces `.sha256`; only client `Download` verifies. `nexadmin plugin install <local zip>` has no catalog value, so the file provider owns trust; use `nexadmin plugin verify` first when needed.
+
+### Website downloads and signing
+
+`config/plugin-market.yaml` drives both admin and website; changes apply immediately. `plugin market sync` only exports JSON (stdout by default, `--docs` to a directory), not website display.
+
+| Entry | Behavior |
+| --- | --- |
+| `/plugins` | Search, categories, free/pro filters |
+| `/plugins/<id>` | Details, installation, license notes |
+| `/plugins/<id>/download` | Pull from `url` or GitHub `repo`/`ref`, locate via `subdir`, verify in-package id/edition/version, and repackage; 6-hour cache, 30 requests/min/IP, `X-Checksum-SHA256` |
+| `/plugins/<id>/download.sha256` | `sha256sum` format, checked with `sha256sum -c`; zip timestamps fixed at 1980-01-01 for reproducible bytes |
+| `/plugins/index.json` | Machine-readable download URLs, install commands, and source URLs |
+| Admin one-click install | `/admin/system/plugin?tab=market&plugin=<id>`, filtering after login |
+
+Catalog `edition` must match the package; `subdir` accepts only repository-relative paths. The docs-site marketplace page keeps only an introduction and links; browse/download/install live at website `/plugins`.
+
+- Optional `screenshots` / `changelog_url` / `versions` drive screenshots and history. Old versions require a GitHub tag `ref` in `versions`, selected with `?version=`.
+- Set website `NEXADMIN_MARKET_SIGN_KEY=<PKCS8 PEM private key>` to offer `.sig` and `/plugins/signing-key.pub`; verify with `nexadmin plugin verify --sig <file> --key <pubkey file> <zip>`. This is **the marketplace instance's Ed25519 signature over the final package** (its SHA-256 digest), not the author's; customer sites may use their own keys.
+- Catalog `i18n` maps localize name/description; categories, `TBD/Free` placeholder prices, and dates use website dictionaries.
+- Public downloads count per download; anonymous 1–5 ratings allow one row per IP/plugin, re-rating or `score=0` removal. Admin installs do not count.
+- Private/self-hosted GitHub uses `NEXADMIN_MARKET_GITHUB_API` for the API root.
+
+The website plugin owns language lists, dictionaries, per-language publishing, and docs/CMS boundaries. See region / languages in the [Configuration Reference](config.md) and “Website acceptance supplement” in [Monitoring & Multi-instance](monitoring-and-multi-instance.md).
+
+## Reference: plugin lint checklist
+
+`plugin lint` never executes plugin code and runs during install, packaging, and admin rebuild. It does not type-check TypeScript.
+
+1. Valid SemVer; Go `plugin.Register` ID/Name/Version/Edition matches the manifest, supports string constants and `plugin.Free/Pro`, and rejects dynamic registration.
+2. Entry `init` permits static registration only; global events/jobs are refused in favor of `d.PluginRuntime`.
+3. Static `export const routes` path/perm matches menus. Hidden auxiliary routes need `hidden: true`, no menu, and plugin-owned permissions.
+4. Mocks are optional but non-empty when present; zh/en key sets match and cover static `t(...)` / `i18nKey` and menu titles. Dynamic keys accept only fixed literal namespaces.
+5. With migrations, mysql/mariadb/postgres filename sets match.
+6. `common.*`, `dataTable.*`, and `localeForm.*` come from host locales.
+
+Normal routes also need a frontend page at the same path. External menus have no route, so `<plugin-id>:<action>` in `perm` identifies ownership and applies the active-state filter. The ID must be valid; external links without a valid plugin namespace skip this step. Backend menu queries also enforce runtime availability to avoid disabled entries leading to 403.
+
+## Reference: advanced extensions
+
+### Tenant deletion protection
+
+Implement `nexadmin/core/tenant.Provider`; enabled modules/plugins are collected at startup without scanning the database:
+
+```go
+func (*module) TenantTables() []tenant.Table {
+    return []tenant.Table{{Name: "plg_cron_job", Column: "tenant_id"}}
+}
+```
+
+Declare only real tenant-isolated business tables; soft-deleted rows also block deletion. Register pending jobs, retries, callbacks, foreign-key references, and other data still used after deletion.
+
+Platform configuration and audit/usage/history tables may follow retention policies instead; disabled modules/plugins are excluded. The registry only answers whether deletion is allowed, never cascades, and must not become scattered hard-coded lists.
+
+### Import Center sources
+
+Implement `pkg/importspec.Provider`. The contract lives in a neutral package, so providers do not depend back on the imports plugin:
+
+```go
+func (m *module) ImportSources(db *gorm.DB) []importspec.Source {
+    svc := NewService(db, zapLog{zap.NewNop()})
+    return []importspec.Source{{
+        Name: "crm_customers", Title: "Customer import", TitleKey: "imports.source.crm_customers.title",
+        Columns: []importspec.Column{
+            {Key: "name", Label: "Customer name", LabelKey: "imports.source.crm_customers.name", Required: true, Example: "Zhang San"},
+        },
+        Handler: func(ctx context.Context, row int, vals map[string]string) error { /* persist one row */ },
+    }}
+}
+```
+
+- Add `title` and one key per column under `imports.source.<source-name>` in `core/i18n/locales/zh-CN.yaml` and `en-US.yaml`, with identical paths:
+
+```yaml
+imports:
+  source:
+    crm_customers:
+      title: Customer import
+      name: Customer name
+      phone: Phone
+      remark: Remark
+```
+
+- `imports.source.<Source.Name>.title` backs `TitleKey`, and every `Column.Key` maps to its same-named `LabelKey`. Keep declarations aligned: `Source{Name: "crm_customers"}` ↔ `imports.source.crm_customers`, and `Column{Key: "name"}` ↔ `imports.source.crm_customers.name`. Column keys take no `title.` prefix. Mismatches do not error; they fall back to `Title` / `Label`. Empty `TitleKey` / `LabelKey` always use fallback copy; omit only for truly single-language sources.
+- Per-row error copy (such as `dict_data.sort_invalid`) belongs in the same block. The `Handler` translates with `i18n.T(ctx, key)` instead of returning a bare key such as `crm.name_required` to the report.
+- Collection happens at mount after `core.UnwrapModule`; duplicate names warn and skip, never panic. Built-in examples are `crm_customers` (`plugins/crm/import.go`) and `dict_data` (`modules/system/dict/importsource.go`).
+- With `TitleKey` / `LabelKey`, names and headers follow request language, and parsing recognizes **every configured language's** headers. Add keys with each language.
+- `Handler` processes one row; an error fails that row while others continue. Large files use a `context.Background()` goroutine, restoring tenant and language from the job row. Use the supplied `ctx`, never cache request state, and establish tenant context yourself for tenant persistence.
+- Update-then-insert by business key so repeat imports do not duplicate rows.
+
+## Reference: licensing and framework boundaries
+
+- Domains: `domains` matches exactly or through `*.example.com`; the site uses `site.domain` / `site.domains` / `sso.issuer`, then first-request `Host`. `license.allow_dev_hosts` permits local development. A mismatch is `invalid` with 403; omitted `domains` means unbound.
+- Expiry: no restart. `CheckEvery`, hourly by default, refreshes the page; every route entry also checks in real time.
+- `requires_nexadmin`: checked at mount and CLI install. Failure prevents mounting and yields `invalid`. CLI may use `--allow-incompatible`; admin may not. Empty or unknown development versions pass; unparsable ranges fail.
+- Revocation: no online lookup. The vendor uses `plugin revoke` or license-admin export to create signed `config/license-revoked.json`, distributed in upgrades. Matching serials become `revoked` with 403; file changes need no restart.
+- Offline revocation is auxiliary: buyers can remove the list/check, and old licenses without serials cannot be individually revoked. Prefer short validity and renewal. For key compromise or wholesale invalidation, remove the public key from `config/license-keys.pub` or the built-in set; all its licenses fail.
+- Multiple keys: built-in plus appended base64 keys, one per line with `#` comments. License `kid` selects a key; old licenses without it try all. Add the new key before rotation and remove the old key after expiry. The built-in key is for development and must be replaced before release; `nexadmin release check` blocks it.
+
+## Reference: FAQ
+
+**Can a plugin be frontend-only or backend-only?** Backend-only plugins may omit `web/` and fill `menus` as needed. Frontend-only packages are unsupported: missing `backend/` is rejected by both `plugin lint` and the installer. Use page overrides for frontend-only changes.
+
+**Can a plugin change built-in features?** No. Request a framework extension point; never work around it by modifying core or framework.
+
+**Will upgrades break plugins?** Plugins depend on public `core/` and `framework/` interfaces. Incompatible changes are flagged in upgrade notes and reflected in `requires_nexadmin`.
+
+**How do I release a new version?** Bump `plugin.yaml` `version`, append migrations, run `plugin pack`, and resubmit. Released migrations never change. The vendor maintains `config/plugin-market.yaml`, read immediately by website and admin; customers install in one click, with pro availability gated at runtime.

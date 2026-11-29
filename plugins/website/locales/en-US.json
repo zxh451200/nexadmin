@@ -433,6 +433,8 @@
   "layout.subNav": "Show submenu of %s",
   "docs.index.title": "Documentation",
   "docs.group.start": "Getting started",
+  "docs.group.use": "Features",
+  "docs.group.ops": "Configuration & operations",
   "docs.search": "Search all docs",
   "docs.search.hint": "Search titles and full text. Press / to focus, Esc to clear.",
   "docs.search.results": "Search results",
