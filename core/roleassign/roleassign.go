@@ -26,6 +26,7 @@ const (
 	ScopeDept         = "dept"
 	ScopeDeptAndChild = "deptAndChild"
 	ScopeSelf         = "self"
+	ScopeRule         = "rule" // 行级规则：可见性由规则表达式决定，只会比预设范围更窄
 )
 
 // 拒绝原因（Check 返回空串表示放行）。
@@ -123,7 +124,8 @@ func closedUnderChildren(depts []int64, tree map[int64]string) bool {
 // 操作者同时有多个角色时按并集：任一角色为“全部”即全部；预设范围取最宽的一档；自定义部门与预设展开的部门合并成一个集合比较。
 // “本部门/本部门及以下”的操作者没有所属部门时视为仅本人。
 func ScopeNotWider(roleScope string, roleDepts []int64, op OperatorScope, tree map[int64]string) bool {
-	if roleScope == ScopeSelf || op.All {
+	if roleScope == ScopeSelf || roleScope == ScopeRule || op.All {
+		// 规则角色是行级收窄过滤器，不比任何预设范围更宽；持有它的人同样在“仅本人”语义内可见自己
 		return true
 	}
 	switch roleScope {

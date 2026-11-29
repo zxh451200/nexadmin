@@ -11,6 +11,7 @@ import { SwitchField } from '@/framework/components/SwitchField'
 import { TreeSelect } from '@/framework/components/TreeSelect'
 import { Button } from '@/framework/ui/button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/framework/ui/form'
+import { RequiredMark } from '@/framework/components/RequiredMark'
 import { Input } from '@/framework/ui/input'
 import { Textarea } from '@/framework/ui/textarea'
 import { useCreateRole, useUpdateRole, type Role, type RoleInput } from './api'
@@ -47,12 +48,17 @@ export function RoleFormDialog({ open, onOpenChange, role, nextSort }: RoleFormD
           enabled: z.boolean(),
           assignable: z.boolean(),
           dataScope: z.string().min(1),
+          scopeRule: z.string().max(2048),
           deptIds: z.array(z.string()),
           remark: z.string().max(200),
         })
         .refine((v) => v.dataScope !== 'custom' || v.deptIds.length > 0, {
           path: ['deptIds'],
           message: t('role.v.deptRequired'),
+        })
+        .refine((v) => v.dataScope !== 'rule' || v.scopeRule.trim().length > 0, {
+          path: ['scopeRule'],
+          message: t('role.v.ruleRequired'),
         }),
     [t],
   )
@@ -65,6 +71,7 @@ export function RoleFormDialog({ open, onOpenChange, role, nextSort }: RoleFormD
     enabled: (r?.status ?? '1') === '1',
     assignable: r?.builtin ? false : (r?.assignable ?? true),
     dataScope: r?.dataScope ?? 'self',
+    scopeRule: r?.scopeRule ?? '',
     deptIds: r?.deptIds ?? [],
     remark: r?.remark ?? '',
   })
@@ -86,6 +93,7 @@ export function RoleFormDialog({ open, onOpenChange, role, nextSort }: RoleFormD
       status: v.enabled ? '1' : '0',
       assignable: role?.builtin ? false : v.assignable,
       dataScope: v.dataScope,
+      scopeRule: v.dataScope === 'rule' ? v.scopeRule.trim() : '',
       deptIds: v.dataScope === 'custom' ? v.deptIds : [],
       remark: v.remark,
     }
@@ -195,6 +203,34 @@ export function RoleFormDialog({ open, onOpenChange, role, nextSort }: RoleFormD
                 )}
               />
             </FormGridFull>
+            {dataScope === 'rule' ? (
+              <FormGridFull>
+                <FormField
+                  control={form.control}
+                  name="scopeRule"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>
+                        {t('role.form.scopeRule')}
+                        <RequiredMark />
+                      </FormLabel>
+                      <FormControl>
+                        <Textarea
+                          rows={4}
+                          className="font-mono text-xs"
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="status = 'active' AND (region = 'north' OR dept_id = {deptId})"
+                          aria-label={t('role.form.scopeRule')}
+                        />
+                      </FormControl>
+                      <p className="text-xs text-muted-foreground">{t('role.form.scopeRuleHint')}</p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </FormGridFull>
+            ) : null}
             {dataScope === 'custom' ? (
               <FormGridFull>
                 <FormField

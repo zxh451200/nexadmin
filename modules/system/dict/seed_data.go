@@ -71,6 +71,7 @@ var seedTypes = []seedType{
 		{"dept", "本部门", "Own department", "default"},
 		{"deptAndChild", "本部门及以下", "Department and below", "default"},
 		{"self", "仅本人", "Self only", "default"},
+		{"rule", "行级规则", "Row-level rule", "default"},
 	}},
 	{Code: "tenant_status", Name: "租户状态", Remark: "租户生命周期状态", Disabled: false, Items: []seedItem{
 		{"active", "正常", "Active", "success"},

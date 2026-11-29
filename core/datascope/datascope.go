@@ -11,6 +11,7 @@ import (
 	"nexadmin/core/auth"
 	"nexadmin/core/i18n"
 	"nexadmin/core/response"
+	"nexadmin/core/tenant"
 	"nexadmin/pkg/idgen"
 )
 
@@ -19,10 +20,14 @@ type Scope struct {
 	All    bool     // 超管或任一启用角色的范围是“全部”
 	UserID idgen.ID // 操作者自己，永远在范围内
 	Depts  []int64  // 非 All 时可见的部门
-	// Preset 是预设范围里最宽的一档（""/"self"/"dept"/"deptAndChild"，本部门类要求操作者有部门）；Custom 表示持有自定义范围角色。
+	// Preset 是预设范围里最宽的一档（""/"self"/"dept"/"deptAndChild"/"rule"，本部门类要求操作者有部门）；Custom 表示持有自定义范围角色。
 	// 角色可分配校验用它们判断“预设范围的角色是否比操作者宽”，Depts 是它们合并后的具体部门集合。
 	Preset string
 	Custom bool
+	// Rule 是行级规则角色（data_scope=rule）编译出的收窄条件：多角色的规则取 OR 并集，
+	// 与部门集合类授予之间取 AND（规则只收窄不放宽）。UserIDCond / UsernameCond 自动组合它；
+	// 直接消费 Depts 的调用方（部门树、公告投放这类结构性资源）不受规则影响。
+	Rule *RuleExpr
 }
 
 // Limited 报告是否需要裁剪。
@@ -44,6 +49,7 @@ func (s *Scope) HasDept(id int64) bool {
 type roleScope struct {
 	ID        idgen.ID
 	DataScope string
+	ScopeRule string
 }
 
 // Resolve 读取操作者的启用角色并合成范围。超管直接返回 All，不产生查询。
@@ -53,7 +59,7 @@ func Resolve(ctx context.Context, db *gorm.DB, userID idgen.ID, super bool) (*Sc
 		return &Scope{All: true, UserID: userID}, nil
 	}
 	var roles []roleScope
-	err := db.WithContext(ctx).Table("sys_user_role AS ur").Select("r.id AS id, r.data_scope AS data_scope").
+	err := db.WithContext(ctx).Table("sys_user_role AS ur").Select("r.id AS id, r.data_scope AS data_scope, r.scope_rule AS scope_rule").
 		Joins("JOIN sys_role r ON r.id = ur.role_id AND r.status = ? AND r.deleted_at IS NULL", "1").
 		Where("ur.user_id = ?", int64(userID)).Scan(&roles).Error
 	if err != nil {
@@ -76,7 +82,7 @@ func ResolveApp(ctx context.Context, db *gorm.DB, tenantID idgen.ID, roleIDs []s
 		return &Scope{}, nil
 	}
 	var roles []roleScope
-	if err := db.WithContext(ctx).Table("sys_role").Select("id, data_scope").
+	if err := db.WithContext(ctx).Table("sys_role").Select("id, data_scope, scope_rule").
 		Where("tenant_id = ? AND status = ? AND builtin = ? AND deleted_at IS NULL AND id IN ?", int64(tenantID), "1", false, ids).
 		Scan(&roles).Error; err != nil {
 		return nil, err
@@ -106,6 +112,7 @@ func resolve(ctx context.Context, db *gorm.DB, userID idgen.ID, roles []roleScop
 		}
 	}
 	var custom []int64
+	var rule *RuleExpr
 	for _, r := range roles {
 		switch r.DataScope {
 		case "self":
@@ -115,16 +122,16 @@ func resolve(ctx context.Context, db *gorm.DB, userID idgen.ID, roles []roleScop
 				sc.Preset = widerPreset(sc.Preset, "dept")
 			}
 			add(int64(self.DeptID))
-		case "deptAndChild":
+		case "deptAndChild": // 软删除的部门不参与数据范围：删掉的子树不能继续给权限兜底
 			if self.DeptID == 0 {
 				continue
 			}
 			sc.Preset = widerPreset(sc.Preset, "deptAndChild")
 			var path string
 			var sub []int64
-			if e := db.Table("sys_dept").Select("path").Where("id = ?", int64(self.DeptID)).Scan(&path).Error; e == nil && path != "" {
+			if e := db.Table("sys_dept").Select("path").Where("id = ? AND deleted_at IS NULL", int64(self.DeptID)).Scan(&path).Error; e == nil && path != "" {
 				like := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(path) + "%"
-				if e := db.Table("sys_dept").Where("path LIKE ?", like).Pluck("id", &sub).Error; e == nil {
+				if e := db.Table("sys_dept").Where("path LIKE ? AND deleted_at IS NULL", like).Pluck("id", &sub).Error; e == nil {
 					add(sub...)
 					continue
 				}
@@ -133,6 +140,23 @@ func resolve(ctx context.Context, db *gorm.DB, userID idgen.ID, roles []roleScop
 		case "custom":
 			custom = append(custom, int64(r.ID))
 			sc.Custom = true
+		case "rule":
+			// 行级规则：多角色的规则取 OR（并集语义）；编译失败整体报错（fail-closed），
+			// 绝不带一条编不出来的规则降级运行。租户取请求上下文；开放应用 userID/deptID 为 0。
+			tid, _ := tenant.From(ctx)
+			frag, e := CompileRule(r.ScopeRule, map[string]any{
+				"userId": int64(userID), "deptId": int64(self.DeptID), "tenantId": int64(tid),
+			})
+			if e != nil {
+				return nil, e
+			}
+			rule = rule.Or(frag)
+		}
+	}
+	if rule != nil {
+		sc.Rule = rule
+		if sc.Preset == "" {
+			sc.Preset = "rule"
 		}
 	}
 	if len(custom) > 0 {
@@ -169,10 +193,25 @@ func (s *Scope) UserIDCond(col string) (string, []any, bool) {
 	if !s.Limited() {
 		return "", nil, false
 	}
-	if len(s.Depts) == 0 {
-		return col + " = ?", []any{int64(s.UserID)}, true
+	// 规则角色独立持有且没有部门授予时，行可见性完全由规则表达式决定；与部门授予并存时规则只收窄（AND）
+	if s.Rule != nil && len(s.Depts) == 0 {
+		return s.Rule.SQL, s.Rule.Args, true
 	}
-	return "(" + col + " = ? OR " + col + " IN (SELECT id FROM sys_user WHERE dept_id IN ?))", []any{int64(s.UserID), s.Depts}, true
+	if len(s.Depts) == 0 {
+		sql, args := col+" = ?", []any{int64(s.UserID)}
+		if s.Rule != nil {
+			sql = "(" + sql + " AND " + s.Rule.SQL + ")"
+			args = append(args, s.Rule.Args...)
+		}
+		return sql, args, true
+	}
+	sql := "(" + col + " = ? OR " + col + " IN (SELECT id FROM sys_user WHERE dept_id IN ?))"
+	args := []any{int64(s.UserID), s.Depts}
+	if s.Rule != nil {
+		sql = "(" + sql + " AND " + s.Rule.SQL + ")"
+		args = append(args, s.Rule.Args...)
+	}
+	return sql, args, true
 }
 
 // UsernameCond 生成“按账号列归属”的条件（日志表只记账号，没有用户 id），如 operator、username。
@@ -181,10 +220,20 @@ func (s *Scope) UsernameCond(col string) (string, []any, bool) {
 	if !s.Limited() {
 		return "", nil, false
 	}
+	if s.Rule != nil && len(s.Depts) == 0 {
+		return "((" + col + " IN (SELECT username FROM sys_user WHERE id = ? AND deleted_at IS NULL)) AND " + s.Rule.SQL + ")",
+			append([]any{int64(s.UserID)}, s.Rule.Args...), true
+	}
 	if len(s.Depts) == 0 {
 		return col + " IN (SELECT username FROM sys_user WHERE id = ? AND deleted_at IS NULL)", []any{int64(s.UserID)}, true
 	}
-	return col + " IN (SELECT username FROM sys_user WHERE deleted_at IS NULL AND (id = ? OR dept_id IN ?))", []any{int64(s.UserID), s.Depts}, true
+	sql := col + " IN (SELECT username FROM sys_user WHERE deleted_at IS NULL AND (id = ? OR dept_id IN ?))"
+	args := []any{int64(s.UserID), s.Depts}
+	if s.Rule != nil {
+		sql = "(" + sql + " AND " + s.Rule.SQL + ")"
+		args = append(args, s.Rule.Args...)
+	}
+	return sql, args, true
 }
 
 // Forbidden 是统一的越权错误：受限操作者对范围外与不存在的目标得到同样的 403，防止枚举。

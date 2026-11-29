@@ -93,7 +93,7 @@ func (s *service) filtered(ctx context.Context, q listQuery, me actor) (*gorm.DB
 		args := make([]any, 0, len(q.DeptIDs))
 		for _, id := range q.DeptIDs {
 			var path string
-			if err := s.db.WithContext(ctx).Table("sys_dept").Select("path").Where("id = ?", id).Scan(&path).Error; err != nil {
+			if err := s.db.WithContext(ctx).Table("sys_dept").Select("path").Where("id = ? AND deleted_at IS NULL", id).Scan(&path).Error; err != nil {
 				return nil, err
 			}
 			if path != "" {
@@ -105,7 +105,7 @@ func (s *service) filtered(ctx context.Context, q listQuery, me actor) (*gorm.DB
 			tx = tx.Where("1 = 0")
 		} else {
 			var deptIDs []int64
-			if err := s.db.WithContext(ctx).Table("sys_dept").Where(strings.Join(conds, " OR "), args...).Pluck("id", &deptIDs).Error; err != nil {
+			if err := s.db.WithContext(ctx).Table("sys_dept").Where("deleted_at IS NULL AND ("+strings.Join(conds, " OR ")+")", args...).Pluck("id", &deptIDs).Error; err != nil {
 				return nil, err
 			}
 			if len(deptIDs) == 0 {

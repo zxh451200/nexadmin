@@ -156,7 +156,7 @@ func (s *orgGorm) orgDepts(ctx context.Context, tid idgen.ID) ([]orgDept, error)
 		Status    string
 		UpdatedAt time.Time
 	}
-	err := s.db.WithContext(tenant.Skip(ctx)).Table("sys_dept").Select("id, name, parent_id, sort, status, updated_at").
+	err := s.db.WithContext(tenant.Skip(ctx)).Table("sys_dept").Select("id, name, parent_id, sort, status, updated_at").Where("deleted_at IS NULL").
 		Where("tenant_id = ?", int64(tid)).Order("sort ASC, id ASC").Scan(&rows).Error
 	if err != nil {
 		return nil, err

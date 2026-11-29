@@ -318,7 +318,7 @@ func (s *service) loadLookups(ctx context.Context) (importLookups, error) {
 	}
 	// 部门、岗位属于别的模块；停用或未建表时只是映射不到，对应行会因“不存在”失败。
 	var ds []nc
-	if err := db.Table("sys_dept").Select("id, name").Where("tenant_id = ?", tid).Scan(&ds).Error; err == nil {
+	if err := db.Table("sys_dept").Select("id, name").Where("tenant_id = ? AND deleted_at IS NULL", tid).Scan(&ds).Error; err == nil {
 		for _, d := range ds {
 			lk.depts[strings.ToLower(d.Name)] = d.ID
 		}

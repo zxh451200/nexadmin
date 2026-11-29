@@ -35,9 +35,18 @@ func (s *service) scopeCond(ctx context.Context, me actor) (cond string, args []
 		args = append(args, sc.Depts)
 	}
 	if len(conds) == 0 {
+		if sc.Rule != nil {
+			// 规则角色独立持有：用户列表仍保留“自己始终可见”的安全底线，规则收窄其余行
+			return "(id = ? OR " + sc.Rule.SQL + ")", append([]any{int64(sc.UserID)}, sc.Rule.Args...), true, nil
+		}
 		return "1 = 0", nil, true, nil
 	}
-	return "(" + strings.Join(conds, " OR ") + ")", args, true, nil
+	cond = "(" + strings.Join(conds, " OR ") + ")"
+	if sc.Rule != nil {
+		cond = "(" + cond + " AND " + sc.Rule.SQL + ")"
+		args = append(args, sc.Rule.Args...)
+	}
+	return cond, args, true, nil
 }
 
 // ensureInScope 校验目标用户全部落在操作者的数据范围内，写接口（改/删/状态/重置密码/解锁/分配角色）执行前调用。

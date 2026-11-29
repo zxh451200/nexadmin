@@ -19,6 +19,7 @@ const (
 	scopeDept         = "dept"         // 本部门
 	scopeDeptAndChild = "deptAndChild" // 本部门及以下
 	scopeSelf         = "self"         // 仅本人
+	scopeRule         = "rule"         // 行级规则（scope_rule 模板编译过滤条件）
 )
 
 // Role 对应 sys_role（按租户隔离）。
@@ -29,6 +30,8 @@ type Role struct {
 	Sort      int
 	Status    string
 	DataScope string
+	// ScopeRule 是行级数据规则模板（data_scope=rule 时生效），保存时经 core/datascope.CompileRule 校验
+	ScopeRule string
 	Builtin   bool // 内置角色不可删除、不可停用
 	// Assignable：是否允许被下级管理员分配给用户。超管不受限；内置超管角色恒为不可分配。
 	Assignable bool
@@ -64,6 +67,7 @@ type roleDTO struct {
 	Sort       int        `json:"sort"`
 	Status     string     `json:"status"`
 	DataScope  string     `json:"dataScope"`
+	ScopeRule  string     `json:"scopeRule,omitempty"`
 	DeptIDs    []idgen.ID `json:"deptIds"`
 	Remark     string     `json:"remark"`
 	Builtin    bool       `json:"builtin,omitempty"`
@@ -77,7 +81,7 @@ func toDTO(r *Role, deptIDs []idgen.ID) *roleDTO {
 		deptIDs = []idgen.ID{}
 	}
 	return &roleDTO{
-		ID: r.ID, Name: r.Name, Code: r.Code, Sort: r.Sort, Status: r.Status, DataScope: r.DataScope,
+		ID: r.ID, Name: r.Name, Code: r.Code, Sort: r.Sort, Status: r.Status, DataScope: r.DataScope, ScopeRule: r.ScopeRule,
 		DeptIDs: deptIDs, Remark: r.Remark, Builtin: r.Builtin, Assignable: r.Assignable, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 }
@@ -89,6 +93,7 @@ type roleInput struct {
 	Sort      int      `json:"sort"`
 	Status    string   `json:"status"`
 	DataScope string   `json:"dataScope"`
+	ScopeRule string   `json:"scopeRule"`
 	DeptIDs   []string `json:"deptIds"`
 	Remark    string   `json:"remark"`
 	// Assignable 缺省：新建为 true，修改时不变。

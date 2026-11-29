@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"nexadmin/core/database"
+	"nexadmin/core/datascope"
 	"nexadmin/core/event"
 	"nexadmin/core/response"
 	"nexadmin/core/roleassign"
@@ -214,9 +215,20 @@ func (in *roleInput) check() ([]idgen.ID, error) {
 	switch in.DataScope {
 	case "":
 		in.DataScope = scopeSelf
-	case scopeAll, scopeCustom, scopeDept, scopeDeptAndChild, scopeSelf:
+	case scopeAll, scopeCustom, scopeDept, scopeDeptAndChild, scopeSelf, scopeRule:
 	default:
 		return nil, bad("role.datascope_invalid")
+	}
+	if in.DataScope == scopeRule {
+		// 规则模板当场编译一遍：语法不合法在保存时就拒绝，而不是等有人登录解析时炸
+		in.ScopeRule = strings.TrimSpace(in.ScopeRule)
+		if _, err := datascope.CompileRule(in.ScopeRule, map[string]any{
+			"userId": int64(0), "deptId": int64(0), "tenantId": int64(0),
+		}); err != nil {
+			return nil, bad("role.scope_rule_invalid", err.Error())
+		}
+	} else {
+		in.ScopeRule = ""
 	}
 	if in.DataScope != scopeCustom {
 		return nil, nil
@@ -292,7 +304,7 @@ func (s *service) create(ctx context.Context, in roleInput) (*roleDTO, error) {
 	} else if taken {
 		return nil, bad("role.code_exists")
 	}
-	r := &Role{Name: in.Name, Code: in.Code, Sort: in.Sort, Status: in.Status, DataScope: in.DataScope, Remark: in.Remark,
+	r := &Role{Name: in.Name, Code: in.Code, Sort: in.Sort, Status: in.Status, DataScope: in.DataScope, ScopeRule: in.ScopeRule, Remark: in.Remark,
 		Assignable: in.Assignable == nil || *in.Assignable}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := ensureRoleQuota(ctx, tx); err != nil {
@@ -327,7 +339,7 @@ func (s *service) update(ctx context.Context, id idgen.ID, in roleInput) (*roleD
 	} else if taken {
 		return nil, bad("role.code_exists")
 	}
-	r.Name, r.Code, r.Sort, r.Status, r.DataScope, r.Remark = in.Name, in.Code, in.Sort, in.Status, in.DataScope, in.Remark
+	r.Name, r.Code, r.Sort, r.Status, r.DataScope, r.ScopeRule, r.Remark = in.Name, in.Code, in.Sort, in.Status, in.DataScope, in.ScopeRule, in.Remark
 	if in.Assignable != nil {
 		r.Assignable = *in.Assignable
 	}

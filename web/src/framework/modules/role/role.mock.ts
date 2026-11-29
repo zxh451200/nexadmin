@@ -61,6 +61,7 @@ export const roleSeed: Role[] = [
     sort: 40,
     status: '0',
     dataScope: 'self',
+    scopeRule: '',
     deptIds: [],
     remark: '',
     assignable: true,
