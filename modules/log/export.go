@@ -26,6 +26,7 @@ import (
 const (
 	defaultExportMaxRows = 50000 // log.export_max_rows 默认值
 	xlsxContentType      = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	csvContentType       = "text/csv; charset=utf-8"
 
 	jobTypeOperExport  = "operlog.export"
 	jobTypeLoginExport = "loginlog.export"
@@ -72,6 +73,7 @@ type exportJobParams struct {
 	LoginType []string `json:"loginType,omitempty"`
 	StartDate string   `json:"startDate,omitempty"`
 	EndDate   string   `json:"endDate,omitempty"`
+	Format    string   `json:"format,omitempty"` // xlsx（默认）/ csv
 	ActorID   idgen.ID `json:"actorId"`
 }
 
@@ -111,11 +113,29 @@ func (s *Service) exportJob(login bool) job.Handler {
 			return job.ResultFile{}, job.Errorf("%s", i18n.T(ctx, "log.export_too_many_rows", total, max))
 		}
 		report(0, fmt.Sprintf("共 %d 行", total))
-		return job.WriteResult(ctx, j, s.exportFilename(prefix), xlsxContentType, func(w io.Writer) error {
-			x := excel.NewWriter(w) // 默认公式注入防护（GuardTextStyle）
-			sh, err := x.NewSheet(map[bool]string{false: "操作日志", true: "登录日志"}[login], excel.SheetOptions{Header: header})
-			if err != nil {
-				return err
+		format := "xlsx"
+		ct := xlsxContentType
+		if p.Format == "csv" {
+			format, ct = "csv", csvContentType
+		}
+		return job.WriteResult(ctx, j, s.exportFilename(prefix, format), ct, func(w io.Writer) error {
+			// xlsx 与 CSV 共用同一份行写入代码，只换落盘实现
+			var sh rowSheet
+			var closeFn func() error
+			if format == "csv" {
+				c := excel.NewCSVWriter(w)
+				sheet, err := c.NewSheet(map[bool]string{false: "操作日志", true: "登录日志"}[login], excel.SheetOptions{Header: header})
+				if err != nil {
+					return err
+				}
+				sh, closeFn = sheet, c.Close
+			} else {
+				x := excel.NewWriter(w) // 默认公式注入防护（GuardTextStyle）
+				sheet, err := x.NewSheet(map[bool]string{false: "操作日志", true: "登录日志"}[login], excel.SheetOptions{Header: header})
+				if err != nil {
+					return err
+				}
+				sh, closeFn = sheet, x.Close
 			}
 			cols := operExportCols
 			if login {
@@ -156,7 +176,7 @@ func (s *Service) exportJob(login bool) job.Handler {
 			if err := rows.Err(); err != nil {
 				return err
 			}
-			return x.Close()
+			return closeFn()
 		})
 	}
 }
@@ -184,13 +204,24 @@ func (s *Service) jobOwner(ctx context.Context, id idgen.ID) (idgen.ID, bool, er
 	return u.ID, u.IsSuper, nil
 }
 
+// rowSheet 是 xlsx Sheet 与 CSV sheet 的公共写入面：导出按 format 换落盘实现时行代码共用。
+type rowSheet interface {
+	WriteRow(vals ...any) error
+}
+
 // exportFilename 生成带时间的文件名，如 oper-log-20261020-153045.xlsx（应用时区）。
-func (s *Service) exportFilename(prefix string) string {
-	return prefix + "-" + time.Now().In(s.loc).Format("20060102-150405") + ".xlsx"
+func (s *Service) exportFilename(prefix, format string) string {
+	return prefix + "-" + time.Now().In(s.loc).Format("20060102-150405") + "." + format
 }
 
 // submitExport 是两个导出提交端点共用的流程：构造任务参数并提交，返回任务 ID。
 func (h *Handler) submitExport(c *gin.Context, jobType string, p exportJobParams) {
+	switch p.Format {
+	case "", "xlsx", "csv":
+	default:
+		response.Fail(c, response.New(400, "user.export_format_unsupported"))
+		return
+	}
 	m := job.Default()
 	if m == nil {
 		response.Fail(c, response.Unavailable("log.export_center_disabled"))

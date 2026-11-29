@@ -86,6 +86,7 @@ func (h *Handler) ExportOperAsync(c *gin.Context) {
 		Status:    response.ParseList(c.Query("status"), response.MaxFilterValues),
 		Type:      response.ParseList(c.Query("type"), response.MaxFilterValues),
 		StartDate: c.Query("startDate"), EndDate: c.Query("endDate"),
+		Format:    c.Query("format"),
 	})
 }
 
@@ -96,6 +97,7 @@ func (h *Handler) ExportLoginAsync(c *gin.Context) {
 		Status:    response.ParseList(c.Query("status"), response.MaxFilterValues),
 		LoginType: response.ParseList(c.Query("loginType"), response.MaxFilterValues),
 		StartDate: c.Query("startDate"), EndDate: c.Query("endDate"),
+		Format:    c.Query("format"),
 	})
 }
 

@@ -1,3 +1,4 @@
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
@@ -11,6 +12,7 @@ export interface Role {
   status: string
   /** data_scope: all / custom / dept / deptAndChild / self */
   dataScope: string
+  scopeRule?: string
   deptIds: string[]
   remark: string
   /** 内置角色不可删除 */
@@ -21,7 +23,7 @@ export interface Role {
   updatedAt: string
 }
 
-export type RoleInput = Pick<Role, 'name' | 'code' | 'sort' | 'status' | 'dataScope' | 'deptIds' | 'remark' | 'assignable'>
+export type RoleInput = Pick<Role, 'name' | 'code' | 'sort' | 'status' | 'dataScope' | 'scopeRule' | 'deptIds' | 'remark' | 'assignable'>
 
 export interface PermissionTreeNode {
   id: string
@@ -46,9 +48,9 @@ export function useRoleList() {
   })
 }
 
-/** 创建异步导出任务（keyword / status 筛选同列表），立即返回任务 ID；进度与下载见导出中心 */
-export function createRoleExportJob(query: { keyword?: string; status?: string } = {}) {
-  return api.post<{ id: string }>('/roles/export-async', null, { params: query })
+/** 创建异步导出任务（keyword / status 筛选同列表），立即返回任务 ID；进度与下载见导出中心。format：xlsx（默认）/ csv */
+export function createRoleExportJob(query: { keyword?: string; status?: string } = {}, format: ExportFormat = 'xlsx') {
+  return api.post<{ id: string }>('/roles/export-async', null, { params: { ...query, format } })
 }
 
 function useInvalidate() {

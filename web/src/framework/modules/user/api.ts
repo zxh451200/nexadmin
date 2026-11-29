@@ -1,3 +1,4 @@
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, http } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
@@ -125,9 +126,9 @@ export async function resolveUserLabel(id: string, signal: AbortSignal): Promise
   }
 }
 
-/** 创建异步导出任务（同样的筛选参数），立即返回任务 ID；进度与下载见导出中心 */
-export function createExportJob(filters: Omit<UserQuery, 'page' | 'pageSize'>) {
-  return api.post<{ id: string }>('/users/export-async', filters)
+/** 创建异步导出任务（同样的筛选参数），立即返回任务 ID；进度与下载见导出中心。format：xlsx（默认）/ csv */
+export function createExportJob(filters: Omit<UserQuery, 'page' | 'pageSize'>, format: ExportFormat = 'xlsx') {
+  return api.post<{ id: string }>('/users/export-async', { ...filters, format })
 }
 
 function useInvalidate() {

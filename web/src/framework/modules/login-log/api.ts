@@ -1,3 +1,4 @@
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
@@ -48,9 +49,9 @@ export function useLoginLogList(query: LoginLogQuery) {
   })
 }
 
-/** 创建异步导出任务（筛选参数同列表，需要 loginLog:export 权限），立即返回任务 ID；进度与下载见导出中心 */
-export function createLoginLogExportJob(query: Omit<LoginLogQuery, 'page' | 'pageSize'>) {
-  return api.post<{ id: string }>('/login-logs/export-async', null, { params: query })
+/** 创建异步导出任务（筛选参数同列表，需要 loginLog:export 权限），立即返回任务 ID；进度与下载见导出中心。format：xlsx（默认）/ csv */
+export function createLoginLogExportJob(query: Omit<LoginLogQuery, 'page' | 'pageSize'>, format: ExportFormat = 'xlsx') {
+  return api.post<{ id: string }>('/login-logs/export-async', null, { params: { ...query, format } })
 }
 
 export function useDeleteLoginLogs() {

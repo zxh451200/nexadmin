@@ -94,8 +94,13 @@ func genderText(g string) string {
 	return "未知"
 }
 
+// rowSheet 是 xlsx Sheet 与 CSV sheet 的公共写入面：异步导出按 format 换落盘实现时行代码共用。
+type rowSheet interface {
+	WriteRow(vals ...any) error
+}
+
 // writeUserRow 写一行导出数据（异步导出任务用，列顺序对应 exportHeader）。
-func writeUserRow(s *excel.Sheet, u *userDTO) error {
+func writeUserRow(s rowSheet, u *userDTO) error {
 	status := "停用"
 	if u.Status == statusOn {
 		status = "启用"

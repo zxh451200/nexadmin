@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { ExportFormatButton } from '@/framework/components/export/ExportFormatButton'
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
+
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
@@ -97,9 +100,9 @@ export function PostSection() {
   ]
 
   // 统一异步导出：提交 core/job 任务进导出中心，提交/完成提示由 useAsyncJob 统一给出
-  const onExport = async () => {
+  const onExport = async (format: ExportFormat) => {
     try {
-      await startExportJob(() => createPostExportJob({ keyword: filter.applied.keyword || undefined }))
+      await startExportJob(() => createPostExportJob({ keyword: filter.applied.keyword || undefined }, format))
     } catch {
       // 失败原因由 http 拦截器统一弹出
     }
@@ -119,10 +122,7 @@ export function PostSection() {
               </Button>
             </Can>
             <Can perm="post:list">
-              <Button type="button" variant="outline" onClick={() => void onExport()}>
-                <Download aria-hidden="true" />
-                {t('common.export')}
-              </Button>
+              <ExportFormatButton onPick={(format) => void onExport(format)} />
             </Can>
           </>
         }

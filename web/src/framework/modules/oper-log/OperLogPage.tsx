@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { Download, Eraser, Trash2 } from 'lucide-react'
+import { Eraser, Trash2 } from 'lucide-react'
+import { ExportFormatButton } from '@/framework/components/export/ExportFormatButton'
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
+
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -125,9 +128,9 @@ export default function OperLogPage() {
   }
 
   // 统一异步导出：提交 core/job 任务进导出中心（需要 operLog:export 权限），提交/完成提示由 useAsyncJob 统一给出
-  const onExport = async () => {
+  const onExport = async (format: ExportFormat) => {
     try {
-      await startExportJob(() => createOperLogExportJob(toQuery(applied)))
+      await startExportJob(() => createOperLogExportJob(toQuery(applied), format))
     } catch {
       // 创建失败的原因由 http 拦截器统一弹出
     }
@@ -190,10 +193,7 @@ export default function OperLogPage() {
         toolbar={
           <>
             <Can perm="operLog:export">
-              <Button type="button" variant="outline" onClick={() => void onExport()}>
-                <Download aria-hidden="true" />
-                {t('operLog.action.export')}
-              </Button>
+              <ExportFormatButton onPick={(format) => void onExport(format)} />
             </Can>
             <Can perm="operLog:delete">
               <Button type="button" variant="outline" onClick={() => setCleanOpen(true)}>

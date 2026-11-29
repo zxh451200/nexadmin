@@ -1,3 +1,4 @@
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 
@@ -19,9 +20,9 @@ export function usePostList() {
   return useQuery({ queryKey: ['post', 'list'], queryFn: () => api.get<SysPost[]>('/posts') })
 }
 
-/** 创建异步导出任务（keyword 筛选同列表），立即返回任务 ID；进度与下载见导出中心 */
-export function createPostExportJob(query: { keyword?: string } = {}) {
-  return api.post<{ id: string }>('/posts/export-async', null, { params: query })
+/** 创建异步导出任务（keyword 筛选同列表），立即返回任务 ID；进度与下载见导出中心。format：xlsx（默认）/ csv */
+export function createPostExportJob(query: { keyword?: string } = {}, format: ExportFormat = 'xlsx') {
+  return api.post<{ id: string }>('/posts/export-async', null, { params: { ...query, format } })
 }
 
 export interface DeptNode {

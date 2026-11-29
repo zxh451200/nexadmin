@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Download, Eraser, Trash2 } from 'lucide-react'
+import { Eraser, Trash2 } from 'lucide-react'
+import { ExportFormatButton } from '@/framework/components/export/ExportFormatButton'
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -142,9 +144,9 @@ export default function LoginLogPage() {
   }
 
   // 统一异步导出：提交 core/job 任务进导出中心（需要 loginLog:export 权限），提交/完成提示由 useAsyncJob 统一给出
-  const onExport = async () => {
+  const onExport = async (format: ExportFormat) => {
     try {
-      await startExportJob(() => createLoginLogExportJob(toQuery(applied)))
+      await startExportJob(() => createLoginLogExportJob(toQuery(applied), format))
     } catch {
       // 失败原因由 http 拦截器统一弹出
     }
@@ -225,10 +227,7 @@ export default function LoginLogPage() {
         toolbar={
           <>
             <Can perm="loginLog:export">
-              <Button type="button" variant="outline" onClick={() => void onExport()}>
-                <Download aria-hidden="true" />
-                {t('loginLog.action.export')}
-              </Button>
+              <ExportFormatButton onPick={(format) => void onExport(format)} />
             </Can>
             <Can perm="loginLog:delete">
               <Button type="button" variant="outline" onClick={() => setCleanOpen(true)}>

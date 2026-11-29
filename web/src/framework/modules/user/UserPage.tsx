@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { Download, KeyRound, LockOpen, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { KeyRound, LockOpen, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ExportFormatButton } from '@/framework/components/export/ExportFormatButton'
+import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
+
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
@@ -126,10 +129,10 @@ export default function UserPage() {
   }
 
   // 统一异步导出：提交 core/job 任务进导出中心，提交/完成提示由 useAsyncJob 统一给出
-  const exportUsers = async () => {
+  const exportUsers = async (format: ExportFormat) => {
     try {
       const q = toUserQuery(applied)
-      await startExportJob(() => createExportJob(q))
+      await startExportJob(() => createExportJob(q, format))
     } catch {
       // 失败原因由 http 拦截器统一弹出
     }
@@ -254,10 +257,7 @@ export default function UserPage() {
               </Button>
             </Can>
             <Can perm="user:export">
-              <Button type="button" variant="outline" onClick={() => void exportUsers()}>
-                <Download aria-hidden="true" />
-                {t('common.export')}
-              </Button>
+              <ExportFormatButton onPick={(format) => void exportUsers(format)} />
             </Can>
           </>
         }

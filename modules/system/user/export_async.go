@@ -17,13 +17,25 @@ import (
 	"nexadmin/pkg/idgen"
 )
 
-// 异步导出：导出一律登记 core/job 任务，worker 流式写 xlsx 到存储，
+// 异步导出：导出一律登记 core/job 任务，worker 流式写 xlsx/csv 到存储，
 // 用户在“导出中心”下载（无论数据量大小，行为一致；小任务几秒完成）。
 const (
 	jobTypeUserExport = "user.export"
 	asyncExportMax    = 500000 // 单次异步导出行数上限（xlsx 单表上限约 104 万行，留足余量）
 	exportBatch       = 1000   // 每批读取行数
+
+	exportFormatXlsx = "xlsx"
+	exportFormatCsv  = "csv"
+	csvContentType   = "text/csv; charset=utf-8"
 )
+
+// exportFormat 校验导出格式：空按 xlsx；未知值按 xlsx 处理（旧任务兼容），新入口在 create 里 400。
+func exportFormat(f string) string {
+	if f == exportFormatCsv {
+		return exportFormatCsv
+	}
+	return exportFormatXlsx
+}
 
 // exportParams 是任务参数：只含筛选条件和操作者身份，不含任何凭据。
 // 数据范围在执行时按任务所有者重新计算（worker 里没有 request 上下文）：角色、部门、超管身份都以执行时的数据库为准，
@@ -35,6 +47,7 @@ type exportParams struct {
 	Gender      string   `json:"gender,omitempty"`
 	CreatedFrom string   `json:"createdFrom,omitempty"`
 	CreatedTo   string   `json:"createdTo,omitempty"`
+	Format      string   `json:"format,omitempty"` // xlsx（默认）/ csv
 	ActorID     idgen.ID `json:"actorId"`
 	Super       bool     `json:"super,omitempty"` // 已弃用：提交时的快照，执行时忽略
 }
@@ -71,12 +84,30 @@ func (s *service) exportJob(ctx context.Context, j *job.Job, report job.Report) 
 	total = min(total, asyncExportMax)
 	report(0, fmt.Sprintf("共 %d 行", total))
 
-	name := fmt.Sprintf("users-%s.xlsx", time.Now().Format("20060102"))
-	return job.WriteResult(ctx, j, name, xlsxContentType, func(w io.Writer) error {
-		x := excel.NewWriter(w)
-		sh, err := x.NewSheet("用户", excel.SheetOptions{Header: exportHeader})
-		if err != nil {
-			return err
+	format := exportFormat(p.Format)
+	name := fmt.Sprintf("users-%s.%s", time.Now().Format("20060102"), format)
+	ct := xlsxContentType
+	if format == exportFormatCsv {
+		ct = csvContentType
+	}
+	return job.WriteResult(ctx, j, name, ct, func(w io.Writer) error {
+		// xlsx 与 CSV 共用同一份行写入代码（writeUserRow 接口面相同），只换落盘实现
+		var sh rowSheet
+		var closeFn func() error
+		if format == exportFormatCsv {
+			c := excel.NewCSVWriter(w)
+			s, err := c.NewSheet("用户", excel.SheetOptions{Header: exportHeader})
+			if err != nil {
+				return err
+			}
+			sh, closeFn = s, c.Close
+		} else {
+			x := excel.NewWriter(w)
+			s, err := x.NewSheet("用户", excel.SheetOptions{Header: exportHeader})
+			if err != nil {
+				return err
+			}
+			sh, closeFn = s, x.Close
 		}
 		var done int64
 		last := int64(math.MaxInt64)
@@ -104,7 +135,7 @@ func (s *service) exportJob(ctx context.Context, j *job.Job, report job.Report) 
 			last = int64(rows[len(rows)-1].ID)
 			report(int(done*100/max(total, 1)), fmt.Sprintf("已导出 %d / %d 行", done, total))
 		}
-		return x.Close()
+		return closeFn()
 	})
 }
 
@@ -133,13 +164,30 @@ type filterBody struct {
 	Gender      string `json:"gender"`
 	CreatedFrom string `json:"createdFrom"`
 	CreatedTo   string `json:"createdTo"`
+	Format      string `json:"format"`
+}
+
+// exportFormatOf 取导出格式：query 与 body 同名非空者优先；空 = xlsx；不在白名单里返回 false（调用方 400）。
+func exportFormatOf(c *gin.Context, b filterBody) (string, bool) {
+	f := c.Query("format")
+	if f == "" {
+		f = b.Format
+	}
+	switch f {
+	case "":
+		return exportFormatXlsx, true
+	case exportFormatXlsx, exportFormatCsv:
+		return f, true
+	}
+	return "", false
 }
 
 // filterQuery 取筛选条件：查询参数与列表接口相同；POST 时也接受同名 JSON 字段（非空者优先）。
-func filterQuery(c *gin.Context) listQuery {
+// 一并返回解析出的 body，导出格式（format 字段）由提交处读取——body 只能绑定一次。
+func filterQuery(c *gin.Context) (listQuery, filterBody) {
+	var b filterBody
 	q := queryOf(c)
 	if c.Request.Method == "POST" && c.Request.ContentLength != 0 {
-		var b filterBody
 		if c.ShouldBindJSON(&b) == nil {
 			pick := func(dst *string, v string) {
 				if v != "" {
@@ -161,7 +209,7 @@ func filterQuery(c *gin.Context) listQuery {
 			}
 		}
 	}
-	return q
+	return q, b
 }
 
 // create POST /users/export-async：创建导出任务并立即返回任务 ID。
@@ -171,7 +219,12 @@ func (h *asyncHandler) create(c *gin.Context) {
 		response.Fail(c, response.Unavailable("user.export_center_disabled"))
 		return
 	}
-	q := filterQuery(c)
+	q, body := filterQuery(c)
+	format, ok := exportFormatOf(c, body)
+	if !ok {
+		response.Fail(c, response.New(400, "user.export_format_unsupported"))
+		return
+	}
 	who := me(c)
 	// 先校验筛选条件（日期格式、部门 ID），避免任务提交后才失败
 	if _, err := h.svc.filtered(c.Request.Context(), q, who); err != nil {
@@ -187,6 +240,7 @@ func (h *asyncHandler) create(c *gin.Context) {
 		Params: exportParams{
 			Keyword: q.Keyword, Status: strings.Join(q.Status, ","), DeptID: strings.Join(deptCSV, ","), Gender: strings.Join(q.Gender, ","),
 			CreatedFrom: q.CreatedFrom, CreatedTo: q.CreatedTo,
+			Format: format,
 			ActorID: who.ID, Super: who.Super,
 		},
 	})
