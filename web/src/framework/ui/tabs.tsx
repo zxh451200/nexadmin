@@ -9,7 +9,7 @@ const Tabs = TabsPrimitive.Root
  * 手写切换控件不要另起一套圆角/底色，否则同一个产品里会出现两种「选中」。
  */
 export const segmentedListClass =
-  'inline-flex h-auto w-fit max-w-full items-center justify-start gap-0.5 overflow-x-auto overflow-y-hidden rounded-lg border bg-transparent p-0.5 text-muted-foreground'
+  'inline-flex h-auto w-fit max-w-full items-center justify-start gap-0.5 overflow-x-auto overflow-y-hidden rounded-lg border bg-transparent p-0.5 text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
 export const segmentedItemClass =
   // 不带 transition-colors：选中底色一渐变，内容已切、胶囊还紫在上一格，看起来像切换有延迟

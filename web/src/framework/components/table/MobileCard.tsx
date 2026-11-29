@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { isValidElement, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,18 @@ interface Props<T> {
 
 /** 默认只显示前几个字段，其余点「更多」展开，避免一张卡片拉得很长 */
 const COLLAPSED_FIELDS = 4
+
+// 空值的口径：renderCell 的占位「-」与各页面自己回退的 '-' / '—' / 空串都算空。
+// 空字段整行不渲染（label 连同 value 一起收掉），卡片不再被一排「-」撑高。
+function isEmptyCell(node: ReactNode): boolean {
+  if (node === null || node === undefined || node === false || node === true) return node === null || node === undefined || node === false
+  if (typeof node === 'string') return ['-', '--', '—', '——'].includes(node.trim()) || node.trim() === ''
+  if (isValidElement(node)) {
+    const child = (node.props as { children?: unknown })?.children
+    if (typeof child === 'string') return ['-', '--', '—', '——'].includes(child.trim()) || child.trim() === ''
+  }
+  return false
+}
 
 /**
  * 手机卡片主体：title 加粗做标题，sub 做副标题，normal 字段排成两列（小标签在上、值在下），
@@ -90,13 +102,17 @@ export function MobileCardContent<T>({ columns, row, index, leading, actions, on
             </div>
           ))}
           {shownCols.length > 0 ? (
-            <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-2.5 min-[480px]:grid-cols-2">
-              {shownCols.map((c) => (
-                <div key={c.key} className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{c.title}</dt>
-                  <dd className="mt-0.5 min-w-0 wrap-break-word text-sm text-foreground">{renderCell(c, row, index)}</dd>
-                </div>
-              ))}
+            <dl className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 min-[480px]:grid-cols-2">
+              {shownCols.map((c) => {
+                const cell = renderCell(c, row, index)
+                if (isEmptyCell(cell)) return null
+                return (
+                  <div key={c.key} className="flex min-w-0 items-baseline gap-1.5">
+                    <dt className="shrink-0 text-xs text-muted-foreground">{c.title}</dt>
+                    <dd className="min-w-0 wrap-break-word text-sm text-foreground">{cell}</dd>
+                  </div>
+                )
+              })}
             </dl>
           ) : null}
         </div>
