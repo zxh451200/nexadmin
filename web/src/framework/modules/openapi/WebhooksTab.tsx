@@ -144,7 +144,7 @@ export function WebhooksTab() {
       key: 'enabled',
       title: t('openapi.webhooks.fields.enabled'),
       render: (w) => (
-        <span className="inline-flex min-h-11 items-center md:min-h-0">
+        <span className="inline-flex min-h-9 items-center md:min-h-0">
           <Switch
             checked={w.enabled}
             disabled={!canEdit || setEnabled.isPending}

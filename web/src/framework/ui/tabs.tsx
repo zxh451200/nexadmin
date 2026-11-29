@@ -18,7 +18,7 @@ export const segmentedItemClass =
   // 不带 focus-visible 焦点环：Radix Tabs 焦点即激活（onFocus 自动选中），蓝底就是焦点指示，
   // 同色焦点环只会在「焦点已落、选中未提交」的空窗画出一个无意义的蓝框（与填充同色反而
   // 在选中项上看不见）；纯点击激活的 Segmented 需要焦点环，自己补（见 components/Segmented.tsx）。
-  'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-medium hover:text-foreground focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs md:min-h-8'
+  'inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium hover:text-foreground focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs md:min-h-8'
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,

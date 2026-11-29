@@ -58,7 +58,7 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-11 gap-2 px-2 md:h-9" aria-label={t('layout.userMenu')}>
+        <Button variant="ghost" className="h-9 gap-2 px-2" aria-label={t('layout.userMenu')}>
           {/* 手机端昵称隐藏，没有头像时用首字占位，避免触发器只剩空白胶囊。 */}
           {user?.avatar ? (
             <Avatar className="size-7">
@@ -83,18 +83,18 @@ function UserMenu() {
           <p className="min-w-0 flex-1 truncate text-sm font-medium leading-5">{user?.username}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => navigate('/profile')}>
+        <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => navigate('/profile')}>
           <UserRound className="size-4" aria-hidden="true" />
           {t('layout.profile')}
         </DropdownMenuItem>
         {canInstall && (
-          <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => void install()}>
+          <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => void install()}>
             <Download className="size-4" aria-hidden="true" />
             {t('pwa.install')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="min-h-11 md:min-h-8"
+          className="min-h-9 md:min-h-8"
           onSelect={async () => {
             await logout()
             navigate('/login', { replace: true })

@@ -291,18 +291,18 @@ export default function FilePage() {
 
   const batchActions = (ids: string[]) => (
     <>
-      <Button variant="outline" size="sm" className="h-11 md:h-8" onClick={() => void downloadFilesZip(ids)}>
+      <Button variant="outline" size="sm" className="h-9 md:h-8" onClick={() => void downloadFilesZip(ids)}>
         <Download className="me-1 size-4" aria-hidden="true" />
         {t('fileMgr.zipSelected')}
       </Button>
       {canManage && (
-        <Button variant="outline" size="sm" className="h-11 md:h-8" onClick={() => setMoving(ids)}>
+        <Button variant="outline" size="sm" className="h-9 md:h-8" onClick={() => setMoving(ids)}>
           <FolderInput className="me-1 size-4" aria-hidden="true" />
           {t('fileMgr.moveSelected')}
         </Button>
       )}
       <Can perm="file:delete">
-        <Button variant="destructive" size="sm" className="h-11 md:h-8" onClick={() => void remove(ids)}>
+        <Button variant="destructive" size="sm" className="h-9 md:h-8" onClick={() => void remove(ids)}>
           <Trash2 className="me-1 size-4" aria-hidden="true" />
           {t('fileMgr.deleteSelected')}
         </Button>

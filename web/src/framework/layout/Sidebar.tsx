@@ -128,7 +128,7 @@ export function Sidebar({ menu, homePath = HOME_PATH, collapsed = false, onNavig
         : item.path
       : undefined
     const shared = cn(
-      'relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors md:min-h-9',
+      'relative flex min-h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors md:min-h-9',
       'hover:bg-sidebar-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
       // 一级行（含单项与目录标题）统一字重，层级差交给缩进与引导线，不用字重表达
       !nested && 'font-medium',
@@ -263,7 +263,7 @@ export function Sidebar({ menu, homePath = HOME_PATH, collapsed = false, onNavig
                   type="button"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={open}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                  className="flex min-h-9 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
                 >
                   <DynamicIcon name={group.icon} className="size-5 shrink-0 md:size-4" />
                   <span className="flex-1 truncate text-start">{t(group.title)}</span>

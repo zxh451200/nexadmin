@@ -65,7 +65,7 @@ function Conversations() {
       title={t('plugin_assistant.title')}
       description={
         <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-start gap-1.5 rounded-sm md:min-h-6 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-9 cursor-pointer list-none items-start gap-1.5 rounded-sm md:min-h-6 [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1 line-clamp-2 group-open:line-clamp-none">{t('plugin_assistant.description')}</span>
             <ChevronDown aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 transition-transform group-open:rotate-180" />
           </summary>

@@ -53,7 +53,7 @@ export function OptionList({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t('picker.searchPlaceholder')}
             aria-label={t('common.search')}
-            className="h-11 w-full rounded-md border border-input bg-background ps-9 pe-3 text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-white/14 dark:bg-white/[0.045] md:h-8 md:text-sm"
+            className="h-9 w-full rounded-md border border-input bg-background ps-9 pe-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-white/14 dark:bg-white/[0.045] md:h-8 md:text-sm"
           />
         </div>
       )}
@@ -68,7 +68,7 @@ export function OptionList({
                 onClick={() => onSelect(o.value)}
                 className={cn(
                   // 与 SelectItem 同尺寸同视觉：勾选在右、ps-2/pe-8、hover 用 accent
-                  'relative flex min-h-11 w-full items-center rounded-sm py-1.5 ps-2 pe-8 text-start text-base',
+                  'relative flex min-h-9 w-full items-center rounded-sm py-1.5 ps-2 pe-8 text-start text-sm',
                   'hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-hidden',
                   // 选中态常驻底色 + 主色文字：宽弹层里右侧的勾离标签几百像素，只靠一个小勾看不出选了哪几行
                   selected && 'bg-accent text-primary',

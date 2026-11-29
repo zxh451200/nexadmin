@@ -249,7 +249,7 @@ function CustomerFormDialog({
                 <Label
                   key={tp}
                   htmlFor={`crm-customer-type-${tp}`}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-normal md:min-h-9"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-normal md:min-h-9"
                 >
                   <RadioGroupItem id={`crm-customer-type-${tp}`} value={tp} />
                   {t(`plugin_crm.type.${tp}`)}

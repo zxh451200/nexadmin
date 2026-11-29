@@ -24,7 +24,7 @@ export function LanguageSwitch() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {languages.map((l) => (
-          <DropdownMenuItem key={l.code} className="min-h-11 justify-between gap-4 md:min-h-8" onSelect={() => change(l.code)}>
+          <DropdownMenuItem key={l.code} className="min-h-9 justify-between gap-4 md:min-h-8" onSelect={() => change(l.code)}>
             <span>{l.name}</span>
             {l.code === current && <Check className="size-4 text-primary" aria-hidden="true" />}
           </DropdownMenuItem>

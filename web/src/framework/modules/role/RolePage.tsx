@@ -21,7 +21,7 @@ import { AssignPermissionDialog } from './AssignPermissionDialog'
 import { formatTime } from './format'
 import { RoleFormDialog } from './RoleFormDialog'
 
-const iconBtn = 'h-11 w-11 md:h-9 md:w-9'
+const iconBtn = 'h-9 w-11 md:h-9 md:w-9'
 
 export default function RolePage() {
   const { t, i18n } = useTranslation()

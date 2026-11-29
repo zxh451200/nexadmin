@@ -107,7 +107,7 @@ export function AppsTab() {
       key: 'enabled',
       title: t('openapi.apps.fields.enabled'),
       render: (a) => (
-        <span className="inline-flex min-h-11 items-center md:min-h-0">
+        <span className="inline-flex min-h-9 items-center md:min-h-0">
           <Switch
             checked={a.enabled}
             disabled={!canEdit || setEnabled.isPending}

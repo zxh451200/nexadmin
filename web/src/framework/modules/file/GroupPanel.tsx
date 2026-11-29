@@ -73,7 +73,7 @@ export function GroupPanel({ value, onChange }: Props) {
           aria-current={active ? 'true' : undefined}
           onClick={() => onChange(key)}
           className={cn(
-            'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-start text-sm transition-colors motion-reduce:transition-none md:min-h-9',
+            'flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-start text-sm transition-colors motion-reduce:transition-none md:min-h-9',
             active ? 'bg-primary/10 font-medium text-primary' : 'text-foreground hover:bg-muted',
           )}
         >
@@ -102,7 +102,7 @@ export function GroupPanel({ value, onChange }: Props) {
 
   const addBtn = (
     <Can perm="file:upload">
-      <Button variant="outline" size="sm" className="h-11 md:h-8" onClick={() => setEditing({ name: '' })}>
+      <Button variant="outline" size="sm" className="h-9 md:h-8" onClick={() => setEditing({ name: '' })}>
         <Plus className="me-1 size-4" aria-hidden="true" />
         {t('fileMgr.addGroup')}
       </Button>

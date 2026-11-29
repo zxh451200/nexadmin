@@ -89,7 +89,7 @@ function SelectBox({
 }) {
   return (
     <div
-      className="flex h-11 w-11 shrink-0 items-center justify-center md:h-9 md:w-9"
+      className="flex h-9 w-9 shrink-0 items-center justify-center"
       onClick={(e) => e.stopPropagation()}
     >
       <Checkbox checked={checked} onCheckedChange={onChange} aria-label={label} />
@@ -424,7 +424,7 @@ export function DataTable<T>({
     <div className={dense ? 'flex flex-col gap-1.5' : 'flex flex-col gap-3'}>
       {selection && rows.length > 0 && !loading ? (
         // ps-2：与卡片首列复选框对齐——手机卡 px-3 减掉 leading 的 -ms-1、紧凑行本身就是 px-2，两种形态合起来都是 8px
-        <label className="flex min-h-11 items-center gap-1 ps-2 text-sm text-muted-foreground">
+        <label className="flex min-h-9 items-center gap-1 ps-2 text-sm text-muted-foreground">
           <SelectBox checked={headState} onChange={toggleAll} label={t('dataTable.selectAllRows')} />
           {t('common.selectAll')}
         </label>

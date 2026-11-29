@@ -115,7 +115,7 @@ export function RegionSelect({ level = 3, value, onChange, allowClear = true, pl
               type="button"
               onClick={() => choose(depth, n)}
               className={cn(
-                'flex min-h-11 w-full items-center justify-between gap-2 rounded-sm px-2 text-start text-base hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden md:min-h-8 md:text-sm',
+                'flex min-h-9 w-full items-center justify-between gap-2 rounded-sm px-2 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden md:min-h-8 md:text-sm',
                 sel && 'bg-muted font-medium text-primary',
               )}
             >
@@ -158,7 +158,7 @@ export function RegionSelect({ level = 3, value, onChange, allowClear = true, pl
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('picker.regionSearch')}
           aria-label={t('common.search')}
-          className="h-11 w-full rounded-md border border-input bg-background ps-9 pe-3 text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-white/14 dark:bg-white/[0.045] md:h-8 md:text-sm"
+          className="h-9 w-full rounded-md border border-input bg-background ps-9 pe-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-white/14 dark:bg-white/[0.045] md:h-8 md:text-sm"
         />
       </div>
       {kw ? (
@@ -167,7 +167,7 @@ export function RegionSelect({ level = 3, value, onChange, allowClear = true, pl
             <li key={p[p.length - 1].code}>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center rounded-sm px-2 text-start text-base hover:bg-muted md:min-h-8 md:text-sm"
+                className="flex min-h-9 w-full items-center rounded-sm px-2 text-start text-base hover:bg-muted md:min-h-8 md:text-sm"
                 onClick={() => {
                   onChange?.(toValue(p))
                   setOpen(false)
@@ -190,7 +190,7 @@ export function RegionSelect({ level = 3, value, onChange, allowClear = true, pl
                 aria-selected={step === i}
                 disabled={i > draft.length}
                 onClick={() => setStep(i)}
-                className={cn('min-h-11 flex-1 truncate rounded-md px-2 text-sm disabled:opacity-40', step === i ? 'bg-muted font-medium text-primary' : 'text-muted-foreground')}
+                className={cn('min-h-9 flex-1 truncate rounded-md px-2 text-sm disabled:opacity-40', step === i ? 'bg-muted font-medium text-primary' : 'text-muted-foreground')}
               >
                 {draft[i]?.name ?? t(`picker.${KEYS[i]}`)}
               </button>

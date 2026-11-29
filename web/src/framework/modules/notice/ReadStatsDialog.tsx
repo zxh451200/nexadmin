@@ -58,7 +58,7 @@ export function ReadStatsDialog({ notice, onOpenChange }: Props) {
             ) : (
               <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border">
                 {data.unreadUsers.map((u) => (
-                  <li key={u.id} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2">
+                  <li key={u.id} className="flex min-h-9 items-center justify-between gap-3 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm text-foreground">{u.nickname}</p>
                       <p className="truncate text-xs text-muted-foreground">@{u.username}</p>

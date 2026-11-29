@@ -105,7 +105,7 @@ export default function I18nEditorPage() {
             { key: 'status', title: t('plugin_i18n_editor.columns.status') },
           ]}
           rowActions={canEdit ? (entry) => (
-            <Button size="sm" variant="outline" className="min-h-11 md:min-h-8" onClick={() => selectEntry(entry)}>
+            <Button size="sm" variant="outline" className="min-h-9 md:min-h-8" onClick={() => selectEntry(entry)}>
               {t('plugin_i18n_editor.edit')}
             </Button>
           ) : undefined}

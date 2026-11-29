@@ -95,7 +95,7 @@ function SelectBox({
   label: string
 }) {
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center md:h-9 md:w-9" onClick={(e) => e.stopPropagation()}>
+    <div className="flex h-9 w-11 shrink-0 items-center justify-center md:h-9 md:w-9" onClick={(e) => e.stopPropagation()}>
       <Checkbox checked={checked} onCheckedChange={onChange} aria-label={label} />
     </div>
   )
@@ -1110,7 +1110,7 @@ export function TreeTable<T extends { id: string; children?: T[] }>({
   const mobile = (
     <div className={dense ? 'flex flex-col gap-1.5' : 'flex flex-col gap-3'}>
       {selection && tree.length > 0 && !loading ? (
-        <label className="flex min-h-11 items-center gap-1 text-sm text-muted-foreground">
+        <label className="flex min-h-9 items-center gap-1 text-sm text-muted-foreground">
           <SelectBox checked={headChecked} onChange={toggleAllRows} label={t('dataTable.selectAllRows')} />
           {t('common.selectAll')}
         </label>

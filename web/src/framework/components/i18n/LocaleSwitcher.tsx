@@ -63,7 +63,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
         <Button
           type="button"
           variant="outline"
-          className={cn('min-h-11 gap-2 font-normal md:h-9 md:min-h-0', className)}
+          className={cn('min-h-9 gap-2 font-normal md:h-9 md:min-h-0', className)}
           aria-label={t('localeForm.switcherAria')}
         >
           <Globe className="size-4 text-muted-foreground" aria-hidden="true" />

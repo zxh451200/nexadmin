@@ -39,7 +39,7 @@ function ExecutionProgress({ statuses, error }: { statuses: Record<string, ExecS
         {EXEC_STEPS.map((k) => {
           const s = statuses[k] ?? 'pending'
           return (
-            <li key={k} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+            <li key={k} className="flex min-h-9 items-center gap-3 px-3 py-2 text-sm">
               {s === 'done' && <CheckCircle2 className="size-4 text-success" aria-hidden="true" />}
               {s === 'running' && <Loader2 className="size-4 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />}
               {s === 'failed' && <XCircle className="size-4 text-destructive" aria-hidden="true" />}

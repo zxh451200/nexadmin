@@ -145,7 +145,7 @@ export function ImageUrlField({
       type="button"
       variant="outline"
       size="sm"
-      className="h-11 shrink-0 sm:h-9"
+      className="h-9 shrink-0"
       disabled={disabled || uploading}
       onClick={() => (crop ? setOpen(true) : inputRef.current?.click())}
       aria-label={ariaLabel ?? title}

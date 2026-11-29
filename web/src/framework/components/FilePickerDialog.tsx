@@ -48,7 +48,7 @@ export function PickFromLibraryButton({
     <Button
       type="button"
       variant="outline"
-      className={cn('h-11 w-36 justify-between text-base font-normal md:h-8 md:text-sm sm:w-44', className)}
+      className={cn('h-9 w-36 justify-between text-sm font-normal md:h-8 sm:w-44', className)}
       disabled={disabled}
       onClick={onClick}
     >

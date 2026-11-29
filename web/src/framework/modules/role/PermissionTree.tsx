@@ -107,7 +107,7 @@ export function PermissionTree({ data, value, onChange, disabled, className }: P
               <button
                 type="button"
                 aria-label={isOpen ? t('role.assign.collapse') : t('role.assign.expand')}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground md:h-8 md:w-8"
+                className="inline-flex h-9 w-11 shrink-0 items-center justify-center text-muted-foreground md:h-8 md:w-8"
                 onClick={() => toggleOpen(n.id)}
               >
                 <ChevronRight
@@ -116,9 +116,9 @@ export function PermissionTree({ data, value, onChange, disabled, className }: P
                 />
               </button>
             ) : (
-              <span className="h-11 w-11 shrink-0 md:h-8 md:w-8" aria-hidden="true" />
+              <span className="h-9 w-11 shrink-0 md:h-8 md:w-8" aria-hidden="true" />
             )}
-            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1 hover:bg-muted md:min-h-8">
+            <label className="flex min-h-9 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1 hover:bg-muted md:min-h-8">
               <Checkbox checked={stateOf(n)} disabled={disabled} onCheckedChange={() => toggle(n)} />
               <span className="min-w-0 flex-1 truncate text-base md:text-sm">{t(n.title, { defaultValue: n.title })}</span>
               {n.type ? <Badge variant={n.type === 'button' ? 'outline' : 'secondary'}>{t(`role.assign.type.${n.type}`)}</Badge> : null}

@@ -77,7 +77,7 @@ function EventPicker({ events, value, onChange }: { events: OpenEvent[]; value: 
                   aria-label={label}
                 />
                 <AccordionTrigger
-                  className="min-h-11 flex-1 gap-2 py-2 pe-3 hover:no-underline md:min-h-0"
+                  className="min-h-9 flex-1 gap-2 py-2 pe-3 hover:no-underline md:min-h-0"
                   aria-label={`${label} ${picked}/${list.length}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{label}</span>
@@ -100,7 +100,7 @@ function EventPicker({ events, value, onChange }: { events: OpenEvent[]; value: 
                       <label
                         key={e.name}
                         className={cn(
-                          'flex min-h-11 cursor-pointer items-start gap-2.5 rounded-md border border-transparent px-2.5 py-1.5 transition-colors md:min-h-0',
+                          'flex min-h-9 cursor-pointer items-start gap-2.5 rounded-md border border-transparent px-2.5 py-1.5 transition-colors md:min-h-0',
                           on ? 'bg-primary/5' : 'hover:bg-accent/60',
                         )}
                       >

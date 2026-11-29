@@ -59,14 +59,14 @@ export function RowActions({ actions, primaryKey }: { actions: RowActionItem[]; 
               <Fragment key={action.key}>
                 {action.destructive && index > 0 ? <DropdownMenuSeparator /> : null}
                 {action.href ? (
-                  <DropdownMenuItem asChild disabled={action.disabled} className={cn('min-h-11 md:min-h-8', action.destructive && 'text-destructive focus:text-destructive')}>
+                  <DropdownMenuItem asChild disabled={action.disabled} className={cn('min-h-9 md:min-h-8', action.destructive && 'text-destructive focus:text-destructive')}>
                     <a href={action.href} target={action.external ? '_blank' : undefined} rel={action.external ? 'noopener noreferrer' : undefined}>
                       <span className="flex size-4 items-center justify-center [&_svg]:size-4">{action.icon}</span>
                       {action.label}
                     </a>
                   </DropdownMenuItem>
                 ) : (
-                  <DropdownMenuItem disabled={action.disabled} onSelect={action.onSelect} className={cn('min-h-11 md:min-h-8', action.destructive && 'text-destructive focus:text-destructive')}>
+                  <DropdownMenuItem disabled={action.disabled} onSelect={action.onSelect} className={cn('min-h-9 md:min-h-8', action.destructive && 'text-destructive focus:text-destructive')}>
                     <span className="flex size-4 items-center justify-center [&_svg]:size-4">{action.icon}</span>
                     {action.label}
                   </DropdownMenuItem>

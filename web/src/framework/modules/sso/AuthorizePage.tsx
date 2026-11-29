@@ -117,10 +117,10 @@ export default function AuthorizePage() {
                 <p className="text-center text-xs text-muted-foreground">{t('sso.authorize.redirectTo', { host: hostOf(redirectUri) })}</p>
 
                 <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-                  <Button type="button" variant="outline" className="min-h-11 md:min-h-0" disabled={busy} onClick={onCancel}>
+                  <Button type="button" variant="outline" className="min-h-9 md:min-h-0" disabled={busy} onClick={onCancel}>
                     {t('sso.authorize.deny')}
                   </Button>
-                  <Button type="button" className="min-h-11 md:min-h-0" disabled={busy} onClick={onApprove}>
+                  <Button type="button" className="min-h-9 md:min-h-0" disabled={busy} onClick={onApprove}>
                     {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
                     {t('sso.authorize.allow')}
                   </Button>

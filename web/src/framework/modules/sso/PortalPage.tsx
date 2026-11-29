@@ -29,7 +29,7 @@ function AppCard({ app }: { app: PortalApp }) {
       {app.description ? <span className="line-clamp-2 w-full text-xs text-muted-foreground">{app.description}</span> : null}
     </>
   )
-  const cls = cn(cardSurface, 'flex min-h-11 flex-col items-center gap-2 p-4 text-center')
+  const cls = cn(cardSurface, 'flex min-h-9 flex-col items-center gap-2 p-4 text-center')
   if (!isHttpUrl(app.homeUrl)) return <div className={`${cls} opacity-60`}>{body}</div>
   return (
     <a

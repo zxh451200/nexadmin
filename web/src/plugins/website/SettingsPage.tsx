@@ -245,7 +245,7 @@ function CurrencyRatesEditor({ value, onChange, disabled }: { value: string; onC
           type="button"
           variant="outline"
           size="sm"
-          className="h-11 w-fit md:h-9"
+          className="h-9 w-fit md:h-9"
           disabled={disabled || fetchRates.isPending || rows.length === 0}
           onClick={handleFetch}
         >
@@ -256,7 +256,7 @@ function CurrencyRatesEditor({ value, onChange, disabled }: { value: string; onC
           type="button"
           variant="outline"
           size="sm"
-          className="h-11 w-fit md:h-9"
+          className="h-9 w-fit md:h-9"
           disabled={disabled || rows.length >= RATES_MAX}
           onClick={() => commit([...rows, { code: '', rate: '' }])}
         >
@@ -318,7 +318,7 @@ function SortableOfficeRow({
         type="button"
         variant="ghost"
         size="icon"
-        className="h-11 w-11 shrink-0 md:h-9 md:w-9"
+        className="h-9 w-11 shrink-0 md:h-9 md:w-9"
         disabled={disabled}
         aria-label={t('common.delete')}
         onClick={onRemove}
@@ -610,7 +610,7 @@ function SettingsFormBody({
               </SharedFieldShell>
               {selectedTheme?.hasDemo ? (
                 <div className="flex items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" className="h-11 w-fit md:h-9" disabled={seed.isPending} onClick={() => void importDemo()}>
+                  <Button type="button" variant="outline" size="sm" className="h-9 w-fit md:h-9" disabled={seed.isPending} onClick={() => void importDemo()}>
                     {t('plugin_website.settings.demoImport')}
                   </Button>
                   <FieldHint text={t('plugin_website.hint.demoImport')} />
@@ -908,7 +908,7 @@ function SettingsFormBody({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-11 w-full shrink-0 sm:h-9 sm:w-auto"
+                      className="h-9 w-full shrink-0 sm:h-9 sm:w-auto"
                       disabled={sharedDisabled || shared.offices.length >= 10}
                       onClick={() => onSharedChange({ ...shared, offices: [...shared.offices, { name: '', address: '', lng: 0, lat: 0 }] })}
                     >
@@ -1020,7 +1020,7 @@ function SettingsFormBody({
                     </Button>
                   </div>
                 ))}
-                <Button type="button" variant="outline" size="sm" className="h-11 w-fit md:h-9" disabled={sharedDisabled || socialMaxed} onClick={addSocial}>
+                <Button type="button" variant="outline" size="sm" className="h-9 w-fit md:h-9" disabled={sharedDisabled || socialMaxed} onClick={addSocial}>
                   <Plus className="size-4" aria-hidden="true" />
                   {t('plugin_website.settings.addSocial')}
                 </Button>
@@ -1062,7 +1062,7 @@ function SettingsFormBody({
                     </Button>
                   </div>
                 ))}
-                <Button type="button" variant="outline" size="sm" className="h-11 w-fit md:h-9" disabled={sharedDisabled || friendMaxed} onClick={addFriend}>
+                <Button type="button" variant="outline" size="sm" className="h-9 w-fit md:h-9" disabled={sharedDisabled || friendMaxed} onClick={addFriend}>
                   <Plus className="size-4" aria-hidden="true" />
                   {t('plugin_website.settings.addFriendLink')}
                 </Button>

@@ -99,7 +99,7 @@ export function PreferencesTab() {
             <Label
               key={m}
               htmlFor={`pref-theme-${m}`}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-normal md:min-h-9"
+              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-normal md:min-h-9"
             >
               <RadioGroupItem id={`pref-theme-${m}`} value={m} />
               {t(`profile.pref.${m}`)}

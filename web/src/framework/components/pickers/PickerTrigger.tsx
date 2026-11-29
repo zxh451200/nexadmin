@@ -13,7 +13,7 @@ export interface PickerTriggerProps extends Omit<React.ButtonHTMLAttributes<HTML
   icon?: React.ReactNode
 }
 
-/** 外观与 Input 一致的选择器触发按钮（手机 h-11，桌面 h-9，字号 16px/md:14px） */
+/** 外观与 Input 一致的选择器触发按钮（手机 h-9，桌面 h-9，字号 16px/md:14px） */
 export const PickerTrigger = React.forwardRef<HTMLButtonElement, PickerTriggerProps>(function PickerTrigger(
   { display, placeholder, allowClear, hasValue, onClear, icon, className, disabled, ...rest },
   ref,

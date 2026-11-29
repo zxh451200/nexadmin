@@ -33,7 +33,7 @@ export function ColumnSettings<T>({ columns, hidden, onToggle, onReset }: Props<
               <li key={c.key}>
                 <label
                   htmlFor={id}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm hover:bg-muted md:min-h-9"
+                  className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2 text-sm hover:bg-muted md:min-h-9"
                 >
                   <Checkbox id={id} checked={!hidden.includes(c.key)} onCheckedChange={() => onToggle(c.key)} />
                   <span className="min-w-0 flex-1 truncate">{c.title}</span>

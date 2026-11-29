@@ -198,29 +198,29 @@ export const FileActionsMenu = memo(function FileActionsMenu({ file, onPreview, 
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => onPreview(file)}>
+        <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => onPreview(file)}>
           <Eye className="size-4" aria-hidden="true" />
           {t('common.preview')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => downloadFile(file)}>
+        <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => downloadFile(file)}>
           <Download className="size-4" aria-hidden="true" />
           {t('common.download')}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => void copyLink(file, t)}>
+        <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => void copyLink(file, t)}>
           <Copy className="size-4" aria-hidden="true" />
           {t('fileMgr.copyLink')}
         </DropdownMenuItem>
         {has('file:upload') && (
           <>
-            <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => onRename(file)}>
+            <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => onRename(file)}>
               <Pencil className="size-4" aria-hidden="true" />
               {t('common.rename')}
             </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => onToggleVisibility(file)}>
+            <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => onToggleVisibility(file)}>
               {isPublic ? <Lock className="size-4" aria-hidden="true" /> : <Globe className="size-4" aria-hidden="true" />}
               {isPublic ? t('fileMgr.setPrivate') : t('fileMgr.setPublic')}
             </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11 md:min-h-8" onSelect={() => onMove(file)}>
+            <DropdownMenuItem className="min-h-9 md:min-h-8" onSelect={() => onMove(file)}>
               <FolderInput className="size-4" aria-hidden="true" />
               {t('fileMgr.moveTo')}
             </DropdownMenuItem>
@@ -228,7 +228,7 @@ export const FileActionsMenu = memo(function FileActionsMenu({ file, onPreview, 
         )}
         <Can perm="file:delete">
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive md:min-h-8" onSelect={() => onDelete(file)}>
+          <DropdownMenuItem className="min-h-9 text-destructive focus:text-destructive md:min-h-8" onSelect={() => onDelete(file)}>
             <Trash2 className="size-4" aria-hidden="true" />
             {t('common.delete')}
           </DropdownMenuItem>

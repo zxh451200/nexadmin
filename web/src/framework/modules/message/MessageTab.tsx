@@ -181,7 +181,7 @@ export function MessageTab({ unread }: { unread: number }) {
           placeholder={t('message.timeRange')}
           ariaLabel={t('message.timeRange')}
         />
-        <div className="flex min-h-11 items-center gap-2">
+        <div className="flex min-h-9 items-center gap-2">
           <Switch id="message-only-unread" checked={draft.onlyUnread} onCheckedChange={(v) => setDraft((d) => ({ ...d, onlyUnread: v }))} />
           <Label htmlFor="message-only-unread">{t('message.onlyUnread')}</Label>
         </div>

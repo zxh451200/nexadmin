@@ -293,7 +293,7 @@ export default function LoginPage() {
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-9 w-full" />
               </div>
             ) : methodsFailed ? (
               <div role="alert" className="space-y-4">
@@ -337,7 +337,7 @@ export default function LoginPage() {
                         不占位，高度稳定性就没了 */}
                     <TabsList className="grid w-full grid-cols-2 [grid-area:1/1]">
                       {methods.map((m) => (
-                        <TabsTrigger key={m} value={m} className="min-h-11 md:min-h-0">
+                        <TabsTrigger key={m} value={m} className="min-h-9 md:min-h-0">
                           {t(m === 'password' ? 'login.tabPassword' : 'login.tabPhone')}
                         </TabsTrigger>
                       ))}

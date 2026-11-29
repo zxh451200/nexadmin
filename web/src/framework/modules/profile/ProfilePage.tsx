@@ -36,7 +36,8 @@ export default function ProfilePage() {
       <Tabs defaultValue={tab} className="w-full">
         <TabsList className="h-auto w-full flex-wrap overflow-visible md:w-fit">
           {TABS.map(({ key }) => (
-            <TabsTrigger key={key} value={key} className="flex-1 md:flex-none">
+            // 手机端紧凑 chips：自然宽度换行，不撑满整行；桌面回到全局分段口径
+            <TabsTrigger key={key} value={key} className="min-h-8 px-2.5 py-1 text-xs md:flex-none md:px-3.5 md:text-sm">
               {t(`profile.tab.${key}`)}
             </TabsTrigger>
           ))}

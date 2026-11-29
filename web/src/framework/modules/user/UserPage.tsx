@@ -182,7 +182,7 @@ export default function UserPage() {
           perm="user:update"
           fallback={<Badge variant={u.status === '1' ? 'success' : 'secondary'}>{u.status === '1' ? t('common.enable') : t('common.disable')}</Badge>}
         >
-          <span className="inline-flex min-h-11 items-center md:min-h-0">
+          <span className="inline-flex min-h-9 items-center md:min-h-0">
             <Switch
               checked={u.status === '1'}
               disabled={u.username === 'admin' || setStatus.isPending}

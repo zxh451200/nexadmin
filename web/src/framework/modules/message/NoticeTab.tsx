@@ -162,7 +162,7 @@ export function NoticeTab() {
           value={draft.type}
           onChange={(v) => setDraft((d) => ({ ...d, type: v }))}
         />
-        <div className="flex min-h-11 items-center gap-2">
+        <div className="flex min-h-9 items-center gap-2">
           <Switch id="notice-only-unread" checked={draft.onlyUnread} onCheckedChange={(v) => setDraft((d) => ({ ...d, onlyUnread: v }))} />
           <Label htmlFor="notice-only-unread">{t('message.onlyUnread')}</Label>
         </div>
@@ -266,7 +266,7 @@ export function NoticeTab() {
                         download={f.name}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline md:min-h-8"
+                        className="inline-flex min-h-9 items-center gap-2 text-sm text-primary hover:underline md:min-h-8"
                       >
                         <Download className="size-4" aria-hidden="true" />
                         <span className="truncate">{f.name}</span>
