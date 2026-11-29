@@ -15,6 +15,7 @@ import (
 // 内置模板名。
 const (
 	TplForgotCode     = "forgot_code"     // 忘记密码验证码
+	TplBindEmail      = "bind_email"      // 绑定邮箱验证码
 	TplAccountCreated = "account_created" // 账号创建 / 管理员重置密码通知
 	TplSecurityAlert  = "security_alert"  // 安全告警
 	TplNotice         = "notice"          // 通用通知（notify 的 email 渠道使用）
@@ -53,6 +54,18 @@ type tpl struct{ subject, text, html string }
 
 // 内置模板：subject 与 text 用 text/template，html 用 html/template。
 var builtin = map[string]map[string]tpl{
+	TplBindEmail: {
+		LangZH: {
+			subject: "{{.SiteName}} 邮箱绑定验证码",
+			text:    "您正在为 {{.SiteName}} 账号绑定登录邮箱。\n验证码：{{.Code}}（{{.Minutes}} 分钟内有效，仅可使用一次）。\n如非本人操作，请忽略本邮件并检查账号安全。",
+			html:    `<p>您正在为 <b>{{.SiteName}}</b> 账号绑定登录邮箱。</p><p>验证码：<b style="font-size:20px;letter-spacing:2px">{{.Code}}</b></p><p>{{.Minutes}} 分钟内有效，仅可使用一次。如非本人操作，请忽略本邮件并检查账号安全。</p>`,
+		},
+		LangEN: {
+			subject: "{{.SiteName}} email binding code",
+			text:    "You are linking a sign-in email to your {{.SiteName}} account.\nVerification code: {{.Code}} (valid for {{.Minutes}} minutes, single use).\nIf this was not you, ignore this email and check your account security.",
+			html:    `<p>You are linking a sign-in email to your <b>{{.SiteName}}</b> account.</p><p>Verification code: <b style="font-size:20px;letter-spacing:2px">{{.Code}}</b></p><p>Valid for {{.Minutes}} minutes, single use. If this was not you, ignore this email and check your account security.</p>`,
+		},
+	},
 	TplForgotCode: {
 		LangZH: {
 			subject: "{{.SiteName}} 密码重置验证码",

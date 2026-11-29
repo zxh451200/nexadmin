@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Hexagon, Languages, Sparkles, Users } from 'lucide-react'
+import { Fingerprint, Hexagon, Languages, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { loginPanels, resumeLoginContinuation, useAuth } from '@/framework/auth/useAuth'
+import { passkeySupported } from '@/framework/auth/webauthn'
+import { toast } from 'sonner'
 import type { LoginContinuation } from '@/framework/auth/useAuth'
 import type { AuthMethods, LoginChallenge } from '@/framework/auth/types'
 import { BrandMark } from '@/framework/components/BrandMark'
@@ -143,9 +145,11 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const token = useAuth((s) => s.token)
+  const loginWithPasskey = useAuth((s) => s.loginWithPasskey)
   const [forgotOpen, setForgotOpen] = useState(false)
   // 服务端要求二次验证时才会有值；没有注册二次验证的部署永远为 null，界面不变
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null)
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
   const [continuing, setContinuing] = useState(true)
   const [continuationError, setContinuationError] = useState<{ message: string } | null>(null)
   const [continuationNext, setContinuationNext] = useState<string | null>(null)
@@ -351,6 +355,30 @@ export default function LoginPage() {
                   <PasswordForm onSuccess={done} onForgot={onForgot} onChallenge={setChallenge} demoCredentials={demoAccount} fillNonce={demoFill} />
                 ) : null}
 
+                {passkeySupported() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4 w-full"
+                    disabled={passkeyBusy}
+                    onClick={() => {
+                      setPasskeyBusy(true)
+                      loginWithPasskey()
+                        .then((step) => {
+                          if ('challenge' in step) setChallenge(step.challenge)
+                          else {
+                            setChallenge(null)
+                            done()
+                          }
+                        })
+                        .catch(() => toast.error(t('login.passkeyFailed')))
+                        .finally(() => setPasskeyBusy(false))
+                    }}
+                  >
+                    <Fingerprint aria-hidden="true" />
+                    {passkeyBusy ? t('login.passkeyBusy') : t('login.passkeyButton')}
+                  </Button>
+                )}
                 <SocialLogin providers={data.providers} redirect={redirect} />
                 {loginPanels.map((Panel, i) => (
                   <Panel key={i} />

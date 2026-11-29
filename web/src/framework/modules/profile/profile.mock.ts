@@ -22,6 +22,7 @@ let profile: Profile = {
 
 let bindings: Bindings = {
   phone: '13800138000',
+  email: 'admin@corp',
   providers: [
     { key: 'wecom', name: '企业微信', bound: true, externalName: '系统管理员', boundAt: ago(60 * 24 * 40) },
     { key: 'dingtalk', name: '钉钉', bound: false },
@@ -78,6 +79,34 @@ defineMock([
     method: 'GET',
     url: '/profile/bindings',
     handler: () => ({ ...bindings, phone: maskPhone(bindings.phone) }),
+  },
+  {
+    method: 'POST',
+    url: '/auth/email-code',
+    handler: ({ body }) => {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(body?.email ?? ''))) mockError(400, 'Invalid email')
+      return { cooldown: 60 }
+    },
+  },
+  {
+    method: 'POST',
+    url: '/profile/bindings/email',
+    handler: ({ body }) => {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(body?.email ?? ''))) mockError(400, 'Invalid email')
+      if (!/^\d{6}$/.test(String(body?.code ?? ''))) mockError(400, 'Invalid code')
+      bindings = { ...bindings, email: body.email }
+      profile = { ...profile, email: body.email }
+      return null
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/profile/bindings/email',
+    handler: () => {
+      bindings = { ...bindings, email: undefined }
+      profile = { ...profile, email: undefined }
+      return null
+    },
   },
   {
     method: 'POST',

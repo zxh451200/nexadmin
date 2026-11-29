@@ -10,19 +10,21 @@ import { PreferencesTab } from './PreferencesTab'
 import { SessionsTab } from './SessionsTab'
 import { TokensTab } from './TokensTab'
 import { TwofactorTab } from './TwofactorTab'
+import { WebauthnTab } from './WebauthnTab'
 
 const TABS = [
   { key: 'basic', Comp: BasicTab },
   { key: 'password', Comp: PasswordTab },
   { key: 'bindings', Comp: BindingsTab },
   { key: 'twofactor', Comp: TwofactorTab },
+  { key: 'passkey', Comp: WebauthnTab },
   { key: 'sessions', Comp: SessionsTab },
   { key: 'tokens', Comp: TokensTab },
   { key: 'preferences', Comp: PreferencesTab },
 ] as const
 
 /** 自带卡片的 tab：表格/行列表自己就是那张卡，TabsContent 不再套外层框 */
-const SELF_SURFACED = new Set<string>(['sessions', 'tokens', 'bindings'])
+const SELF_SURFACED = new Set<string>(['sessions', 'tokens', 'bindings', 'passkey'])
 
 export default function ProfilePage() {
   const { t } = useTranslation()

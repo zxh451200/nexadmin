@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { startOAuthBind } from '@/framework/auth/oauth'
 import { useAuth } from '@/framework/auth/useAuth'
 import { collectAllPages } from '@/framework/components/export/ExportCsvButton'
+import { creationOptionsToNative, serializeCreation } from '@/framework/auth/webauthn'
 import { api, tokenStore } from '@/framework/request/http'
 
 export interface Profile {
@@ -31,6 +32,7 @@ export interface ProviderBinding {
 
 export interface Bindings {
   phone?: string
+  email?: string
   providers: ProviderBinding[]
 }
 
@@ -84,6 +86,30 @@ export function useBindPhone() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: { phone: string; code: string }) => api.post<null>('/profile/bindings/phone', body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['profile'] })
+    },
+  })
+}
+
+export function useSendEmailCode() {
+  return useMutation({ mutationFn: (email: string) => api.post<{ cooldown: number }>('/auth/email-code', { email }, { silent: true }) })
+}
+
+export function useBindEmail() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { email: string; code: string }) => api.post<null>('/profile/bindings/email', body, { silent: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['profile'] })
+    },
+  })
+}
+
+export function useUnbindEmail() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.del('/profile/bindings/email'),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['profile'] })
     },
@@ -226,5 +252,48 @@ export function useTotpDisable() {
   return useMutation({
     mutationFn: (body: { code: string; password: string }) => api.post<null>('/plugins/totp/disable', body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile', 'twofactor'] }),
+  })
+}
+
+// ---- 通行密钥（passkey / WebAuthn）----
+
+export interface PasskeyCredential {
+  id: string
+  name: string
+  lastUsedAt?: string | null
+  createdAt: string
+}
+
+const WA_KEY = ['profile', 'webauthn'] as const
+
+export function useWebAuthnCredentials() {
+  return useQuery({ queryKey: WA_KEY, queryFn: () => api.get<PasskeyCredential[]>('/auth/webauthn/credentials', undefined, { silent: true }) })
+}
+
+/** begin → 弹通行密钥注册（resident key）→ finish；失败时错误已由请求层静音，调用方就地提示 */
+export function useRegisterPasskey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (name: string) => {
+      const begin = await api.post<{ challengeId: string; options: { publicKey: Parameters<typeof creationOptionsToNative>[0] } }>(
+        '/auth/webauthn/register/begin', undefined, { silent: true },
+      )
+      const credential = (await navigator.credentials.create({ publicKey: creationOptionsToNative(begin.options.publicKey) })) as PublicKeyCredential | null
+      if (!credential) throw new Error('passkey aborted')
+      return api.post<PasskeyCredential>(
+        '/auth/webauthn/register/finish',
+        { challengeId: begin.challengeId, name, credential: serializeCreation(credential) },
+        { silent: true },
+      )
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: WA_KEY }),
+  })
+}
+
+export function useDeletePasskey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.del(`/auth/webauthn/credentials/${encodeURIComponent(id)}`, undefined, { silent: true }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: WA_KEY }),
   })
 }

@@ -289,11 +289,19 @@ func (a *App) buildFull() (*gin.Engine, error) {
 
 	nf := notify.New(cfg, ch, a.log)
 	a.addCloser(nf.Close)
-	h := &auth.Handler{Svc: svc, Cfg: cfg, ForgotEnabled: nf.MailConfigured}
+	h := &auth.Handler{Svc: svc, Cfg: cfg, ForgotEnabled: nf.MailConfigured,
+		WA: &auth.WebAuthnStore{DB: db, Svc: svc, Log: a.log.Named("webauthn")}}
 	rl := func(rule string, key middleware.KeyFunc) gin.HandlerFunc {
 		return middleware.RateLimitRule(ch, a.log, cfg.RateLimit, rule, key)
 	}
 	api.POST("/auth/login", rl("login", middleware.ByIPAndPath()), h.Login)
+	// Passkey（WebAuthn）：登录两段走 login 限流口径；凭据管理需登录，按 IP 限流。
+	api.POST("/auth/webauthn/login/begin", rl("login", middleware.ByIPAndPath()), h.WA.LoginBegin)
+	api.POST("/auth/webauthn/login/finish", rl("login", middleware.ByIPAndPath()), h.WA.LoginFinish)
+	api.POST("/auth/webauthn/register/begin", middleware.RequireLogin(), rl("captcha", middleware.ByIPAndPath()), h.WA.RegisterBegin)
+	api.POST("/auth/webauthn/register/finish", middleware.RequireLogin(), rl("captcha", middleware.ByIPAndPath()), h.WA.RegisterFinish)
+	api.GET("/auth/webauthn/credentials", middleware.RequireLogin(), rl("captcha", middleware.ByIPAndPath()), h.WA.List)
+	api.DELETE("/auth/webauthn/credentials/:id", middleware.RequireLogin(), rl("captcha", middleware.ByIPAndPath()), h.WA.Delete)
 	api.GET("/auth/captcha", rl("captcha", middleware.ByIPAndPath()), h.Captcha)
 	api.GET("/auth/captcha/:key/audio", rl("captcha", middleware.ByIPAndPath()), h.CaptchaAudio)
 	api.GET("/auth/slider", rl("captcha", middleware.ByIPAndPath()), h.SliderCaptcha)

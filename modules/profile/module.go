@@ -30,6 +30,8 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 		auth:     d.Auth,
 		cfg:      d.Config,
 		sessions: store,
+		notify:   d.Notify,
+		cache:    d.Cache,
 	}
 	g := r.Group("", session.Middleware(store))
 
@@ -40,6 +42,9 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 	g.GET("/profile/bindings", h.Bindings)
 	g.POST("/profile/bindings/phone", h.BindPhone)
 	g.DELETE("/profile/bindings/phone", h.UnbindPhone)
+	g.POST("/profile/bindings/email", h.BindEmail)
+	g.DELETE("/profile/bindings/email", h.UnbindEmail)
+	g.POST("/auth/email-code", middleware.RateLimitRule(d.Cache, d.Log, d.Config.RateLimit, "email_code", middleware.ByIPAndPath()), h.SendEmailCode)
 	g.POST("/profile/bindings/:key", h.BindProvider)
 	g.DELETE("/profile/bindings/:key", h.UnbindProvider)
 

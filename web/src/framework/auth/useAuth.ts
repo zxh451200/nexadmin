@@ -5,6 +5,7 @@ import { queryClient } from '@/framework/query/client'
 import { ACCESS_KEY, api, setUnauthorizedHandler, tokenStore } from '@/framework/request/http'
 import { emitSessionCleared } from './session-events'
 import type { AuthUser, ChallengeResult, LoginChallenge, LoginPayload, LoginResult, LoginStep } from './types'
+import { assertionOptionsToNative, serializeAssertion } from './webauthn'
 
 /** 插件回调交接：challenge 为空表示已完成登录（令牌已写入），非空表示仍需二次验证 */
 export interface LoginContinuation {
@@ -54,6 +55,8 @@ interface AuthState {
   acceptLogin: (res: LoginResult | ChallengeResult) => LoginStep
   /** 提交二次验证码（或恢复码）换取令牌 */
   verifyLogin: (challengeId: string, code: string, kind?: string) => Promise<LoginStep>
+  /** 通行密钥（passkey）登录：begin → navigator.credentials.get → finish；与账密登录共用二次验证门 */
+  loginWithPasskey: () => Promise<LoginStep>
   logout: () => Promise<void>
   fetchMe: () => Promise<AuthUser>
   reset: () => void
@@ -78,6 +81,21 @@ export const useAuth = create<AuthState>((set, get) => ({
   verifyLogin: async (challengeId, code, kind) => {
     // 错误由调用方（二次验证对话框）在界面内显示，不再全局 toast
     const res = await api.post<LoginResult | ChallengeResult>('/auth/login/verify', { challengeId, code, ...(kind ? { kind } : {}) }, { silent: true })
+    return get().acceptLogin(res)
+  },
+  loginWithPasskey: async () => {
+    // begin 拿断言挑战 → 浏览器弹通行密钥验证 → 序列化回 finish；与账密登录同一套 acceptLogin：
+    // 需二次验证时同样返回 {challenge}，由登录页的 SecondFactorDialog 接手。
+    const begin = await api.post<{ challengeId: string; options: { publicKey: Parameters<typeof assertionOptionsToNative>[0] } }>(
+      '/auth/webauthn/login/begin', undefined, { silent: true },
+    )
+    const credential = (await navigator.credentials.get({ publicKey: assertionOptionsToNative(begin.options.publicKey) })) as PublicKeyCredential | null
+    if (!credential) throw new Error('passkey aborted')
+    const res = await api.post<LoginResult | ChallengeResult>(
+      '/auth/webauthn/login/finish',
+      { challengeId: begin.challengeId, credential: serializeAssertion(credential) },
+      { silent: true },
+    )
     return get().acceptLogin(res)
   },
   setSession: (res) => {

@@ -9,7 +9,8 @@
       "sessions": "Devices",
       "preferences": "Preferences",
       "tokens": "Access tokens",
-      "twofactor": "Two-factor"
+      "twofactor": "Two-factor",
+      "passkey": "Passkeys"
     },
     "twofactor": {
       "description": "After pairing an authenticator (RFC 6238), login requires a 6-digit code so a leaked password alone cannot get in.",
@@ -60,13 +61,25 @@
         "lastUsedAt": "Last used",
         "expiresAt": "Expires"
       },
-      "scope": { "read": "Read-only", "write": "Read & write" },
+      "scope": {
+        "read": "Read-only",
+        "write": "Read & write"
+      },
       "scopeHint": {
         "read": "Can query data only; no create, update or delete.",
         "write": "Can query and modify data. Keep it safe."
       },
-      "expiry": { "30": "30 days", "90": "90 days", "365": "1 year", "never": "Never expires" },
-      "state": { "expired": "Expired", "soon": "Expiring soon", "active": "Active" },
+      "expiry": {
+        "30": "30 days",
+        "90": "90 days",
+        "365": "1 year",
+        "never": "Never expires"
+      },
+      "state": {
+        "expired": "Expired",
+        "soon": "Expiring soon",
+        "active": "Active"
+      },
       "reveal": {
         "title": "Token created",
         "onceHint": "Copy and store it now. You will not be able to view this token again after leaving; if lost, revoke it and create a new one.",
@@ -123,7 +136,15 @@
       "phoneDialog": "Link phone number",
       "confirmUnbind": "Unlink {{name}}?",
       "bindDone": "Linked",
-      "unbindDone": "Unlinked"
+      "unbindDone": "Unlinked",
+      "emailTitle": "Sign-in email",
+      "emailInput": "Email address",
+      "emailHint": "Link an email for password recovery and account notices.",
+      "emailDialog": "Link sign-in email",
+      "emailInvalid": "Invalid email address",
+      "emailSent": "Verification code sent; please check your inbox",
+      "sendEmailCode": "Send code",
+      "confirmUnbindEmail": "Unlink this sign-in email? You will no longer be able to recover your password via email."
     },
     "sessions": {
       "title": "My devices",
@@ -145,7 +166,32 @@
       "light": "Light",
       "dark": "Dark",
       "system": "System",
+      "accent": "Accent color",
+      "accentCustom": "Custom color",
+      "accentReset": "Reset to preset",
+      "accentHint": "Presets switch the whole palette; a custom color applies to both light and dark themes.",
+      "preset": {
+        "default": "Indigo (default)",
+        "tangerine": "Tangerine",
+        "soft-pop": "Soft pop"
+      },
       "saved": "Preferences updated"
+    },
+    "webauthn": {
+      "description": "After registering a passkey, sign in on the login page with biometrics or a security key — no password needed.",
+      "register": "Register a passkey",
+      "name": "Passkey name",
+      "namePlaceholder": "e.g. MacBook Touch ID",
+      "dialogHint": "Click save and your browser will prompt for passkey verification; follow it to finish.",
+      "registering": "Waiting for passkey verification…",
+      "registered": "Passkey registered",
+      "failed": "Passkey registration did not complete",
+      "unsupported": "This browser or device does not support passkeys (HTTPS or localhost required).",
+      "empty": "No passkeys registered yet",
+      "lastUsed": "Last used {{time}}",
+      "neverUsed": "Never used",
+      "delete": "Delete",
+      "confirmDelete": "Delete passkey \"{{name}}\"? You will no longer be able to sign in with it."
     }
   }
 }

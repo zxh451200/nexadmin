@@ -544,6 +544,44 @@ defineMock([
   },
   { method: 'POST', url: '/auth/logout', handler: () => null },
   { method: 'GET', url: '/auth/me', handler: (ctx) => pub(userFromCtx(ctx)) },
+  // ---- 通行密钥（passkey / WebAuthn）----
+  // mock 无法模拟认证器：begin 给合法形状的挑战（浏览器弹窗在自动化/无认证器环境会失败，
+  // 前端按「通行密钥登录未完成」就地提示），finish 一律回校验失败；凭据管理给固定清单。
+  {
+    method: 'POST',
+    url: '/auth/webauthn/login/begin',
+    handler: () => ({
+      challengeId: 'mock-webauthn-challenge',
+      options: { publicKey: { challenge: 'bW9ja19jaGFsbGVuZ2VfMzJieXRlcw', rpId: 'localhost', timeout: 120000, userVerification: 'preferred' } },
+    }),
+  },
+  { method: 'POST', url: '/auth/webauthn/login/finish', handler: () => mockError(400, '通行密钥校验未通过') },
+  {
+    method: 'POST',
+    url: '/auth/webauthn/register/begin',
+    handler: () => ({
+      challengeId: 'mock-webauthn-register',
+      options: {
+        publicKey: {
+          challenge: 'bW9ja19yZWdpc3Rlcl9jaGFsbGVuZ2U', rp: { name: 'NexAdmin', id: 'localhost' },
+          user: { id: 'AGFm', name: 'admin', displayName: '超级管理员' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          timeout: 120000, authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none',
+        },
+      },
+    }),
+  },
+  {
+    method: 'POST',
+    url: '/auth/webauthn/register/finish',
+    handler: ({ body }) => ({ id: 'mock-passkey-1', name: body?.name || '通行密钥', createdAt: new Date().toISOString() }),
+  },
+  {
+    method: 'GET',
+    url: '/auth/webauthn/credentials',
+    handler: () => [{ id: 'mock-passkey-1', name: '开发机指纹', lastUsedAt: null, createdAt: '2026-11-28T00:00:00Z' }],
+  },
+  { method: 'DELETE', url: '/auth/webauthn/credentials/:id', handler: () => ({ deleted: true }) },
   {
     method: 'GET',
     url: '/auth/methods',

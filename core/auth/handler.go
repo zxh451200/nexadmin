@@ -16,6 +16,8 @@ import (
 type Handler struct {
 	Svc *Service
 	Cfg *config.Config
+	// WA 是 Passkey（WebAuthn）能力宿主：core/router.go 用 DB 装配；nil 时 passkey 路由不可用。
+	WA *WebAuthnStore
 	// ForgotEnabled 报告「忘记密码」的邮件渠道是否可用（SMTP 已配置）；nil = 邮件渠道不可用。
 	// 登录页入口的最终显隐 = 邮件或短信任一可用（Methods 里的 forgotChannels）。
 	ForgotEnabled func(ctx context.Context) bool

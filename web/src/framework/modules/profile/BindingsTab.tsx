@@ -10,7 +10,113 @@ import { Button } from '@/framework/ui/button'
 import { Input } from '@/framework/ui/input'
 import { Label } from '@/framework/ui/label'
 import { fmtDateTime } from '../oper-log/format'
-import { useBindPhone, useBindProvider, useBindings, useSendSmsCode, useUnbind } from './api'
+import { useBindEmail, useBindPhone, useBindProvider, useBindings, useSendEmailCode, useSendSmsCode, useUnbind, useUnbindEmail } from './api'
+
+function EmailDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useTranslation()
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [left, setLeft] = useState(0)
+  const send = useSendEmailCode()
+  const bind = useBindEmail()
+
+  useEffect(() => {
+    if (open) {
+      setEmail('')
+      setCode('')
+      setLeft(0)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (left <= 0) return
+    const timer = setTimeout(() => setLeft((n) => n - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [left])
+
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())
+  const codeOk = /^\d{6}$/.test(code)
+
+  const onSend = async () => {
+    if (!emailOk) return toast.error(t('profile.bindings.emailInvalid'))
+    try {
+      await send.mutateAsync(email.trim())
+      setLeft(60)
+      toast.success(t('profile.bindings.emailSent'))
+    } catch {
+      // 失败原因（占用 / 冷却 / 邮件未配置）由 http 拦截器统一弹出
+    }
+  }
+
+  const onSubmit = async () => {
+    if (!emailOk) return toast.error(t('profile.bindings.emailInvalid'))
+    if (!codeOk) return toast.error(t('profile.bindings.codeInvalid'))
+    try {
+      await bind.mutateAsync({ email: email.trim(), code })
+      toast.success(t('profile.bindings.bindDone'))
+      onOpenChange(false)
+    } catch {
+      // 失败原因由 http 拦截器统一弹出
+    }
+  }
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('profile.bindings.emailDialog')}
+      size="sm"
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="button" disabled={bind.isPending} onClick={onSubmit}>
+            {t('common.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="bind-email">
+            {t('profile.bindings.emailInput')}
+            <RequiredMark />
+          </Label>
+          <Input
+            id="bind-email"
+            type="email"
+            inputMode="email"
+            maxLength={100}
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="bind-email-code">
+            {t('profile.bindings.codeInput')}
+            <RequiredMark />
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id="bind-email-code"
+              className="min-w-0 flex-1"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            />
+            <Button type="button" variant="outline" className="shrink-0" disabled={left > 0 || send.isPending} onClick={onSend}>
+              {left > 0 ? t('profile.bindings.resend', { count: left }) : t('profile.bindings.sendEmailCode')}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </ResponsiveDialog>
+  )
+}
 
 function PhoneDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
@@ -125,6 +231,18 @@ export function BindingsTab() {
   const bindProvider = useBindProvider()
   const unbind = useUnbind()
   const [phoneOpen, setPhoneOpen] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
+  const unbindEmail = useUnbindEmail()
+
+  const onUnbindEmail = async () => {
+    if (!(await confirm({ destructive: true, description: t('profile.bindings.confirmUnbindEmail') }))) return
+    try {
+      await unbindEmail.mutateAsync()
+      toast.success(t('profile.bindings.unbindDone'))
+    } catch {
+      // 失败原因由 http 拦截器统一弹出
+    }
+  }
 
   const onUnbind = async (key: string, name: string) => {
     if (!(await confirm({ destructive: true, description: t('profile.bindings.confirmUnbind', { name }) }))) return
@@ -199,6 +317,42 @@ export function BindingsTab() {
         </div>
       </section>
       <section className="flex flex-col">
+        <h3 className="pb-1 text-sm font-medium text-foreground">{t('profile.bindings.emailTitle')}</h3>
+        <div className="divide-y divide-border/60 border-t border-border/60">
+          <div className={row}>
+            <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-foreground">{t('profile.bindings.emailTitle')}</span>
+                <Badge variant={data?.email ? 'success' : 'secondary'}>
+                  {data?.email ? t('profile.bindings.bound') : t('profile.bindings.notBound')}
+                </Badge>
+              </div>
+              {data?.email ? (
+                <span className="num truncate text-xs text-muted-foreground">{data.email}</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">{t('profile.bindings.emailHint')}</span>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {data?.email ? (
+                <>
+                  <Button type="button" variant="outline" onClick={() => setEmailOpen(true)}>
+                    {t('profile.bindings.change')}
+                  </Button>
+                  <Button type="button" variant="ghost" className="text-destructive" onClick={() => void onUnbindEmail()}>
+                    {t('profile.bindings.unbind')}
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" onClick={() => setEmailOpen(true)}>
+                  {t('profile.bindings.bind')}
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="flex flex-col">
         <h3 className="pb-1 text-sm font-medium text-foreground">{t('profile.bindings.thirdParty')}</h3>
         <div className="divide-y divide-border/60 border-t border-border/60">
           {(data?.providers ?? []).map((p) => (
@@ -230,6 +384,7 @@ export function BindingsTab() {
         </div>
       </section>
       <PhoneDialog open={phoneOpen} onOpenChange={setPhoneOpen} />
+      <EmailDialog open={emailOpen} onOpenChange={setEmailOpen} />
       </div>
     </div>
   )

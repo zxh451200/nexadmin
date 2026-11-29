@@ -181,6 +181,31 @@ func (s *Service) SetPhone(ctx context.Context, uid idgen.ID, phone string) erro
 		Updates(map[string]any{"phone": phone, "updated_at": time.Now().UTC()}).Error
 }
 
+// SetEmail 写入（或清空）登录邮箱。调用前必须已校验邮件验证码。邮箱不能被其他用户占用（跨租户全局唯一口径与手机号一致）。
+func (s *Service) SetEmail(ctx context.Context, uid idgen.ID, email string) error {
+	if email != "" {
+		var n int64
+		err := s.db.WithContext(ctx).Model(&userRow{}).
+			Where("email = ? AND id <> ? AND deleted_at IS NULL", email, int64(uid)).Count(&n).Error
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return response.Conflict("profile.email_taken")
+		}
+	}
+	return s.db.WithContext(ctx).Model(&userRow{}).Where("id = ?", int64(uid)).
+		Updates(map[string]any{"email": email, "updated_at": time.Now().UTC()}).Error
+}
+
+// EmailTaken 报告邮箱是否已被其他启用账号占用（发码时查重：占用直接报错，绑定是本人操作）。
+func (s *Service) EmailTaken(ctx context.Context, email string, self idgen.ID) (bool, error) {
+	var n int64
+	err := s.db.WithContext(ctx).Model(&userRow{}).
+		Where("email = ? AND id <> ? AND deleted_at IS NULL", email, int64(self)).Count(&n).Error
+	return n > 0, err
+}
+
 // canUnbind 解绑保底：解绑后至少还要剩一种可登录方式 —— 有密码，或还有其他第三方绑定。
 func canUnbind(hasPassword bool, otherBindings int) bool { return hasPassword || otherBindings > 0 }
 

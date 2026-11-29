@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"nexadmin/core/auth"
+	"nexadmin/core/cache"
 	"nexadmin/core/config"
 	"nexadmin/core/notify"
 	"nexadmin/core/response"
@@ -23,6 +24,8 @@ type Handler struct {
 	auth     *auth.Service
 	cfg      *config.Config
 	sessions *session.Store
+	notify   *notify.Service
+	cache    cache.Cache
 }
 
 var phoneRe = regexp.MustCompile(`^1\d{10}$`)

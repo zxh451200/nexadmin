@@ -67,6 +67,7 @@ function match(method: string, path: string): { rule: CompiledRule; params: Reco
 
 const PUBLIC_PREFIXES = [
   '/auth/login',
+  '/auth/webauthn',
   '/auth/captcha',
   '/auth/slider',
   '/auth/click',
