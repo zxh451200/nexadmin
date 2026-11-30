@@ -14,10 +14,7 @@ import (
 const PermConfig = "maps:config"
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "maps", Name: "地图服务", Version: "0.1.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

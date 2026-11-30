@@ -863,10 +863,8 @@ Go 不能运行时热加载代码，所以插件以**源码包**形式交付：�
 
 ```go
 func init() {
-    plugin.Register(plugin.Plugin{
-        ID: "cron", Name: "定时任务", Version: "1.0.0", Edition: plugin.Pro,
-        Module: &module{}, // 实现 core.Module：Name() / Register(r, d)
-    })
+    // 名称、版本、edition 只写在 plugin.yaml；插件 ID 取 Module.Name()，必须等于清单 id。
+    plugin.Register(plugin.Plugin{Module: &module{}}) // 实现 core.Module：Name() / Register(r, d)
 }
 ```
 

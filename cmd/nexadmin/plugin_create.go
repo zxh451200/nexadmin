@@ -144,10 +144,8 @@ import (
 )
 
 func init() {
-    plugin.Register(plugin.Plugin{
-        ID: {{quote .ID}}, Name: {{quote .Name}}, Version: "0.1.0", Edition: plugin.{{.Edition}},
-        Module: &module{},
-    })
+    // 名称、版本、edition 写在 plugin.yaml；插件 ID 取 Name()。
+    plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

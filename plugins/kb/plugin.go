@@ -16,10 +16,7 @@ import (
 var _ plugin.Starter = (*module)(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "kb", Name: "知识库", Version: "0.1.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 // zapLog 把 *zap.Logger 适配成 Service 需要的最小日志面。

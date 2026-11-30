@@ -17,10 +17,7 @@ import (
 var _ = plugin.Starter(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "ldap", Name: "LDAP/AD 登录", Version: "0.1.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 // zapLog 把 *zap.Logger 适配成 Service 需要的最小日志面。

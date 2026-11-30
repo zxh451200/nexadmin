@@ -17,6 +17,7 @@ import (
 	"nexadmin/core/tenant"
 	"nexadmin/modules/internal/session"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/mask"
 )
 
 type service struct {
@@ -264,7 +265,7 @@ func (s *service) toDTOs(ctx context.Context, rows []User) ([]*userDTO, error) {
 		u := &rows[i]
 		d := &userDTO{
 			ExternalID: u.ExternalID,
-			ID:         u.ID, Username: u.Username, Nickname: u.Nickname, Avatar: u.Avatar, Phone: u.Phone, Email: u.Email,
+			ID:         u.ID, Username: u.Username, Nickname: u.Nickname, Avatar: u.Avatar, Phone: mask.Phone(u.Phone), Email: mask.Email(u.Email),
 			Gender: u.Gender, DeptName: deptName[u.DeptID], PostIDs: postIDs[u.ID], RoleIDs: roleIDs[u.ID],
 			RoleNames: roleNames[u.ID], Status: u.Status, Remark: u.Remark, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 			Region: regionDTO{Province: u.Province, City: u.City, District: u.District}, Address: u.Address,

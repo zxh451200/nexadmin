@@ -7,14 +7,9 @@
     "card": { "qps": "总 QPS", "avgMs": "平均耗时", "errorRate": "错误率" },
     "chart": { "qps": "QPS 趋势" },
     "series": { "qps": "QPS" },
-    "top": {
-      "title": "接口排行",
-      "count": "显示条数",
-      "sortBy": "排序依据",
-      "n5": "前 5",
-      "n10": "前 10"
-    },
+    "top": { "title": "接口排行", "count": "显示条数", "sortBy": "排序依据", "n5": "前 5", "n10": "前 10" },
     "sort": { "qps": "QPS", "avgMs": "平均耗时", "errorRate": "错误率" },
-    "col": { "api": "接口", "qps": "QPS", "avgMs": "平均耗时 (ms)", "errorRate": "错误率" }
+    "col": { "api": "接口", "qps": "QPS", "avgMs": "平均耗时 (ms)", "errorRate": "错误率" },
+    "slow": { "title": "慢 SQL", "hint": "耗时 ≥ {{ms}} ms 的语句，保留最近 100 条（启动以来共 {{total}} 条）；只显示语句模板，不含参数值", "empty": "暂无慢 SQL", "col": { "time": "时间", "sql": "语句", "ms": "耗时 (ms)", "rows": "行数", "caller": "调用位置" } }
   }
 }

@@ -68,7 +68,7 @@ cron/                         # 目录名 = 插件 id
 ## 填写 plugin.yaml
 
 1. 前置条件：确定插件 ID、版本、授权模式、表归属与菜单。
-2. 动作：按示例填写，保持 Go 注册中的 `ID`、`Name`、`Version`、`Edition` 与清单一致。
+2. 动作：按示例填写。名称、版本、edition 只写在清单里，Go 注册不再重复。
 3. 完成标准：`plugin lint` 通过；权限、路由和菜单能够对应。
 
 ```yaml
@@ -122,15 +122,13 @@ import (
 )
 
 func init() {
-    plugin.Register(plugin.Plugin{
-        ID: "cron", Name: "定时任务", Version: "1.0.0", Edition: plugin.Free,
-        Module: &module{},
-    })
+    // 名称、版本、edition 来自 plugin.yaml；插件 ID 取 Name()。
+    plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}
 
-func (*module) Name() string { return "cron" }
+func (*module) Name() string { return "cron" } // 必须等于 plugin.yaml 的 id
 
 // r 已经是 /api/v1，默认要求登录。
 func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
@@ -478,7 +476,7 @@ SHA-256 防传输/缓存替换与目录包不一致；校验值与包来自同�
 
 `plugin lint` 不执行插件代码，安装、打包与后台重建会自动调用；它不做 TS 类型检查。检查项：
 
-1. 版本为合法 SemVer；Go `plugin.Register` 的 ID/Name/Version/Edition 与清单一致，支持字符串常量与 `plugin.Free/Pro`，拒绝动态注册。
+1. 版本为合法 SemVer；Go 入口只有一个 `plugin.Register(plugin.Plugin{Module: ...})` 字面量，拒绝动态注册。旧写法里填了的 ID/Name/Version/Edition 仍须与清单一致（支持字符串常量与 `plugin.Free/Pro`）。
 2. 入口 `init` 只允许静态注册；禁止全局事件/任务注册，运行期扩展必须经 `d.PluginRuntime`。
 3. 静态 `export const routes` 的 path/perm 与菜单对应；隐藏辅助路由须 `hidden: true`、不写菜单且权限属于本插件。
 4. mock 可选，存在时非空；中英文 key 集合一致，覆盖静态 `t(...)` / `i18nKey` 与菜单标题；动态 key 只接受固定字面命名空间。

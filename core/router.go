@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"go.uber.org/zap"
 
 	"nexadmin/core/apidoc"
@@ -28,6 +29,7 @@ import (
 	"nexadmin/core/secret"
 	"nexadmin/core/setup"
 	"nexadmin/core/tenant"
+	"nexadmin/core/tracing"
 	"nexadmin/core/ws"
 	"nexadmin/pkg/apistat"
 	"nexadmin/pkg/idgen"
@@ -108,6 +110,11 @@ func (a *App) newEngine() *gin.Engine {
 	// RequestID 挂最前：/healthz、官网公开页、静态资源都带 X-Request-ID，Logger 与后续链路都取得到。
 	e.Use(middleware.RequestID(), metrics.Middleware(), middleware.Recovery(a.log), middleware.Logger(a.log),
 		middleware.SecurityHeaders(a.cfg.Server.HSTS), middleware.CORS(!a.cfg.IsProduction(), a.cfg.Server.CORSOrigins...), middleware.I18n(i18n.Default()))
+
+	// OpenTelemetry tracing 中间件：仅在启用时挂载
+	if tracing.Enabled() {
+		e.Use(otelgin.Middleware("nexadmin"))
+	}
 	// 接口统计挂引擎级（apistat.InstallEngine）：覆盖全部入口，包括先于模块注册的 core /auth/* 等；
 	// 探针、/metrics、/ws 与本机关停接口不计入业务接口统计（关停接口路径常量在 ctl，由这里传入）。
 	apistat.InstallEngine(e, ctl.ShutdownPath)

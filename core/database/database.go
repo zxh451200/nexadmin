@@ -17,6 +17,8 @@ import (
 	"gorm.io/gorm/logger"
 
 	"nexadmin/core/config"
+	"nexadmin/core/tracing"
+	"nexadmin/pkg/sqlstat"
 )
 
 // Normalize 把类型名归一为 mysql（含 MariaDB）或 postgres。向导里的 postgresql 也接受。
@@ -30,7 +32,7 @@ func Normalize(t string) (string, error) {
 	return "", fmt.Errorf("database: unsupported type %q (want mysql, mariadb or postgres)", t)
 }
 
-// Open 连接配置里的库，带租户 scope 插件，并检查连通性。
+// Open 连接配置里的库，带租户 scope 插件和慢 SQL 记录插件，并检查连通性。
 func Open(cfg config.Database) (*gorm.DB, error) {
 	db, err := openRaw(cfg, cfg.Name, logger.Warn)
 	if err != nil {
@@ -39,6 +41,16 @@ func Open(cfg config.Database) (*gorm.DB, error) {
 	if err := db.Use(tenantPlugin{}); err != nil {
 		_ = Close(db)
 		return nil, err
+	}
+	if err := db.Use(sqlstat.Plugin{}); err != nil {
+		_ = Close(db)
+		return nil, err
+	}
+	if plugin := tracing.GORMPlugin(); plugin != nil {
+		if err := db.Use(plugin); err != nil {
+			_ = Close(db)
+			return nil, err
+		}
 	}
 	sqlDB, err := db.DB()
 	if err != nil {

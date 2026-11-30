@@ -8,6 +8,7 @@ import (
 
 	"nexadmin/core"
 	"nexadmin/pkg/excel"
+	"nexadmin/pkg/mask"
 )
 
 const xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -105,6 +106,6 @@ func writeUserRow(s rowSheet, u *userDTO) error {
 	if u.Status == statusOn {
 		status = "启用"
 	}
-	return s.WriteRow(u.Username, u.Nickname, u.Phone, u.Email, genderText(u.Gender), u.DeptName,
+	return s.WriteRow(u.Username, u.Nickname, mask.Phone(u.Phone), mask.Email(u.Email), genderText(u.Gender), u.DeptName,
 		strings.Join(u.RoleNames, ";"), u.Remark, status, u.CreatedAt)
 }

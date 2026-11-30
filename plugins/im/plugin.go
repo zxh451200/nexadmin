@@ -36,10 +36,7 @@ var _ plugin.Starter = (*module)(nil)
 
 func init() {
 	event.Register(CatalogInfos()...)
-	plugin.Register(plugin.Plugin{
-		ID: "im", Name: "在线客服", Version: "0.6.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 // zapLog 把 *zap.Logger 适配成 Service 需要的最小日志面。

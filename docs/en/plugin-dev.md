@@ -72,7 +72,7 @@ The directory must exactly match the manifest `id`, such as `i18n-editor`, never
 ## Fill in plugin.yaml
 
 1. Prerequisites: decide the plugin ID, version, edition, table ownership, and menus.
-2. Action: follow the example and keep Go `ID`, `Name`, `Version`, and `Edition` identical to the manifest.
+2. Action: follow the example. Name, version, and edition live only in the manifest; Go registration does not repeat them.
 3. Done: `plugin lint` passes and permissions, routes, and menus correspond.
 
 ```yaml
@@ -126,15 +126,13 @@ import (
 )
 
 func init() {
-    plugin.Register(plugin.Plugin{
-        ID: "cron", Name: "Scheduled Jobs", Version: "1.0.0", Edition: plugin.Free,
-        Module: &module{},
-    })
+    // Name, version, and edition come from plugin.yaml; the plugin ID is Name().
+    plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}
 
-func (*module) Name() string { return "cron" }
+func (*module) Name() string { return "cron" } // must equal the id in plugin.yaml
 
 // r is already /api/v1 and requires login by default.
 func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
@@ -484,7 +482,7 @@ The website plugin owns language lists, dictionaries, per-language publishing, a
 
 `plugin lint` never executes plugin code and runs during install, packaging, and admin rebuild. It does not type-check TypeScript.
 
-1. Valid SemVer; Go `plugin.Register` ID/Name/Version/Edition matches the manifest, supports string constants and `plugin.Free/Pro`, and rejects dynamic registration.
+1. Valid SemVer; the Go entry has exactly one `plugin.Register(plugin.Plugin{Module: ...})` literal, and dynamic registration is rejected. If the legacy form fills ID/Name/Version/Edition, they must still match the manifest (string constants and `plugin.Free/Pro` are supported).
 2. Entry `init` permits static registration only; global events/jobs are refused in favor of `d.PluginRuntime`.
 3. Static `export const routes` path/perm matches menus. Hidden auxiliary routes need `hidden: true`, no menu, and plugin-owned permissions.
 4. Mocks are optional but non-empty when present; zh/en key sets match and cover static `t(...)` / `i18nKey` and menu titles. Dynamic keys accept only fixed literal namespaces.

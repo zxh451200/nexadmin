@@ -16,10 +16,7 @@ import (
 const PermOptimize = "media:optimize"
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "media", Name: "媒体优化", Version: "0.1.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

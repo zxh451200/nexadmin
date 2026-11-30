@@ -13,10 +13,7 @@ import (
 )
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "codegen", Name: "代码生成器", Version: "1.4.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

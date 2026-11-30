@@ -38,10 +38,7 @@ import (
 var _ plugin.Starter = (*module)(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "identity", Name: "身份源", Version: "1.0.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct {

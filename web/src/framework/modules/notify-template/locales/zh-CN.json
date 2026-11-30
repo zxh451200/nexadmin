@@ -1,0 +1,14 @@
+{
+  "notifyTemplate": {
+    "menu": "通知模板",
+    "code": "模板编码",
+    "name": "模板名称",
+    "channel": "渠道",
+    "subject": "邮件主题",
+    "content": "模板内容",
+    "variables": "变量说明",
+    "add": "新增模板",
+    "edit": "编辑模板",
+    "searchPlaceholder": "编码/名称"
+  }
+}

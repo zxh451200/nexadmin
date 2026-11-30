@@ -19,7 +19,7 @@ import (
 )
 
 func init() {
-	plugin.Register(plugin.Plugin{ID: "scim", Name: "SCIM 用户同步", Version: "1.0.0", Edition: plugin.Pro, Module: &module{}})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}
