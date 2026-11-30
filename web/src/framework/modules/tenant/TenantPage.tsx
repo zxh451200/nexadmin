@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { pageAfterDelete } from '@/framework/hooks/page-fallback'
 import { useHeaderSort } from '@/framework/hooks/use-header-sort'
@@ -21,6 +22,7 @@ import { FormGrid, FormGridFull, FormLayout, FormSection } from '@/framework/com
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { RemoteSelect } from '@/framework/components/RemoteSelect'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { SwitchField } from '@/framework/components/SwitchField'
 import { hasActiveFilterValues } from '@/framework/components/table/use-client-filter'
 import { api } from '@/framework/request/http'
@@ -99,6 +101,7 @@ const empty = (): FormValues => ({
 
 export default function TenantPage() {
   const { t, i18n } = useTranslation()
+  const { has } = usePermission()
   const confirm = useConfirm()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -230,18 +233,31 @@ export default function TenantPage() {
       sortKey: 'domain',
       mobile: 'sub',
       // break-all 在 nowrap 单元格里是死代码：改 truncate + title
-      render: (r) =>
-        r.domain ? (
-          <span className="num block max-w-[14rem] truncate" title={r.domain}>
-            {r.domain}
-          </span>
+      render: (r) => {
+        const packageName = pkgName.get(r.packageId) ?? r.packageId
+        return r.domain ? (
+          <>
+            <span className="num hidden max-w-[14rem] truncate md:block" title={r.domain}>
+              {r.domain}
+            </span>
+            <span className="num block truncate md:hidden" title={`${r.domain} · ${packageName}`}>
+              {r.domain}
+              <span className="mx-1.5 text-muted-foreground">·</span>
+              {packageName}
+            </span>
+          </>
         ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
+          <>
+            <span className="hidden text-muted-foreground md:inline">-</span>
+            <span className="block truncate text-muted-foreground md:hidden">- · {packageName}</span>
+          </>
+        )
+      },
     },
     {
       key: 'packageId',
       title: t('tenant.package'),
+      mobile: 'hidden',
       // 套餐被删/未加载时兜底显示原始 id：截断 + 悬停看全量
       render: (r) => {
         const name = pkgName.get(r.packageId)
@@ -257,16 +273,20 @@ export default function TenantPage() {
       key: 'expireAt',
       title: t('tenant.expireAt'),
       sortKey: 'expire_at',
+      mobile: 'sub',
       render: (r) => (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex items-center gap-1.5 md:flex-col md:items-start md:gap-1">
           {/* 到期是日期概念：本地化日期，不显示原始 ISO（也不会被时区偏移带偏一天） */}
-          <span className="num">{new Date(r.expireAt).toLocaleDateString(i18n.language)}</span>
+          <span className="num whitespace-nowrap">{new Date(r.expireAt).toLocaleDateString(i18n.language)}</span>
           <ExpireBadge expireAt={r.expireAt} status={r.status} />
+          <span className="shrink-0 md:hidden">
+            <DictTag dict="tenant_status" value={r.status} />
+          </span>
         </div>
       ),
     },
     { key: 'usage', title: t('tenant.usage.title'), mobile: 'hidden', render: (r) => <TenantUsageCell id={r.id} /> },
-    { key: 'status', title: t('common.status'), render: (r) => <DictTag dict="tenant_status" value={r.status} /> },
+    { key: 'status', title: t('common.status'), mobile: 'hidden', render: (r) => <DictTag dict="tenant_status" value={r.status} /> },
     { key: 'adminUsername', title: t('tenant.adminUsername'), mobile: 'hidden' },
     { key: 'createdAt', title: t('common.createdAt'), sortKey: 'created_at', mobile: 'hidden', render: (r) => <span className="num">{new Date(r.createdAt).toLocaleString(i18n.language)}</span> },
   ]
@@ -330,6 +350,7 @@ export default function TenantPage() {
           </Can>
         }
         columns={columns}
+        mobileDense
         data={data?.list ?? []}
         rowKey="id"
         loading={isLoading}
@@ -356,32 +377,22 @@ export default function TenantPage() {
             </Button>
           </Can>
         )}
-        rowActions={(row) => (
-          <>
-            <Can perm="tenant:update">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.edit')} onClick={() => openForm(row)}>
-                <Pencil className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="ghost" size="icon" aria-label={t('tenant.renew')} onClick={() => openRenew(row)}>
-                <CalendarClock className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              {row.status === 'active' ? (
-                <Button type="button" variant="ghost" size="icon" aria-label={t('tenant.suspend')} onClick={() => toggleStatus(row)}>
-                  <Ban className="h-4 w-4 text-warning" aria-hidden="true" />
-                </Button>
-              ) : row.status === 'suspended' ? (
-                <Button type="button" variant="ghost" size="icon" aria-label={t('tenant.resume')} onClick={() => toggleStatus(row)}>
-                  <CircleCheck className="h-4 w-4 text-success" aria-hidden="true" />
-                </Button>
-              ) : null}
-            </Can>
-            <Can perm="tenant:delete">
-              <Button type="button" variant="ghost" size="icon" aria-label={t('common.delete')} onClick={() => remove([row.id])}>
-                <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-              </Button>
-            </Can>
-          </>
-        )}
+        rowActions={(row) => {
+          const actions: RowActionItem[] = []
+          if (has('tenant:update')) {
+            actions.push({ key: 'edit', label: t('common.edit'), icon: <Pencil className="h-4 w-4" aria-hidden="true" />, onSelect: () => openForm(row) })
+            actions.push({ key: 'renew', label: t('tenant.renew'), icon: <CalendarClock className="h-4 w-4" aria-hidden="true" />, onSelect: () => openRenew(row) })
+            if (row.status === 'active') {
+              actions.push({ key: 'suspend', label: t('tenant.suspend'), icon: <Ban className="h-4 w-4 text-warning" aria-hidden="true" />, onSelect: () => void toggleStatus(row) })
+            } else if (row.status === 'suspended') {
+              actions.push({ key: 'resume', label: t('tenant.resume'), icon: <CircleCheck className="h-4 w-4 text-success" aria-hidden="true" />, onSelect: () => void toggleStatus(row) })
+            }
+          }
+          if (has('tenant:delete')) {
+            actions.push({ key: 'delete', label: t('common.delete'), icon: <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />, onSelect: () => void remove([row.id]), destructive: true })
+          }
+          return <RowActions actions={actions} primaryKey="edit" />
+        }}
       />
 
       <ResponsiveDialog

@@ -6,6 +6,7 @@ import { Can } from '@/framework/auth/Can'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { DataTable } from '@/framework/components/DataTable'
 import { FilterBar } from '@/framework/components/FilterBar'
+import { RowActions, type RowActionItem } from '@/framework/components/RowActions'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { Segmented } from '@/framework/components/Segmented'
 import type { Column } from '@/framework/components/table/types'
@@ -182,32 +183,34 @@ export default function ExportCenterPage() {
       key: 'progress',
       title: t('jobs.col.progress'),
       width: 200,
+      mobile: 'sub',
       render: (j) => (
         <div className="flex min-w-32 flex-col gap-1">
           <div className="flex items-center gap-2">
             <Progress value={j.progress} aria-label={t('jobs.col.progress')} className="h-1.5" />
             <span className="num w-10 shrink-0 text-end text-xs text-muted-foreground">{j.progress}%</span>
           </div>
-          {isActive(j.status) && j.message ? <span className="truncate text-xs text-muted-foreground">{j.message}</span> : null}
+          {isActive(j.status) && j.message ? <span className="hidden truncate text-xs text-muted-foreground md:inline">{j.message}</span> : null}
         </div>
       ),
     },
-    ...(all ? [{ key: 'ownerName', title: t('jobs.col.owner') } satisfies Column<Job>] : []),
+    ...(all ? [{ key: 'ownerName', title: t('jobs.col.owner'), mobile: 'hidden' } satisfies Column<Job>] : []),
     {
       key: 'createdAt',
       title: t('jobs.col.createdAt'),
       sortKey: 'created_at',
+      mobile: 'sub',
       render: (j) => (
         <div className="flex flex-col items-start gap-0.5">
           <span className="num">{fmtDateTime(j.createdAt, i18n.language)}</span>
           {/* 结果文件保留期：终态任务在创建时间下补一行小字，不挤坏表格 */}
           {!isActive(j.status) && j.expiresAt ? (
-            <span className="text-xs text-muted-foreground">{t('jobs.keepUntil', { date: fmtDateTime(j.expiresAt, i18n.language) })}</span>
+            <span className="hidden text-xs text-muted-foreground md:inline">{t('jobs.keepUntil', { date: fmtDateTime(j.expiresAt, i18n.language) })}</span>
           ) : null}
         </div>
       ),
     },
-    { key: 'duration', title: t('jobs.col.duration'), align: 'end', render: (j) => <span className="num">{duration(j)}</span> },
+    { key: 'duration', title: t('jobs.col.duration'), align: 'end', mobile: 'hidden', render: (j) => <span className="num">{duration(j)}</span> },
   ]
 
   return (
@@ -267,6 +270,7 @@ export default function ExportCenterPage() {
           </>
         }
         columns={columns}
+        mobileDense
         data={data?.list ?? []}
         rowKey="id"
         loading={isLoading}
@@ -294,44 +298,35 @@ export default function ExportCenterPage() {
             </Button>
           </>
         )}
-        rowActions={(j) => (
-          <div className="flex items-center">
-            {j.downloadable ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('jobs.action.download')}
-                disabled={busy === j.id}
-                onClick={() => run(j.id, () => downloadJobFile(j))}
-              >
-                <Download className="size-4" aria-hidden="true" />
-              </Button>
-            ) : null}
-            {isActive(j.status) ? (
-              <Button type="button" variant="ghost" size="icon" aria-label={t('jobs.action.cancel')} disabled={busy === j.id} onClick={() => onCancel(j)}>
-                <Ban className="size-4" aria-hidden="true" />
-              </Button>
-            ) : null}
-            {j.status === 'failed' ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t('jobs.action.retry')}
-                disabled={busy === j.id}
-                onClick={() => run(j.id, () => retry.mutateAsync(j.id), 'jobs.toast.retried')}
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-              </Button>
-            ) : null}
-            {!isActive(j.status) ? (
-              <Button type="button" variant="ghost" size="icon" aria-label={t('jobs.action.delete')} disabled={busy === j.id} onClick={() => onDelete(j)}>
-                <Trash2 className="size-4 text-destructive" aria-hidden="true" />
-              </Button>
-            ) : null}
-          </div>
-        )}
+        rowActions={(j) => {
+          const actions: RowActionItem[] = []
+          if (j.downloadable) {
+            actions.push({
+              key: 'download',
+              label: t('jobs.action.download'),
+              icon: <Download aria-hidden="true" />,
+              disabled: busy === j.id,
+              onSelect: () => run(j.id, () => downloadJobFile(j)),
+            })
+          }
+          if (isActive(j.status)) {
+            actions.push({ key: 'cancel', label: t('jobs.action.cancel'), icon: <Ban aria-hidden="true" />, disabled: busy === j.id, onSelect: () => onCancel(j) })
+          }
+          if (j.status === 'failed') {
+            actions.push({
+              key: 'retry',
+              label: t('jobs.action.retry'),
+              icon: <RotateCcw aria-hidden="true" />,
+              disabled: busy === j.id,
+              onSelect: () => run(j.id, () => retry.mutateAsync(j.id), 'jobs.toast.retried'),
+            })
+          }
+          if (!isActive(j.status)) {
+            actions.push({ key: 'delete', label: t('jobs.action.delete'), icon: <Trash2 aria-hidden="true" />, disabled: busy === j.id, onSelect: () => onDelete(j), destructive: true })
+          }
+          const primaryKey = j.downloadable ? 'download' : isActive(j.status) ? 'cancel' : j.status === 'failed' ? 'retry' : undefined
+          return <RowActions actions={actions} primaryKey={primaryKey} />
+        }}
         pagination={{
           page,
           pageSize,

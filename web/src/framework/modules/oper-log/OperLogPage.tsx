@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eraser, Trash2 } from 'lucide-react'
+import { Eraser, Eye, Trash2 } from 'lucide-react'
 import { ExportFormatButton } from '@/framework/components/export/ExportFormatButton'
 import type { ExportFormat } from '@/framework/components/export/ExportFormatButton'
 
@@ -12,13 +12,13 @@ import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { pageAfterDelete } from '@/framework/hooks/page-fallback'
 import { useAsyncJob } from '@/framework/hooks/use-async-job'
 import { DataTable } from '@/framework/components/DataTable'
-import { DetailAction } from '@/framework/components/DetailAction'
 import { DateRangePicker, type DateRangeValue } from '@/framework/components/DateRangePicker'
 import { DictSelect } from '@/framework/components/DictSelect'
 import { DictTag } from '@/framework/components/DictTag'
 import { FilterBar } from '@/framework/components/FilterBar'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { RowActions } from '@/framework/components/RowActions'
 import type { Column } from '@/framework/components/table/types'
 import { hasActiveFilterValues } from '@/framework/components/table/use-client-filter'
 import { Button } from '@/framework/ui/button'
@@ -138,12 +138,33 @@ export default function OperLogPage() {
 
   const columns: Column<OperLog>[] = [
     { key: 'module', title: t('operLog.col.module'), sortKey: 'module', mobile: 'title' },
-    { key: 'type', title: t('operLog.col.type'), render: (r) => <DictTag dict="oper_type" value={r.type} />, mobile: 'sub' },
-    { key: 'operator', title: t('operLog.col.operator'), sortKey: 'operator' },
-    { key: 'ip', title: t('operLog.col.ip'), render: (r) => <span className="num">{r.ip}</span> },
-    { key: 'status', title: t('operLog.col.status'), render: (r) => <DictTag dict="login_status" value={r.status} /> },
-    { key: 'costMs', title: t('operLog.col.cost'), sortKey: 'cost_ms', align: 'end', render: (r) => <span className="num">{r.costMs} ms</span> },
-    { key: 'createdAt', title: t('operLog.col.time'), sortKey: 'created_at', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span> },
+    {
+      key: 'type',
+      title: t('operLog.col.type'),
+      mobile: 'sub',
+      render: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <DictTag dict="oper_type" value={r.type} />
+          <DictTag dict="login_status" value={r.status} className="md:hidden" />
+        </span>
+      ),
+    },
+    {
+      key: 'operator',
+      title: t('operLog.col.operator'),
+      sortKey: 'operator',
+      mobile: 'sub',
+      render: (r) => (
+        <>
+          {r.operator}
+          <span className="md:hidden"> · {fmtDateTime(r.createdAt, i18n.language)}</span>
+        </>
+      ),
+    },
+    { key: 'ip', title: t('operLog.col.ip'), render: (r) => <span className="num">{r.ip}</span>, mobile: 'hidden' },
+    { key: 'status', title: t('operLog.col.status'), render: (r) => <DictTag dict="login_status" value={r.status} />, mobile: 'hidden' },
+    { key: 'costMs', title: t('operLog.col.cost'), sortKey: 'cost_ms', align: 'end', render: (r) => <span className="num">{r.costMs} ms</span>, mobile: 'hidden' },
+    { key: 'createdAt', title: t('operLog.col.time'), sortKey: 'created_at', render: (r) => <span className="num">{fmtDateTime(r.createdAt, i18n.language)}</span>, mobile: 'hidden' },
   ]
 
   return (
@@ -204,6 +225,7 @@ export default function OperLogPage() {
           </>
         }
         columns={columns}
+        mobileDense
         sort={{
           key: sort,
           desc,
@@ -223,7 +245,12 @@ export default function OperLogPage() {
         hasFilters={hasActiveFilterValues(toQuery(applied))}
         columnSettingsKey="operLog"
         onRowClick={setDetail}
-        rowActions={(l) => <DetailAction onClick={() => setDetail(l)} />}
+        rowActions={(l) => (
+          <RowActions
+            actions={[{ key: 'detail', label: t('common.detail'), icon: <Eye aria-hidden="true" />, onSelect: () => setDetail(l) }]}
+            primaryKey="detail"
+          />
+        )}
         selection={{ selected, onChange: setSelected }}
         batchActions={(ids) => (
           <Can perm="operLog:delete">
