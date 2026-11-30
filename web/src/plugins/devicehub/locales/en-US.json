@@ -3,6 +3,11 @@
     "menu": "Device Monitor",
     "title": "Device Access & Monitoring",
     "description": "Connect, collect, monitor and command VFDs, PLCs and gateway hosts",
+    "center": {
+      "menu": "Device center",
+      "overview": "Overview",
+      "monitor": "Monitor"
+    },
     "perm": {
       "edit": "Manage devices",
       "control": "Send commands"

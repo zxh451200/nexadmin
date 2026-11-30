@@ -48,6 +48,7 @@ import { ListErrorBanner } from '@/framework/components/ListErrorBanner'
 import { useInvalidateMenuBadges } from '@/framework/layout/menuBadge'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { QueueRow, QueueStatus } from '@/framework/components/QueueRow'
+import { BusinessHoursFields } from '@/framework/components/BusinessHoursFields'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { ChatBubble, SystemPill } from '@/framework/components/chat/MessageBubble'
 import { RemoteSelect } from '@/framework/components/RemoteSelect'
@@ -170,8 +171,6 @@ const emptyCreateForm = {
   bizNo: '',
 }
 
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
-
 const defaultSLA: SLASetting = {
   workdays: [1, 2, 3, 4, 5, 6, 7],
   startMinute: 0,
@@ -196,7 +195,6 @@ const cloneSLA = (v: SLASetting): SLASetting => ({
 
 const minutesToHours = (m: number) => String(Math.round((m / 60) * 100) / 100)
 const hoursToMinutes = (v: string) => Math.max(1, Math.round(Number(v || 0) * 60))
-const hoursToClock = (v: string) => Math.max(0, Math.min(24, Math.round(Number(v || 0) * 60)))
 
 const emptyGroupForm = {
   id: undefined as string | undefined,
@@ -902,13 +900,6 @@ export default function TicketPage() {
     setSlaForm((f) => ({ ...f, holidays: (f.holidays ?? []).map((h, k) => (k === i ? v : h)) }))
   const removeHoliday = (i: number) =>
     setSlaForm((f) => ({ ...f, holidays: (f.holidays ?? []).filter((_, k) => k !== i) }))
-
-  const toggleWorkday = (d: number) => {
-    setSlaForm((f) => ({
-      ...f,
-      workdays: f.workdays.includes(d) ? f.workdays.filter((x) => x !== d) : [...f.workdays, d].sort((a, b) => a - b),
-    }))
-  }
 
   const setTarget = (p: TicketPriority, field: 'firstMinutes' | 'resolutionMinutes', minutes: number) => {
     setSlaForm((f) => ({
@@ -1992,47 +1983,21 @@ export default function TicketPage() {
             <p className="-mt-3 text-xs text-muted-foreground">{t('plugin_ticket.sla.codeHint')}</p>
           ) : null}
 
-          {/* 营业时间：工作日 + 上下班时刻，一组信息摆在一起 */}
+          {/* 营业时间：与客服设置复用同一组工作日/时间控件，口径同为 1=周一…7=周日 */}
           <div className="space-y-3 border-t pt-4">
             <p className="text-xs font-medium text-foreground">{t('plugin_ticket.sla.sectionBusiness')}</p>
-            <Field label={t('plugin_ticket.sla.workdays')} required>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {WEEKDAYS.map((d) => (
-                  <label key={d} className="flex items-center gap-1.5 text-sm">
-                    <Checkbox
-                      checked={slaForm.workdays.includes(d)}
-                      onCheckedChange={() => toggleWorkday(d)}
-                      aria-label={t(`plugin_ticket.weekdays.${d}`)}
-                    />
-                    {t(`plugin_ticket.weekdays.${d}`)}
-                  </label>
-                ))}
-              </div>
-            </Field>
-            <div className="grid grid-cols-1 gap-3">
-              <Field label={t('plugin_ticket.sla.start')} required>
-                <Input
-                  type="number"
-                  min={0}
-                  max={24}
-                  step={0.5}
-                  list="sla-clock"
-                  value={minutesToHours(slaForm.startMinute)}
-                  onChange={(e) => setSlaForm((f) => ({ ...f, startMinute: hoursToClock(e.target.value) }))}
-                />
-              </Field>
-              <Field label={t('plugin_ticket.sla.end')} required>
-                <Input
-                  type="number"
-                  min={0}
-                  max={24}
-                  step={0.5}
-                  list="sla-clock"
-                  value={minutesToHours(slaForm.endMinute)}
-                  onChange={(e) => setSlaForm((f) => ({ ...f, endMinute: hoursToClock(e.target.value) }))}
-                />
-              </Field>
-            </div>
+            <BusinessHoursFields
+              required
+              allowEndOfDay
+              value={{
+                workdays: slaForm.workdays,
+                startMinute: slaForm.startMinute,
+                endMinute: slaForm.endMinute,
+              }}
+              onChange={({ workdays, startMinute, endMinute }) =>
+                setSlaForm((f) => ({ ...f, workdays, startMinute, endMinute }))
+              }
+            />
           </div>
 
           {/* 节假日：营业时间的例外清单 */}
@@ -2098,12 +2063,7 @@ export default function TicketPage() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t('plugin_ticket.sla.hint')}</p>
-          {/* datalist 挂在弹窗根部：上下班时刻与各时限共用两组常用值 */}
-          <datalist id="sla-clock">
-            {[0, 8, 8.5, 9, 12, 17, 18, 24].map((h) => (
-              <option key={h} value={h} />
-            ))}
-          </datalist>
+          {/* datalist 挂在弹窗根部：时限输入框共用一组常用值 */}
           <datalist id="sla-hours">
             {[0.5, 1, 2, 4, 8, 12, 24, 48, 72, 168].map((h) => (
               <option key={h} value={h} />

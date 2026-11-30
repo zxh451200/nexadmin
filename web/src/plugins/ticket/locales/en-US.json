@@ -243,9 +243,6 @@
       "addHoliday": "Add holiday",
       "holidaysHint": "Whole days listed here never count towards targets, even when they are workdays.",
       "holidayInvalid": "Holiday dates must look like 2026-01-01.",
-      "workdays": "Workdays",
-      "start": "Start (0-24h)",
-      "end": "End (0-24h)",
       "first": "First reply (hours)",
       "resolution": "Resolution (hours)",
       "hint": "Changes apply to new or reopened tickets; existing due times are not recalculated.",
@@ -284,15 +281,6 @@
       "yes": "Yes",
       "no": "No",
       "deleteConfirm": "Delete field “{{label}}”? Values already filled stay on the tickets but stop showing."
-    },
-    "weekdays": {
-      "1": "Mon",
-      "2": "Tue",
-      "3": "Wed",
-      "4": "Thu",
-      "5": "Fri",
-      "6": "Sat",
-      "7": "Sun"
     },
     "groups": {
       "title": "Groups",

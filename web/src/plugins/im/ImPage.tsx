@@ -20,13 +20,13 @@ import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { QueueAvatar, QueueRow, QueueStatus } from '@/framework/components/QueueRow'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { BusinessHoursFields, businessTimeToMinutes, minutesToBusinessTime } from '@/framework/components/BusinessHoursFields'
 import { ChatBubble, SystemPill } from '@/framework/components/chat/MessageBubble'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { TimezoneSelect } from '@/framework/components/TimezoneSelect'
 import { Skeleton } from '@/framework/ui/skeleton'
 import { Spinner } from '@/framework/ui/spinner'
 import { Kbd } from '@/framework/ui/kbd'
-import { TimeField } from '@/framework/components/pickers/TimeField'
 import { Lightbox, type LightboxSlide } from '@/framework/upload/Lightbox'
 import { useWs } from '@/framework/hooks/useWs'
 import { useInvalidateMenuBadges } from '@/framework/layout/menuBadge'
@@ -86,6 +86,8 @@ const ALL = '__all'
 /** 会话队列每页条数：与工单列表同一档 */
 const CONV_PAGE_SIZE = 50
 const NOTIFY_KEY = 'nex_im_notify'
+/** 与后端 recallWindow 一致：坐席只能撤回 2 分钟内发出的消息 */
+const RECALL_WINDOW_MS = 2 * 60 * 1000
 
 type StreamEvent = { type?: string; senderType?: SenderType; seq?: number }
 
@@ -1215,6 +1217,13 @@ function ChatPane({
   const userId = useAuth((s) => s.user?.id)
   const myName = useAuth((s) => s.user?.nickname || s.user?.username)
   const { has } = usePermission()
+  // 撤回窗口靠渲染时的 Date.now() 判断；长时间停在会话里不刷新时按钮会过期不掉，
+  // 定时重渲染让按钮自己消失，别等用户点了才吃后端的 409。
+  const [, setRecallClock] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setRecallClock((v) => v + 1), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
   // 访客来源是只读信息，能看会话的人都能看
   const hasSource = !!(conv?.visitorIp || conv?.visitorUa || conv?.visitorRef)
   // 「更多」只在真有可收项时出现，别给没权限的坐席摆一个空菜单
@@ -1524,7 +1533,7 @@ function ChatPane({
           const card = !att && m.content ? parseChatStructured(m.content) : null
           const recallable =
             mine && !m.recalledAt && m.senderId && m.senderId === userId &&
-            Date.now() - new Date(m.createdAt).getTime() < 120_000
+            Date.now() - new Date(m.createdAt).getTime() < RECALL_WINDOW_MS
           // 同一人连发只在一组的第一条露头像，否则气泡上方全是重复信息
           const groupStart =
             newDay || !prev || prev.kind === 'system' || prev.senderType !== m.senderType || prev.senderId !== m.senderId
@@ -2114,19 +2123,6 @@ function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     if (!open) setForm(null)
   }, [open])
 
-  const days = t('plugin_im.settings.daysShort').split(',')
-  const toggleDay = (day: number) => {
-    setForm((f) =>
-      f
-        ? {
-            ...f,
-            workdays: f.workdays.includes(day)
-              ? f.workdays.filter((x) => x !== day)
-              : [...f.workdays, day].sort((a, b) => a - b),
-          }
-        : f,
-    )
-  }
   const submit = async () => {
     if (!form) return
     try {
@@ -2203,37 +2199,22 @@ function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
               />
             </label>
           ) : null}
-          <div className="grid grid-cols-1 gap-3">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              {t('plugin_im.settings.start')}
-              <TimeField value={form.hoursStart} onChange={(v) => setForm({ ...form, hoursStart: v })} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              {t('plugin_im.settings.end')}
-              <TimeField value={form.hoursEnd} onChange={(v) => setForm({ ...form, hoursEnd: v })} />
-            </label>
-          </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-xs text-muted-foreground">{t('plugin_im.settings.workdays')}</span>
-            <div className="flex flex-wrap gap-1">
-              {days.map((label, i) => {
-                const day = i + 1
-                const on = form.workdays.includes(day)
-                return (
-                  <Button
-                    key={day}
-                    type="button"
-                    size="sm"
-                    variant={on ? 'default' : 'outline'}
-                    aria-pressed={on}
-                    onClick={() => toggleDay(day)}
-                  >
-                    {label}
-                  </Button>
-                )
-              })}
-            </div>
-          </div>
+          <BusinessHoursFields
+            required
+            value={{
+              workdays: form.workdays,
+              startMinute: businessTimeToMinutes(form.hoursStart),
+              endMinute: businessTimeToMinutes(form.hoursEnd),
+            }}
+            onChange={({ workdays, startMinute, endMinute }) =>
+              setForm({
+                ...form,
+                workdays,
+                hoursStart: minutesToBusinessTime(startMinute),
+                hoursEnd: minutesToBusinessTime(endMinute),
+              })
+            }
+          />
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">{t('plugin_im.settings.timezone')}</span>
             <TimezoneSelect

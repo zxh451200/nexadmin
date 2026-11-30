@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Activity, BellRing, Wifi, WifiOff } from 'lucide-react'
-import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { StatCard } from '@/framework/components/StatCard'
 import { ChartCard } from '@/framework/components/ChartCard'
 import { TrendChart } from '@/framework/components/TrendChart'
@@ -44,28 +43,19 @@ export default function OverviewPage() {
       : { month: '2-digit', day: '2-digit' }).format(new Date(iso))
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('plugin_devicehub.overviewPage.title')}
-        description={t('plugin_devicehub.overviewPage.description')}
-        actions={
-          <>
-            <Segmented
-              ariaLabel={t('plugin_devicehub.overviewPage.range')}
-              value={String(days)}
-              onChange={(v) => setDays(Number(v) as 1 | 7 | 30)}
-              options={[
-                { value: '1', label: t('plugin_devicehub.history.h24') },
-                { value: '7', label: t('plugin_devicehub.history.d7') },
-                { value: '30', label: t('plugin_devicehub.history.d30') },
-              ]}
-            />
-            <Button asChild variant="outline" size="sm">
-              <Link to="/devicehub/monitor">{t('plugin_devicehub.overviewPage.viewMonitor')}</Link>
-            </Button>
-          </>
-        }
-      />
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <Segmented
+          ariaLabel={t('plugin_devicehub.overviewPage.range')}
+          value={String(days)}
+          onChange={(v) => setDays(Number(v) as 1 | 7 | 30)}
+          options={[
+            { value: '1', label: t('plugin_devicehub.history.h24') },
+            { value: '7', label: t('plugin_devicehub.history.d7') },
+            { value: '30', label: t('plugin_devicehub.history.d30') },
+          ]}
+        />
+      </div>
 
       {isPending || !data ? (
         <>
@@ -167,7 +157,7 @@ export default function OverviewPage() {
               <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
                 <CardTitle className="text-base font-medium">{t('plugin_devicehub.overviewPage.topDevices')}</CardTitle>
                 <Button asChild variant="ghost" size="sm">
-                  <Link to="/devicehub/monitor">{t('plugin_devicehub.overviewPage.viewMonitor')}</Link>
+                  <Link to="/devicehub?view=monitor">{t('plugin_devicehub.overviewPage.viewMonitor')}</Link>
                 </Button>
               </CardHeader>
               <CardContent className="space-y-1">
@@ -177,7 +167,7 @@ export default function OverviewPage() {
                   data.topDevices.map((d) => (
                     <Link
                       key={d.deviceNo}
-                      to={`/devicehub/monitor?device=${encodeURIComponent(d.deviceNo)}&tab=alarms`}
+                      to={`/devicehub?view=monitor&device=${encodeURIComponent(d.deviceNo)}&tab=alarms`}
                       className="flex items-start justify-between gap-3 rounded-md p-2 transition-colors hover:bg-muted/50"
                     >
                       <span className="min-w-0">
@@ -209,7 +199,7 @@ export default function OverviewPage() {
               <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
                 <CardTitle className="text-base font-medium">{t('plugin_devicehub.overviewPage.recentAlarms')}</CardTitle>
                 <Button asChild variant="ghost" size="sm">
-                  <Link to="/devicehub/monitor?tab=alarms">{t('plugin_devicehub.overviewPage.viewAll')}</Link>
+                  <Link to="/devicehub?view=monitor&tab=alarms">{t('plugin_devicehub.overviewPage.viewAll')}</Link>
                 </Button>
               </CardHeader>
               <CardContent className="space-y-1">
@@ -219,7 +209,7 @@ export default function OverviewPage() {
                   data.recentAlarms.map((a) => (
                     <Link
                       key={a.id}
-                      to={`/devicehub/monitor?device=${encodeURIComponent(a.deviceNo)}&tab=alarms`}
+                      to={`/devicehub?view=monitor&device=${encodeURIComponent(a.deviceNo)}&tab=alarms`}
                       className="block rounded-md p-2 transition-colors hover:bg-muted/50"
                     >
                       <span className="flex flex-wrap items-center gap-1.5">
@@ -241,6 +231,6 @@ export default function OverviewPage() {
           </div>
         </>
       )}
-    </PageContainer>
+    </div>
   )
 }

@@ -87,7 +87,7 @@ function alarmStatusVariant(s: AlarmStatus): 'warning' | 'info' | 'secondary' {
   return 'secondary'
 }
 
-export default function DevicePage() {
+export default function DevicePage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const queryClient = useQueryClient()
@@ -280,22 +280,18 @@ export default function DevicePage() {
     </div>
   )
 
-  return (
-    // 宽屏满高：页头 + 总览条固定，下面整卡撑满剩余高度，列表与详情各自在卡内滚动，
-    // 不再出现「列表滚一段 → 页面再滚一段」的双层滚动，分栏竖线也能拉到底。
-    <PageContainer className={singlePane ? undefined : 'h-full min-h-0'}>
-      <PageHeader
-        title={t('plugin_devicehub.title')}
-        description={t('plugin_devicehub.description')}
-        actions={
-          <Can perm="devicehub:edit">
-            <Button onClick={openCreate}>
-              <Plus aria-hidden="true" />
-              {t('plugin_devicehub.device.add')}
-            </Button>
-          </Can>
-        }
-      />
+  const addButton = (
+    <Can perm="devicehub:edit">
+      <Button onClick={openCreate}>
+        <Plus aria-hidden="true" />
+        {t('plugin_devicehub.device.add')}
+      </Button>
+    </Can>
+  )
+  // 宽屏满高：总览条固定，下面整卡撑满剩余高度，列表与详情各自在卡内滚动，
+  // 不再出现「列表滚一段 → 页面再滚一段」的双层滚动，分栏竖线也能拉到底。
+  const content = (
+    <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-border bg-card px-4 py-2.5 text-sm">
         {stats.data ? (
           <>
@@ -356,8 +352,27 @@ export default function DevicePage() {
           </>
         )}
       </Card>
-
       {formOpen ? <DeviceFormDialog device={editing} onOpenChange={setFormOpen} /> : null}
+    </>
+  )
+
+  // 合并进设备中心后由外层提供页头；新增设备按钮留在内容区，避免两个页面标题叠在一起。
+  if (embedded) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <div className="flex justify-end">{addButton}</div>
+        {content}
+      </div>
+    )
+  }
+  return (
+    <PageContainer className={singlePane ? undefined : 'h-full min-h-0'}>
+      <PageHeader
+        title={t('plugin_devicehub.title')}
+        description={t('plugin_devicehub.description')}
+        actions={addButton}
+      />
+      {content}
     </PageContainer>
   )
 }

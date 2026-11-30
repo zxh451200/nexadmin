@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/framework/ui/popover'
 import { cn } from '@/lib/utils'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const HOURS_WITH_END = [...HOURS, '24']
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
 
 export interface TimeFieldProps {
@@ -12,6 +13,8 @@ export interface TimeFieldProps {
   value?: string
   onChange: (value: string) => void
   disabled?: boolean
+  /** SLA 用 24:00 表示当日 24 点整；普通时间字段（含日期时间选择器）不开放。 */
+  allowEndOfDay?: boolean
   className?: string
 }
 
@@ -83,12 +86,19 @@ function TimeGrid({
 
 /** 时/分两个网格弹层。不用原生 input[type=time]：浏览器原生弹层样式与站点无关，且各浏览器不一致。
     不用 Select 长列表：60 个分钟项滚起来又快又晕，平铺网格一次看全、点一下就中。 */
-export function TimeField({ value, onChange, disabled, className }: TimeFieldProps) {
+export function TimeField({ value, onChange, disabled, allowEndOfDay, className }: TimeFieldProps) {
   const { t } = useTranslation()
-  const [hh = '00', mm = '00'] = (value ?? '').split(':')
+  const [rawHour = '00', rawMinute = '00'] = (value ?? '').split(':')
+  const hourValues = allowEndOfDay ? HOURS_WITH_END : HOURS
+  const hh = hourValues.includes(rawHour) ? rawHour : '00'
+  const minuteValues = hh === '24' ? ['00'] : MINUTES
+  const mm = minuteValues.includes(rawMinute) ? rawMinute : '00'
   const [hourOpen, setHourOpen] = useState(false)
   const [minuteOpen, setMinuteOpen] = useState(false)
-  const set = (part: 'h' | 'm', v: string) => onChange(part === 'h' ? `${v}:${mm}` : `${hh}:${v}`)
+  const set = (part: 'h' | 'm', v: string) => {
+    if (part === 'h') onChange(v === '24' ? '24:00' : `${v}:${hh === '24' ? '00' : mm}`)
+    else onChange(`${hh}:${v}`)
+  }
 
   return (
     <div className={cn('flex items-center gap-1', className)}>
@@ -99,7 +109,7 @@ export function TimeField({ value, onChange, disabled, className }: TimeFieldPro
         {/* portal=false：本组件总在日期弹层内嵌套使用，portal 到 body 会被外层判 outside 而整体关闭 */}
         <PopoverContent portal={false} align="start" className="w-auto p-1.5">
           <TimeGrid
-            values={HOURS}
+            values={hourValues}
             current={hh}
             label={t('picker.hour')}
             onPick={(v) => {
@@ -118,7 +128,7 @@ export function TimeField({ value, onChange, disabled, className }: TimeFieldPro
         </PopoverTrigger>
         <PopoverContent portal={false} align="start" className="w-auto p-1.5">
           <TimeGrid
-            values={MINUTES}
+            values={minuteValues}
             current={mm}
             label={t('picker.minute')}
             onPick={(v) => {

@@ -3,6 +3,11 @@
     "menu": "设备监控",
     "title": "设备接入与监控",
     "description": "变频器、PLC 与上位机网关的接入、采集、监控与指令下发",
+    "center": {
+      "menu": "设备中心",
+      "overview": "总览",
+      "monitor": "监控"
+    },
     "perm": {
       "edit": "管理设备",
       "control": "指令下发"

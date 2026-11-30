@@ -55,6 +55,20 @@
   "formLayout": {
     "requiredHint": "Fields marked with * are required"
   },
+  "businessHours": {
+    "workdays": "Working days",
+    "start": "Start time",
+    "end": "End time",
+    "weekdays": {
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat",
+      "7": "Sun"
+    }
+  },
   "jsonInput": {
     "format": "Format",
     "minify": "Minify",

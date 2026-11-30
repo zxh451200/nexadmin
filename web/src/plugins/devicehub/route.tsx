@@ -4,19 +4,30 @@
 import { lazy } from 'react'
 import type { ModuleRoute } from '@/framework/router/types'
 
+// 总览与监控合成一个菜单，页内 Tab 切换。旧路由保留为深链入口（通知、历史链接），
+// 不再进菜单；两条 API 都要求 devicehub:list，所以路由守卫也统一按 list 放行。
+const DeviceCenterPage = lazy(() => import('./DeviceCenterPage'))
+
 export const routes: ModuleRoute[] = [
   {
-    path: 'devicehub/overview',
-    component: lazy(() => import('./OverviewPage')),
-    perm: 'devicehub:overview',
+    path: 'devicehub',
+    component: DeviceCenterPage,
+    perm: 'devicehub:list',
     platform: true,
-    menu: { title: 'plugin_devicehub.overviewPage.menu', icon: 'LayoutDashboard', order: 63, group: 'system' },
+    menu: { title: 'plugin_devicehub.center.menu', icon: 'Gauge', order: 63, group: 'system' },
+  },
+  {
+    path: 'devicehub/overview',
+    component: DeviceCenterPage,
+    perm: 'devicehub:list',
+    platform: true,
+    hidden: true,
   },
   {
     path: 'devicehub/monitor',
-    component: lazy(() => import('./DevicePage')),
+    component: DeviceCenterPage,
     perm: 'devicehub:list',
     platform: true,
-    menu: { title: 'plugin_devicehub.menu', icon: 'Gauge', order: 64, group: 'system' },
+    hidden: true,
   },
 ]

@@ -10,26 +10,22 @@ requires_nexadmin: ">=0.1.0"
 # title 是 i18n key，文案在 web/src/plugins/devicehub/locales 的 plugin_devicehub 命名空间里。
 # edit / control 是按钮级权限点：设备写操作（下发指令）与配置改动分开授权，不挂根级。
 menus:
-  # 业务插件入口统一收在「业务中心」：设备监控不是运维监控，不单独占一级。
-  # 总览单独一个权限码：MenuSpec.Code() 对普通菜单取 perm，复用 devicehub:list 会被判重复菜单键。
+  # 业务插件入口统一收在「业务中心」：总览与监控合成一个菜单，页内 Tab 切换。
+  # 聚合接口与监控接口都要求 devicehub:list，路由守卫统一按 list 放行。
   - parent: /biz
     type: menu
-    title: plugin_devicehub.overviewPage.menu
-    path: /devicehub/overview
-    component: plugins/devicehub/OverviewPage
-    perm: devicehub:overview
-    icon: LayoutDashboard
-    sort: 59
-    keep_alive: true
-  - parent: /biz
-    type: menu
-    title: plugin_devicehub.menu
-    path: /devicehub/monitor
-    component: plugins/devicehub/DevicePage
+    title: plugin_devicehub.center.menu
+    path: /devicehub
+    component: plugins/devicehub/DeviceCenterPage
     perm: devicehub:list
     icon: Gauge
     sort: 60
     keep_alive: true
+  # 历史权限码保留为按钮，老角色授权不丢；不再有同 perm 的菜单与之冲突。
+  - parent: devicehub:list
+    type: button
+    title: plugin_devicehub.center.overview
+    perm: devicehub:overview
   - parent: devicehub:list
     type: button
     title: plugin_devicehub.perm.edit

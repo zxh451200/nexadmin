@@ -31,6 +31,8 @@ import (
 //     知识库与报表中心在 dir:/biz 内同占 sort 70，知识库贴到 80。
 //  13. 2026-11 图标去重：工作台的 LayoutDashboard 与应用中心的 LayoutGrid 在收起图标栏里都是 2×2 格子，
 //     相邻两枚肉眼难分，出厂图标仍为 LayoutDashboard 的工作台收敛为 House；管理员改过图标的行不动。
+//  14. 2026-11 设备中心合并：总览页并成设备监控的第二个 Tab，老的 devicehub:overview 菜单隐藏，
+//     devicehub:list 菜单改用 /devicehub 作为唯一入口；旧深链由前端路由继续兜住。
 //
 // 播种只补不改（core/seed 按 code 判断，已存在的一律不动），所以老库必须在这里收敛一次。
 // 条件只匹配「坏形状」本身（顶级 / 挂在旧目录下），管理员自己挪过位置的菜单不会被拽回来；
@@ -399,6 +401,29 @@ func reconcileMenuShape(db *gorm.DB) (checked, fixed int, err error) {
 		checked++
 		res := tx.Exec(`UPDATE sys_menu SET icon = ? WHERE code = ? AND type = 'menu' AND icon = ?`,
 			"House", "dashboard:view", "LayoutDashboard")
+		if res.Error != nil {
+			return res.Error
+		}
+		fixed += int(res.RowsAffected)
+
+		// 设备中心合并（见注释 14）：隐藏老总览菜单；监控菜单收成唯一入口 /devicehub。
+		// 只改仍指向旧路径的行，管理员自己改过路径/图标的不动。
+		checked++
+		var deviceOverviewID int64
+		if e := tx.Raw(`SELECT id FROM sys_menu WHERE code = ? AND type = ? LIMIT 1`, "devicehub:overview", typeMenu).Scan(&deviceOverviewID).Error; e != nil {
+			return e
+		}
+		if deviceOverviewID != 0 {
+			res := tx.Exec(`UPDATE sys_menu SET hidden = true WHERE id = ? AND hidden = false`, deviceOverviewID)
+			if res.Error != nil {
+				return res.Error
+			}
+			fixed += int(res.RowsAffected)
+		}
+		res = tx.Exec(`UPDATE sys_menu SET path = ?, component = ?, title = ?, icon = ?, sort = ?
+			WHERE code = ? AND type = ? AND path IN ?`,
+			"/devicehub", "plugins/devicehub/DeviceCenterPage", "plugin_devicehub.center.menu", "Gauge", 60,
+			"devicehub:list", typeMenu, []string{"/devicehub/monitor", "/devicehub"})
 		if res.Error != nil {
 			return res.Error
 		}
