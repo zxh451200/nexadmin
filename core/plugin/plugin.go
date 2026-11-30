@@ -4,8 +4,9 @@
 //
 // 插件作者在 backend/plugin.go 的 init() 里：
 //
-//	plugin.Register(plugin.Plugin{ID: "cron", Name: "定时任务", Version: "1.0.0", Edition: plugin.Pro, Module: &module{}})
+//	plugin.Register(plugin.Plugin{Module: &module{}})
 //
+// 插件 ID 取 Module.Name()；名称、版本、edition 只写在 plugin.yaml 里（唯一来源）。
 // Module 如果同时实现了 Starter，会在路由挂载后被调用一次；进程退出时 ctx 被取消。
 package plugin
 
@@ -25,7 +26,10 @@ const (
 	Pro  Edition = "pro"
 )
 
-// Plugin 是插件的注册信息。
+// Plugin 是插件的注册信息。只需要填 Module。
+//
+// ID/Name/Version/Edition 是旧写法遗留的可选字段：留空时 ID 取 Module.Name()，其余从 plugin.yaml 读；
+// 填了就必须与 plugin.yaml 一致（兼容已发布的第三方插件），新插件不要再填。
 type Plugin struct {
 	ID      string
 	Name    string
@@ -47,6 +51,9 @@ var (
 
 // Register 登记一个插件，由插件包的 init() 调用。
 func Register(p Plugin) {
+	if p.ID == "" && p.Module != nil {
+		p.ID = p.Module.Name()
+	}
 	regMu.Lock()
 	defer regMu.Unlock()
 	registry = append(registry, p)

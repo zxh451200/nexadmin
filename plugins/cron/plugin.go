@@ -20,10 +20,7 @@ import (
 var _ plugin.Starter = (*module)(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "cron", Name: "定时任务", Version: "1.0.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct {

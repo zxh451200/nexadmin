@@ -25,10 +25,7 @@ var _ plugin.Starter = (*module)(nil)
 func init() {
 	// 插件向事件目录声明自己的事件（openapi 的事件列表 / webhook 表单校验用）。
 	event.Register(CatalogInfos()...)
-	plugin.Register(plugin.Plugin{
-		ID: "pay", Name: "支付中台", Version: "0.1.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 // zapLog 把 *zap.Logger 适配成 Service 需要的最小日志面。

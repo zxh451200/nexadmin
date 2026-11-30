@@ -24,10 +24,7 @@ import (
 
 func init() {
 	event.Register(CatalogInfos()...)
-	plugin.Register(plugin.Plugin{
-		ID: "website", Name: "企业官网", Version: "0.6.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct {

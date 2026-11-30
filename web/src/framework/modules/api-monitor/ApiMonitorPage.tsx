@@ -12,7 +12,7 @@ import { Badge } from '@/framework/ui/badge'
 import { Label } from '@/framework/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
 import { Skeleton } from '@/framework/ui/skeleton'
-import { SORT_KEYS, TOP_OPTIONS, type ApiSnapshot, type ApiStat, type SortKey } from './api'
+import { SORT_KEYS, TOP_OPTIONS, useSlowSQL, type ApiSnapshot, type ApiStat, type SlowSQL, type SortKey } from './api'
 
 const INTERVALS = ['3000', '10000', '30000', '0'] as const
 
@@ -22,6 +22,7 @@ export default function ApiMonitorPage() {
   const [top, setTop] = useState<string>('5')
   const [sortBy, setSortBy] = useState<SortKey>('qps')
   const { latest, history, isLoading, isError, isFetching, refetch } = useLiveMetrics<ApiSnapshot>('/monitor/api', Number(interval), 30)
+  const slow = useSlowSQL(Number(interval))
 
   const points = useMemo(
     () => history.map((h) => ({ time: new Date(h.ts).toLocaleTimeString(i18n.language, { hour12: false }), qps: h.qps })),
@@ -52,6 +53,32 @@ export default function ApiMonitorPage() {
       title: t('apiMonitor.col.errorRate'),
       align: 'end',
       render: (r) => <span className={r.errorRate >= 2 ? 'num text-destructive' : 'num'}>{r.errorRate.toFixed(2)}%</span>,
+    },
+  ]
+
+  const slowColumns: Column<SlowSQL>[] = [
+    {
+      key: 'ts',
+      title: t('apiMonitor.slow.col.time'),
+      render: (r) => <span className="num">{new Date(r.ts).toLocaleTimeString(i18n.language, { hour12: false })}</span>,
+    },
+    {
+      key: 'sql',
+      title: t('apiMonitor.slow.col.sql'),
+      mobile: 'title',
+      render: (r) => <code className="break-all text-xs">{r.sql}</code>,
+    },
+    { key: 'ms', title: t('apiMonitor.slow.col.ms'), align: 'end', render: (r) => <span className="num">{r.ms.toFixed(1)}</span> },
+    { key: 'rows', title: t('apiMonitor.slow.col.rows'), align: 'end', render: (r) => <span className="num">{r.rows}</span> },
+    {
+      key: 'caller',
+      title: t('apiMonitor.slow.col.caller'),
+      // 完整路径带构建机目录前缀，表格里只留最后三段，悬停看全路径
+      render: (r) => (
+        <span className="num text-xs text-muted-foreground" title={r.caller}>
+          {r.caller.split('/').slice(-3).join('/')}
+        </span>
+      ),
     },
   ]
 
@@ -174,6 +201,27 @@ export default function ApiMonitorPage() {
           retrying={isFetching}
           total={rows.length}
           pagination={false}
+        />
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <p className="text-base font-medium">{t('apiMonitor.slow.title')}</p>
+          <span className="text-xs text-muted-foreground">
+            {t('apiMonitor.slow.hint', { ms: slow.data?.thresholdMs ?? 200, total: slow.data?.total ?? 0 })}
+          </span>
+        </div>
+        <DataTable<SlowSQL>
+          columns={slowColumns}
+          data={slow.data?.items ?? []}
+          rowKey={(r) => `${r.ts}-${r.ms}-${r.caller}`}
+          loading={slow.isLoading}
+          isError={slow.isError}
+          onRetry={() => void slow.refetch()}
+          retrying={slow.isFetching}
+          total={slow.data?.items.length ?? 0}
+          pagination={false}
+          emptyText={t('apiMonitor.slow.empty')}
         />
       </div>
     </PageContainer>

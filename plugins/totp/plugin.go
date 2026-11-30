@@ -20,10 +20,7 @@ import (
 var _ = plugin.Starter(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "totp", Name: "两步验证", Version: "0.1.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

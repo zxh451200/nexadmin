@@ -1,5 +1,5 @@
-// Package apimonitor 是接口监控：最近 30 秒各接口的 QPS、平均耗时、错误率（HTTP 状态码 >= 400 计为错误）。
-// 数据来自 pkg/apistat 的进程内统计，重启清零。
+// Package apimonitor 是接口监控：最近 30 秒各接口的 QPS、平均耗时、错误率（HTTP 状态码 >= 400 计为错误），
+// 以及最近的慢 SQL。数据来自 pkg/apistat 与 pkg/sqlstat 的进程内统计，重启清零。
 package apimonitor
 
 import (
@@ -11,6 +11,7 @@ import (
 	"nexadmin/core/response"
 	"nexadmin/modules/internal/monitorsnap"
 	"nexadmin/pkg/apistat"
+	"nexadmin/pkg/sqlstat"
 )
 
 func init() { core.RegisterBuiltin(module{}) }
@@ -53,4 +54,19 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 		response.OK(c, snapshot{TS: time.Now().UnixMilli(), QPS: s.QPS, AvgMs: s.AvgMs, ErrorRate: s.ErrorRate, APIs: s.APIs})
 	})
 	r.GET("/monitor/api/history", core.Perm(PermList), core.RequirePlatformFeature(), monitorsnap.HandleHistory(store, monitorsnap.KindAPI))
+	// 慢 SQL 同理只给平台：语句模板里能看出别的租户在查什么表、走什么业务。
+	r.GET("/monitor/sql", core.Perm(PermList), core.RequirePlatformFeature(), func(c *gin.Context) {
+		response.OK(c, slowSQL{
+			ThresholdMs: sqlstat.Threshold.Milliseconds(),
+			Total:       sqlstat.Default.Total(),
+			Items:       sqlstat.Default.List(),
+		})
+	})
+}
+
+// slowSQL 与前端 SlowSQLSnapshot 一致。
+type slowSQL struct {
+	ThresholdMs int64           `json:"thresholdMs"`
+	Total       int64           `json:"total"`
+	Items       []sqlstat.Entry `json:"items"`
 }

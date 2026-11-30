@@ -278,18 +278,22 @@ func (m *Manager) evaluate(p Plugin) {
 		bad("plugin.yaml 的 id %q 与注册的 id %q 不一致", man.ID, p.ID)
 		return
 	}
-	if man.Name != p.Name {
+	// 名称、版本、edition 以 plugin.yaml 为准。旧写法在 Go 注册里重复填了这几项：填了就必须一致，留空直接取清单。
+	if p.Name != "" && man.Name != p.Name {
 		bad("plugin.yaml 的 name %q 与注册的 name %q 不一致", man.Name, p.Name)
 		return
 	}
-	if man.Edition != p.Edition {
+	if p.Edition != "" && man.Edition != p.Edition {
 		bad("plugin.yaml 的 edition %q 与注册的 %q 不一致", man.Edition, p.Edition)
 		return
 	}
-	if man.Version != p.Version {
+	if p.Version != "" && man.Version != p.Version {
 		bad("plugin.yaml 的 version %q 与注册的 %q 不一致", man.Version, p.Version)
 		return
 	}
+	p.Name, p.Version, p.Edition = man.Name, man.Version, man.Edition
+	e.p = p
+	e.info.Name, e.info.Version, e.info.Edition = p.Name, p.Version, p.Edition
 	if err := CheckRequires(man.RequiresNexadmin, m.opts.FrameworkVersion); err != nil {
 		// 不挂载（状态 invalid），原因显示在插件管理页；授权再有效也没用，所以标 fatal。
 		if e.info.Name == "" {

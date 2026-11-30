@@ -7,14 +7,9 @@
     "card": { "qps": "Total QPS", "avgMs": "Avg latency", "errorRate": "Error rate" },
     "chart": { "qps": "QPS trend" },
     "series": { "qps": "QPS" },
-    "top": {
-      "title": "Top APIs",
-      "count": "Rows",
-      "sortBy": "Sort by",
-      "n5": "Top 5",
-      "n10": "Top 10"
-    },
+    "top": { "title": "Top APIs", "count": "Rows", "sortBy": "Sort by", "n5": "Top 5", "n10": "Top 10" },
     "sort": { "qps": "QPS", "avgMs": "Avg latency", "errorRate": "Error rate" },
-    "col": { "api": "API", "qps": "QPS", "avgMs": "Avg latency (ms)", "errorRate": "Error rate" }
+    "col": { "api": "API", "qps": "QPS", "avgMs": "Avg latency (ms)", "errorRate": "Error rate" },
+    "slow": { "title": "Slow SQL", "hint": "Statements taking ≥ {{ms}} ms, last 100 kept ({{total}} since start); templates only, no parameter values", "empty": "No slow SQL", "col": { "time": "Time", "sql": "Statement", "ms": "Duration (ms)", "rows": "Rows", "caller": "Caller" } }
   }
 }

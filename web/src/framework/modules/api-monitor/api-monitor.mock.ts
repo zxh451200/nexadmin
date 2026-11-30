@@ -1,6 +1,6 @@
 import { buildHistory, historyHours } from '@/framework/request/history-mock'
 import { defineMock } from '@/framework/request/mock'
-import type { ApiSnapshot, ApiStat } from './api'
+import type { ApiSnapshot, ApiStat, SlowSQLSnapshot } from './api'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
@@ -55,5 +55,21 @@ defineMock([
           errorRate: r2(Math.max(0.05, 1.4 + wave * 0.8)),
         }
       }),
+  },
+  {
+    method: 'GET',
+    url: '/monitor/sql',
+    handler: (): SlowSQLSnapshot => {
+      const now = Date.now()
+      return {
+        thresholdMs: 200,
+        total: 37,
+        items: [
+          { ts: now - 12_000, sql: 'SELECT * FROM `sys_oper_log` WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?', ms: 842.6, rows: 20, table: 'sys_oper_log', caller: '/app/modules/operlog/service.go:88' },
+          { ts: now - 95_000, sql: 'SELECT count(*) FROM `sys_user` WHERE dept_id IN (?,?,?) AND deleted_at IS NULL', ms: 316.2, rows: 1, table: 'sys_user', caller: '/app/modules/system/user/service.go:142' },
+          { ts: now - 340_000, sql: 'UPDATE `sys_file` SET `ref_count`=? WHERE id = ?', ms: 208.9, rows: 1, table: 'sys_file', caller: '/app/modules/file/service.go:203' },
+        ],
+      }
+    },
   },
 ])

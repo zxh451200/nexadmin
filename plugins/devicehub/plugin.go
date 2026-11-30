@@ -20,10 +20,7 @@ var _ plugin.Starter = (*module)(nil)
 
 func init() {
 	event.Register(CatalogInfos()...)
-	plugin.Register(plugin.Plugin{
-		ID: "devicehub", Name: "设备接入与监控", Version: "0.1.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 // zapLog 把 *zap.Logger 适配成 Service 需要的最小日志面（与 ticket 同款）。

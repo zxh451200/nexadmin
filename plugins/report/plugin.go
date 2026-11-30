@@ -27,10 +27,7 @@ import (
 
 // 建表由运行时执行 plugins/report/migrations/<引擎>/*.sql，插件自己不做迁移。
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "report", Name: "报表中心", Version: "1.1.0", Edition: plugin.Pro,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

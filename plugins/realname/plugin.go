@@ -28,10 +28,7 @@ const (
 var _ = plugin.Starter(nil)
 
 func init() {
-	plugin.Register(plugin.Plugin{
-		ID: "realname", Name: "证件实名", Version: "0.1.0", Edition: plugin.Free,
-		Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}

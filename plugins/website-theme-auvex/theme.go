@@ -56,8 +56,5 @@ func init() {
 		// 模板坏了必须立刻暴露（编译期就能修），静默降级会让公开站悄悄退回默认主题。
 		panic(err)
 	}
-	plugin.Register(plugin.Plugin{
-		ID: "website-theme-auvex", Name: "官网主题 · AUVEX 数控机床",
-		Version: "1.0.0", Edition: plugin.Free, Module: &module{},
-	})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }

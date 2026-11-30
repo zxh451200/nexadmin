@@ -293,7 +293,7 @@ func lintPluginRegistration(dir string, man *plugin.Manifest) error {
 			}
 			lit, ok := call.Args[0].(*ast.CompositeLit)
 			if !ok {
-				fail("无法静态验证动态注册参数；请直接传 plugin.Plugin{ID, Version, Edition, ...}")
+				fail("无法静态验证动态注册参数；请直接传 plugin.Plugin{Module: &module{}}")
 				return false
 			}
 			typ, ok := lit.Type.(*ast.SelectorExpr)
@@ -320,12 +320,20 @@ func lintPluginRegistration(dir string, man *plugin.Manifest) error {
 				}
 				fields[key.Name] = kv.Value
 			}
+			if fields["Module"] == nil {
+				fail("缺少 Module 字段；写法为 plugin.Register(plugin.Plugin{Module: &module{}})")
+				return false
+			}
+			// 名称、版本、edition 只写在 plugin.yaml；旧写法里重复填的字段仍须与清单一致，留空则跳过。
 			for _, field := range []struct{ key, want string }{
 				{"ID", man.ID},
 				{"Name", man.Name},
 				{"Version", man.Version},
 				{"Edition", string(man.Edition)},
 			} {
+				if fields[field.key] == nil {
+					continue
+				}
 				got, ok := s.stringValue(fields[field.key], map[string]bool{})
 				if !ok {
 					fail(field.key + " 无法静态验证；仅支持字符串字面量/const 和 plugin.Free/Pro，不支持变量或函数调用")

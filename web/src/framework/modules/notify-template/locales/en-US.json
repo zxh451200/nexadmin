@@ -1,0 +1,14 @@
+{
+  "notifyTemplate": {
+    "menu": "Notify Template",
+    "code": "Template Code",
+    "name": "Template Name",
+    "channel": "Channel",
+    "subject": "Email Subject",
+    "content": "Template Content",
+    "variables": "Variables",
+    "add": "Add Template",
+    "edit": "Edit Template",
+    "searchPlaceholder": "Code/Name"
+  }
+}

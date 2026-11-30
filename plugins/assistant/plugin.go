@@ -33,7 +33,7 @@ const (
 )
 
 func init() {
-	plugin.Register(plugin.Plugin{ID: "assistant", Name: "AI 助手", Version: "1.1.0", Edition: plugin.Pro, Module: &module{}})
+	plugin.Register(plugin.Plugin{Module: &module{}})
 }
 
 type module struct{}
