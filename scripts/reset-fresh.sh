@@ -90,30 +90,16 @@ if [ -f "$ROOT/config/config.yaml" ]; then HAS_CONFIG=1; fi
 tracked_n=$(git diff --name-only HEAD | wc -l | tr -d ' ')
 untracked_n=$(git ls-files --others --exclude-standard | wc -l | tr -d ' ')
 
-if [ "$DO_CODE" = 0 ]; then
-  SCOPE="只清数据（代码保持现状）"
-elif [ "$DO_DATA" = 0 ]; then
-  SCOPE="只复位代码（数据库不动）"
-elif [ "$CLEAN_ALL" = 1 ]; then
-  SCOPE="代码 + 数据，连 ignored 一起清"
-else
-  SCOPE="代码 + 数据"
-fi
-
 echo
-echo "本次操作"
-echo "  仓库  $ROOT"
-echo "  当前  $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
-echo "  范围  $SCOPE"
-
 if [ "$DO_CODE" = 1 ]; then
-  echo
-  echo "将丢弃 $tracked_n 个已跟踪改动、删除 $untracked_n 个未跟踪文件"
+  echo "代码复位到 $(git rev-parse --short HEAD)：丢弃 $tracked_n 个已跟踪改动、删除 $untracked_n 个未跟踪文件"
   if [ "$CLEAN_ALL" = 1 ]; then
     echo "  （--all：ignored 也删，node_modules/、bin/、config/config.yaml、data/ 会一起没）"
   fi
   git status --short -uall | sed 's/^/    /'
   echo "  备份到仓库外 ../nexadmin-reset-backup/<时间>/，可 git apply 还原"
+else
+  echo "代码与配置不受影响。"
 fi
 
 if [ "$DRY" = 1 ]; then
@@ -179,7 +165,7 @@ if [ "$DO_DATA" = 1 ]; then
 fi
 
 if [ "$DO_CODE" = 1 ]; then
-  echo "复位代码到 $(git rev-parse --short HEAD)"
+  echo
   git reset --hard HEAD
   # 脚本自己若是 untracked，不能被 clean 掉，否则执行到一半文件就没了。
   if [ "$CLEAN_ALL" = 1 ]; then
@@ -187,16 +173,13 @@ if [ "$DO_CODE" = 1 ]; then
   else
     git clean -fd -e scripts/reset-fresh.sh
   fi
-  echo
-fi
-
-if [ "$DO_DATA" = 1 ] && [ "$DO_CODE" = 1 ]; then
-  echo "完成。代码已回到 HEAD，向导已就绪。"
+  if [ "$DO_DATA" = 0 ]; then
+    echo
+    echo "完成。代码已复位到 HEAD，数据库未动。"
+  else
+    echo "代码已回到 HEAD。"
+  fi
   if [ "$CLEAN_ALL" = 1 ]; then
     echo "（用了 --all：先 cd web && npm install；config/config.yaml 也没了，按向导重新配置。）"
   fi
-elif [ "$DO_DATA" = 1 ]; then
-  echo "完成。向导已就绪，浏览器打开站点即可重新初始化。"
-else
-  echo "完成。代码已复位到 HEAD，数据库未动。"
 fi
