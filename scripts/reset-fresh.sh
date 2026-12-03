@@ -1,22 +1,21 @@
 #!/bin/sh
-# NexAdmin 开发态复位：代码回到当前 HEAD + 清掉未跟踪文件 + 恢复出厂数据。
+# NexAdmin 开发态「重新初始化」：默认只恢复出厂数据，源码一律不动。
 #
-# 这是破坏性脚本，但脚本本身只做「列清单 -> 备份 -> 确认 -> 执行」：
-#   - 默认只清 untracked（不碰 node_modules/、bin/、config/config.yaml、data/ 等 ignored 文件）；
-#   - --all 连 ignored 一起清，等于真正回到刚 clone 的状态，但依赖和本地配置会没了；
-#   - --dry-run 只列清单，不备份、不改动；
-#   - --data-only 只恢复出厂数据（复用 reinit），完全不碰 git 工作区；
+# 破坏性脚本，但自身只做「列清单 -> 备份(仅动代码时) -> 确认 -> 执行」：
+#   - 默认只清数据：停服 -> 删库内所有表 -> 清缓存 nex:* -> 删 data/uploads -> 删初始化标记 -> 重启；
+#   - 代码不动：改了代码也能直接重新初始化，不需要、也不该 git reset；
+#   - --with-code 才额外丢弃已跟踪改动并清未跟踪文件（要“跟刚 clone 一样”时才用）；
+#   - --all 隐含 --with-code，并连 ignored（node_modules/、bin/、config/config.yaml、data/）一起清；
 #   - --code-only 只复位代码，不清数据库；
+#   - --dry-run 只列清单，不改动；
 #   - 数据部分复用 nexadmin-server reinit，它自己还会再问一次 y/N（生产还要输入库名）。
 #
-# 注意：reinit 只清数据库/缓存/上传/初始化标记，不动源码；git reset 是另一件事。
-#
 # 用法：
-#   sh scripts/reset-fresh.sh --dry-run     # 先看会删什么
-#   sh scripts/reset-fresh.sh               # 代码 + 数据复位（保留 ignored）
-#   sh scripts/reset-fresh.sh --data-only   # 只清数据，代码改动全保留
-#   sh scripts/reset-fresh.sh --code-only   # 只清代码，数据库不动
-#   sh scripts/reset-fresh.sh --all         # 代码 + 数据，且连 ignored 一起清（危险）
+#   sh scripts/reset-fresh.sh --dry-run           # 先看会删什么
+#   sh scripts/reset-fresh.sh                     # 只清数据，回到初始化向导
+#   sh scripts/reset-fresh.sh --with-code         # 另外把代码复位到当前 HEAD
+#   sh scripts/reset-fresh.sh --code-only         # 只复位代码，数据库不动
+#   sh scripts/reset-fresh.sh --all               # 代码 + 数据 + ignored（危险）
 
 set -eu
 
@@ -26,27 +25,28 @@ cd "$ROOT"
 DRY=0
 CLEAN_ALL=0
 DO_DATA=1
-DO_CODE=1
+DO_CODE=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
-    --all) CLEAN_ALL=1 ;;
-    --data-only) DO_CODE=0 ;;
-    --code-only) DO_DATA=0 ;;
+    --with-code) DO_CODE=1 ;;
+    --all) CLEAN_ALL=1; DO_CODE=1 ;;
+    --data-only) DO_DATA=1; DO_CODE=0 ;;
+    --code-only) DO_DATA=0; DO_CODE=1 ;;
     -h|--help)
-      sed -n '1,19p' "$0"
+      sed -n '1,18p' "$0"
       exit 0
       ;;
     *)
       echo "未知参数: $arg" >&2
-      echo "用法: sh scripts/reset-fresh.sh [--dry-run] [--all] [--data-only|--code-only]" >&2
+      echo "用法: sh scripts/reset-fresh.sh [--dry-run] [--with-code|--code-only|--data-only] [--all]" >&2
       exit 2
       ;;
   esac
 done
 
 if [ "$DO_DATA" = 0 ] && [ "$DO_CODE" = 0 ]; then
-  echo "--data-only 与 --code-only 不能同时使用" >&2
+  echo "--code-only 与 --data-only 冲突" >&2
   exit 2
 fi
 
@@ -85,7 +85,7 @@ untracked_n=$(git ls-files --others --exclude-standard | wc -l | tr -d ' ')
 ignored_n=$(git ls-files --others --ignored --exclude-standard | wc -l | tr -d ' ')
 
 echo
-echo "========== NexAdmin 开发态复位 =========="
+echo "========== NexAdmin 重新初始化 =========="
 echo "仓库：$ROOT"
 echo "当前 HEAD：$(git rev-parse --short HEAD) $(git log -1 --format=%s)"
 step=0
@@ -108,7 +108,7 @@ if [ "$DO_CODE" = 1 ]; then
   fi
 fi
 if [ "$DO_CODE" = 0 ]; then
-  echo "保留：代码改动全部保留（--data-only 不碰 git 工作区）"
+  echo "保留：源码与未跟踪文件全部保留（重新初始化不动代码）"
 elif [ "$DO_DATA" = 0 ]; then
   echo "保留：数据库/缓存/上传（--code-only 不动数据）"
 else
@@ -140,7 +140,7 @@ if [ "$DRY" = 1 ]; then
 fi
 
 echo "注意：前台 go run / npm run dev 不会被本脚本停止；reinit 只自动停由 start 启动的服务。"
-printf '确认执行以上复位？[y/N] '
+printf '确认执行以上操作？[y/N] '
 IFS= read -r answer || answer=""
 if [ "$answer" != "y" ]; then
   echo "已取消，未做任何改动。"
@@ -169,16 +169,19 @@ fi
 if [ "$DO_DATA" = 1 ]; then
   echo "--- 复位数据（reinit 自己还会问一次 y/N）---"
   if [ -f "$ROOT/config/config.yaml" ]; then
-    # 缓冲输出只为识别 reinit 的「已取消」；这里选 n/回车时，后面的代码复位也不做。
+    # 缓冲输出只为识别 reinit 的「已取消」。
     if ! out=$(server_cmd reinit 2>&1); then
       printf '%s\n' "$out"
-      echo "reinit 失败，已跳过代码复位。" >&2
+      if [ "$DO_CODE" = 1 ]; then
+        echo "reinit 失败，已跳过代码复位。" >&2
+      else
+        echo "reinit 失败，未改动任何东西。" >&2
+      fi
       exit 1
     fi
     printf '%s\n' "$out"
     case "$out" in
       *"已取消，未做任何改动"*)
-        echo "reinit 已取消，代码也未复位。"
         exit 0
         ;;
     esac
