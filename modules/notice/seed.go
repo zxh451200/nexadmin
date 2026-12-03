@@ -26,7 +26,8 @@ type seedRow struct {
 	total    int
 }
 
-// 与前端 notice.mock.ts 一致的出厂公告。已读人数来自真实的 sys_notice_read，所以全新安装时都是 0。
+// 与前端 notice.mock.ts 一致的演示公告，仅勾选"导入演示数据"时种入。
+// 已读人数来自真实的 sys_notice_read，所以全新安装时都是 0。
 var seedRows = []seedRow{
 	{1, "系统升级维护通知", "notice", "important", StatusPublished,
 		"<p>本周六 <strong>22:00 - 24:00</strong> 将进行系统升级，期间服务可能短暂不可用，请提前保存工作。</p><ul><li>影响范围：全部模块</li><li>预计时长：2 小时</li></ul>",

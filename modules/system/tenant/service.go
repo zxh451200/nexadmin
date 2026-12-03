@@ -147,7 +147,15 @@ func (s *Service) GetPackage(ctx context.Context, id idgen.ID) (*Package, error)
 
 // CreatePackage 新增套餐。
 func (s *Service) CreatePackage(ctx context.Context, in PackageInput) (*Package, error) {
-	p := &Package{Name: in.Name, MenuIDs: IDList(in.MenuIDs), MaxUsers: in.MaxUsers, MaxRoles: in.MaxRoles, MaxStorageMb: in.MaxStorageMb,
+	name := strings.TrimSpace(in.Name)
+	var count int64
+	if err := s.db.WithContext(ctx).Model(&Package{}).Where("LOWER(name) = ?", strings.ToLower(name)).Count(&count).Error; err != nil {
+		return nil, err
+	}
+	if count > 0 {
+		return nil, conflict("tenant.package_name_taken")
+	}
+	p := &Package{Name: name, MenuIDs: IDList(in.MenuIDs), MaxUsers: in.MaxUsers, MaxRoles: in.MaxRoles, MaxStorageMb: in.MaxStorageMb,
 		AiDailyQuota: in.AiDailyQuota, Status: statusOr(in.Status, "1"), Remark: in.Remark}
 	if p.MenuIDs == nil {
 		p.MenuIDs = IDList{}
@@ -160,12 +168,20 @@ func (s *Service) UpdatePackage(ctx context.Context, id idgen.ID, in PackageInpu
 	if _, err := s.GetPackage(ctx, id); err != nil {
 		return nil, err
 	}
+	name := strings.TrimSpace(in.Name)
+	var count int64
+	if err := s.db.WithContext(ctx).Model(&Package{}).Where("LOWER(name) = ? AND id <> ?", strings.ToLower(name), int64(id)).Count(&count).Error; err != nil {
+		return nil, err
+	}
+	if count > 0 {
+		return nil, conflict("tenant.package_name_taken")
+	}
 	menus := IDList(in.MenuIDs)
 	if menus == nil {
 		menus = IDList{}
 	}
 	err := s.db.WithContext(ctx).Model(&Package{}).Where("id = ?", int64(id)).Updates(map[string]any{
-		"name": in.Name, "menu_ids": menus, "max_users": in.MaxUsers, "max_roles": in.MaxRoles, "max_storage_mb": in.MaxStorageMb,
+		"name": name, "menu_ids": menus, "max_users": in.MaxUsers, "max_roles": in.MaxRoles, "max_storage_mb": in.MaxStorageMb,
 		"ai_daily_quota": in.AiDailyQuota, "status": statusOr(in.Status, "1"), "remark": in.Remark,
 	}).Error
 	if err != nil {
@@ -242,8 +258,21 @@ func (s *Service) GetTenant(ctx context.Context, id idgen.ID) (*Tenant, error) {
 
 // check 校验套餐存在，规整并校验域名（大小写不敏感、格式、保留域名），并确保域名未被其他租户占用。
 func (s *Service) check(ctx context.Context, in *TenantInput, exclude idgen.ID) error {
-	if _, err := s.GetPackage(ctx, in.PackageID); err != nil {
+	p, err := s.GetPackage(ctx, in.PackageID)
+	if err != nil {
 		return bad("tenant.package_not_found")
+	}
+	if p.Status != "1" && exclude == 0 {
+		return bad("tenant.package_disabled")
+	}
+	if p.Status != "1" && exclude != 0 {
+		cur, err := s.GetTenant(ctx, exclude)
+		if err != nil {
+			return err
+		}
+		if cur.PackageID != in.PackageID {
+			return bad("tenant.package_disabled")
+		}
 	}
 	d, err := NormalizeDomain(in.Domain)
 	if err != nil {
@@ -293,10 +322,12 @@ func (s *Service) CreateTenant(ctx context.Context, in TenantInput) (*Tenant, er
 		if err := tx.Create(t).Error; err != nil {
 			return err
 		}
-		if plan == nil {
-			return nil
+		if plan != nil {
+			if err := createTenantAdmin(ctx, tx, t.ID, plan); err != nil {
+				return err
+			}
 		}
-		return createTenantAdmin(ctx, tx, t.ID, plan)
+		return seedTenantBase(tx, t.ID)
 	})
 	if err != nil {
 		return nil, err
@@ -368,6 +399,9 @@ func (s *Service) UpdateTenant(ctx context.Context, id idgen.ID, in TenantInput)
 		"status": status, "admin_username": admin,
 		"max_users": in.MaxUsers, "max_roles": in.MaxRoles, "max_storage_mb": in.MaxStorageMb,
 		"ai_enabled": aiEnabled, "ai_daily_quota": in.AiDailyQuota,
+		"company_name": strings.TrimSpace(in.CompanyName), "contact_name": strings.TrimSpace(in.ContactName),
+		"contact_phone": strings.TrimSpace(in.ContactPhone), "contact_email": strings.TrimSpace(in.ContactEmail),
+		"logo_url": strings.TrimSpace(in.LogoURL),
 	}).Error
 	if err != nil {
 		return nil, err

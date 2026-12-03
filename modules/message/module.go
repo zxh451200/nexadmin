@@ -43,8 +43,8 @@ func (module) TenantTables() []tenant.Table {
 	return []tenant.Table{{Name: "sys_message", Column: "tenant_id"}}
 }
 
-// Seed 种入演示消息（setup.Seeder）。
-func (module) Seed(db *gorm.DB) error { return seed(db) }
+// SeedDemo 种入演示消息（setup.DemoSeeder），仅当向导勾选"导入演示数据"时运行。
+func (module) SeedDemo(db *gorm.DB) error { return seed(db) }
 
 // Register 注册路由。消息只读写“自己的”数据，登录即可，不挂权限点；
 // message:list 仅登记给菜单/角色模块展示（消息中心页面入口用）。

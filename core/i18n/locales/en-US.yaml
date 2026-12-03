@@ -81,6 +81,8 @@ tenant:
   expire_invalid: "Invalid expiry time format."
   package_in_use: "This package is still used by tenants and cannot be deleted."
   package_not_found: "The tenant package does not exist."
+  package_name_taken: "A package with this name already exists."
+  package_disabled: "The selected package is disabled. Choose an enabled one."
   status_invalid: "Invalid tenant status."
   tenant_in_use: "This tenant still has data (e.g. %s). Clear its users and business data before deleting."
 notice:

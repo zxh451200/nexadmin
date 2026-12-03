@@ -17,8 +17,8 @@ type module struct{}
 
 func (module) Name() string { return "log" }
 
-// Seed 种入演示日志（setup.Seeder）。
-func (module) Seed(db *gorm.DB) error {
+// SeedDemo 种入演示日志（setup.DemoSeeder），仅当向导勾选"导入演示数据"时运行。
+func (module) SeedDemo(db *gorm.DB) error {
 	if err := seedOper(db); err != nil {
 		return err
 	}

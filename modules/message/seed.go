@@ -15,7 +15,7 @@ type seedMsg struct {
 	read                           bool
 }
 
-// 与前端 message.mock.ts 一致的演示消息。
+// 与前端 message.mock.ts 一致的演示消息，仅勾选"导入演示数据"时种入。
 var seedMsgs = []seedMsg{
 	{"security", "检测到异地登录", "您的账号于 10 分钟前在 上海 (IP 203.0.113.24) 登录。如非本人操作，请立即修改密码。", "/profile", 10, false},
 	{"todo", "待审批：张伟的请假申请", "张伟提交了 3 天年假申请（10/20 - 10/22），等待您审批。", "/dashboard", 35, false},

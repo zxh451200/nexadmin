@@ -81,6 +81,8 @@ tenant:
   expire_invalid: "到期时间格式不正确"
   package_in_use: "套餐仍被租户使用，不能删除"
   package_not_found: "租户套餐不存在"
+  package_name_taken: "该套餐名称已存在"
+  package_disabled: "所选套餐已停用，请改选启用的套餐"
   status_invalid: "租户状态不正确"
   tenant_in_use: "该租户名下仍有 %s 等数据，先清空租户内用户与业务数据后再删除"
 notice:

@@ -226,5 +226,5 @@ func createTenantAdmin(ctx context.Context, tx *gorm.DB, tid idgen.ID, p *adminP
 	if err := tx.Create(&adminUserRole{UserID: u.ID, RoleID: role.ID}).Error; err != nil {
 		return err
 	}
-	return seedTenantBase(tx, tid)
+	return nil
 }

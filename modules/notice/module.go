@@ -27,8 +27,8 @@ func (module) TenantTables() []tenant.Table {
 	}
 }
 
-// Seed 种入出厂公告（setup.Seeder）。
-func (module) Seed(db *gorm.DB) error { return seed(db) }
+// SeedDemo 种入演示公告（setup.DemoSeeder），仅当向导勾选"导入演示数据"时运行。
+func (module) SeedDemo(db *gorm.DB) error { return seed(db) }
 
 // Register 注册路由。登录即可用的接口不挂权限点（只读写“自己的”数据）。
 func (module) Register(r *gin.RouterGroup, d *core.Deps) {

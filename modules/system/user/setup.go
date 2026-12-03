@@ -138,8 +138,9 @@ func factoryUsers() []seedUser {
 	}
 }
 
-// Seed 幂等种入演示用户：按（默认租户, 账号）判断，包括已删除的，已存在一律不动。
-func (*module) Seed(db *gorm.DB) error {
+// SeedDemo 幂等种入演示用户：按（默认租户, 账号）判断，包括已删除的，已存在一律不动。
+// 仅当向导勾选"导入演示数据"时运行（setup.DemoSeeder），新系统默认只有向导创建的管理员。
+func (*module) SeedDemo(db *gorm.DB) error {
 	return skipTenant(db).Transaction(func(tx *gorm.DB) error {
 		for _, s := range factoryUsers() {
 			var n int64
