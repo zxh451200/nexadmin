@@ -1,6 +1,8 @@
 ﻿node_modules/
 dist/
 bin/
+# macOS 目录元数据，任何层级都不入库
+.DS_Store
 data/*
 !data/.gitkeep
 logs/*
