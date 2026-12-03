@@ -56,11 +56,6 @@
   --chart-3: 268 70% 55%;
   --chart-4: 152 65% 32%;
   --chart-5: 32 95% 42%;
-  --chart-1-foreground: 0 0% 100%;
-  --chart-2-foreground: 0 0% 100%;
-  --chart-3-foreground: 0 0% 100%;
-  --chart-4-foreground: 0 0% 100%;
-  --chart-5-foreground: 0 0% 100%;
 
   color-scheme: light;
 }
@@ -121,21 +116,18 @@
   --chart-3: 268 80% 66%;
   --chart-4: 152 60% 50%;
   --chart-5: 32 95% 58%;
-  --chart-1-foreground: 228 16% 9%;
-  --chart-2-foreground: 228 16% 9%;
-  --chart-3-foreground: 228 16% 9%;
-  --chart-4-foreground: 228 16% 9%;
-  --chart-5-foreground: 228 16% 9%;
 
   color-scheme: dark;
 }
 
 /* ---- 主题预设（照抄模板 data-theme-preset 机制，oklch→HSL 近似换算）----
    挂在 <html data-preset="…"> 上；预设排在 .dark 之后：light 预设块盖 ：root，
-   .dark + 预设（双选择器）盖 .dark。default 不写块 = 现有靛蓝/neutral 主题本身。 */
+   .dark + 预设（双选择器）盖 .dark。default 不写块 = 现有靛蓝/neutral 主题本身。
+   预设**只换颜色**：--radius、动效、字体一律留在 :root，切主题不许改几何。
+   状态色（success/warning/info/destructive）每个预设自带一套，免得切换后绿/黄跟主色撞温；
+   浅色下状态底一律配白字，对比度按 ≥4.5:1 取值。 */
 
 [data-preset='tangerine'] {
-  --radius: 0.625rem;
   --background: 220 14% 94%;
   --foreground: 0 0% 24%;
   --card: 0 0% 100%;
@@ -150,9 +142,15 @@
   --muted-foreground: 220 9% 46%;
   --accent: 220 14% 91%;
   --accent-foreground: 235 45% 38%;
-  --destructive: 0 74% 56%;
+  --destructive: 0 70% 46%;
+  --success: 154 50% 30%;
+  --warning: 32 88% 34%;
+  --info: 205 70% 34%;
   --border: 220 13% 88%;
-  --input: 220 14% 96%;
+  /* --input 是可交互控件的边框色（填充走 --background），按顶部约定要比 --border 深一档。
+     tangerine 原模板给的是 96%，按「输入框底色」理解写的；套到 border-input 上会变成比画布
+     还白的描边：输入框没有轮廓、Switch 未选中轨道隐形，整片发虚。88% → 80%。 */
+  --input: 220 13% 80%;
   --ring: 24 74% 54%;
   --brand-from: 20 85% 55%;
   --brand-to: 35 95% 55%;
@@ -183,9 +181,12 @@
   --muted-foreground: 225 8% 62%;
   --accent: 235 16% 24%;
   --accent-foreground: 225 30% 80%;
-  --destructive: 0 74% 56%;
+  --destructive: 0 74% 60%;
+  --success: 152 50% 55%;
+  --warning: 32 90% 62%;
+  --info: 205 75% 60%;
   --border: 233 14% 27%;
-  --input: 233 14% 27%;
+  --input: 233 14% 33%;
   --ring: 24 74% 54%;
   --brand-from: 20 85% 60%;
   --brand-to: 35 95% 58%;
@@ -204,7 +205,6 @@
 /* soft-pop：紫色系。画布/卡片/悬停层走同一紫调灰阶，点缀只用紫→品红；
    旧版的 teal secondary + 柠檬 accent + 近黑粗边框跟紫主色撞色，是「整体古怪」的根源。 */
 [data-preset='soft-pop'] {
-  --radius: 1rem;
   --background: 262 30% 97%;
   --foreground: 262 35% 10%;
   --card: 0 0% 100%;
@@ -219,7 +219,10 @@
   --muted-foreground: 262 10% 40%;
   --accent: 262 40% 93%;
   --accent-foreground: 262 60% 38%;
-  --destructive: 0 70% 55%;
+  --destructive: 0 70% 48%;
+  --success: 158 55% 32%;
+  --warning: 32 90% 36%;
+  --info: 200 75% 36%;
   --border: 262 18% 88%;
   --input: 262 16% 80%;
   --ring: 262 80% 54%;
@@ -242,7 +245,6 @@
      主按钮改饱和紫白字（约 violet-600，对白字 5.7:1）；悬停层用紫调而不是柠檬绿；
      输入框边框回到 22% 灰（旧版 92% 近白是筛选框亮边的来源）；
      图表改紫为首的彩色组，明度都在 50% 以上，前景统一深字。 */
-  --radius: 1rem;
   --background: 258 14% 5%;
   --foreground: 258 25% 96%;
   --card: 258 14% 10%;
@@ -258,6 +260,9 @@
   --accent: 262 32% 18%;
   --accent-foreground: 262 70% 87%;
   --destructive: 0 70% 62%;
+  --success: 155 50% 56%;
+  --warning: 36 88% 60%;
+  --info: 200 80% 58%;
   --border: 258 14% 16%;
   --input: 258 12% 22%;
   --ring: 262 83% 58%;
@@ -273,11 +278,6 @@
   --chart-3: 320 75% 62%;
   --chart-4: 152 60% 50%;
   --chart-5: 38 92% 58%;
-  --chart-1-foreground: 258 25% 9%;
-  --chart-2-foreground: 258 25% 9%;
-  --chart-3-foreground: 258 25% 9%;
-  --chart-4-foreground: 258 25% 9%;
-  --chart-5-foreground: 258 25% 9%;
 }
 
 @layer utilities {
