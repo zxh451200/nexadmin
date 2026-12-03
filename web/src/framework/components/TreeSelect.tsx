@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronRight, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { cn } from '@/lib/utils'
 import { api } from '@/framework/request/http'
 import { PickerShell } from './pickers/PickerShell'
@@ -92,7 +93,7 @@ export function TreeSelect({
     if (!kw) return tree
     const filter = (nodes: Node[]): Node[] =>
       nodes.flatMap((n) => {
-        if (String(get(n, labelKey)).toLowerCase().includes(kw)) return [n]
+        if (matchesSearch(get(n, labelKey), kw)) return [n]
         const kids = filter((get(n, childrenKey) as Node[] | undefined) ?? [])
         return kids.length ? [{ ...n, [childrenKey]: kids }] : []
       })

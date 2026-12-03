@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { OptionList, type Option } from './pickers/OptionList'
 import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
@@ -24,7 +25,7 @@ export function OptionPicker({ value, onChange, options, title, placeholder, dis
   const [search, setSearch] = useState('')
   const kw = search.trim().toLowerCase()
   const shown = useMemo(
-    () => (searchable && kw ? options.filter((o) => o.label.toLowerCase().includes(kw)) : options),
+    () => (searchable && kw ? options.filter((o) => matchesSearch(o.label, kw)) : options),
     [options, searchable, kw],
   )
   const labelOf = useMemo(() => new Map(options.map((o) => [o.value, o.label])), [options])

@@ -8,6 +8,7 @@ import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
 import { OptionList, toArray, type Option, type PickerChange } from './pickers/OptionList'
 import { useDebounce } from './pickers/useDebounce'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 
 export interface RemoteSelectProps {
   url: string
@@ -77,12 +78,33 @@ export function RemoteSelect({
     getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
   })
 
-  const options: Option[] = (q.data?.pages ?? []).flatMap((p) => p.list).map((r) => {
+  // 后端按原文搜不到时（如输入拼音），拉一页候选在前端按拼音过滤；拉丁文能命中时优先走后端全量搜索
+  const latinOnly = /^[a-z][a-z\s]*$/i.test(keyword.trim())
+  const mainEmpty = !!q.data && q.data.pages.every((p) => p.list.length === 0 && p.total === 0)
+  const qPinyin = useInfiniteQuery({
+    queryKey: ['remote-select-pinyin', url, params, keyword, pageSize],
+    enabled: open && latinOnly && mainEmpty,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) => {
+      const res = await api.get<Page<Row> | Row[]>(url, { ...params, page: pageParam, pageSize: Math.max(pageSize, 100) })
+      return Array.isArray(res) ? { list: res, total: res.length, page: 1, pageSize: res.length } : res
+    },
+    getNextPageParam: (last) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
+  })
+
+  const toOptions = (pages: { list: Row[] }[]): Option[] => pages.flatMap((p) => p.list).map((r) => {
     const v = String(r[valueKey])
     const label = String(r[labelKey] ?? v)
     labelCache.current.set(v, label)
     return { value: v, label }
   })
+  const options: Option[] = (() => {
+    const main = toOptions(q.data?.pages ?? [])
+    if (!qPinyin.data) return main
+    const seen = new Set(main.map((o) => o.value))
+    const extra = toOptions(qPinyin.data.pages).filter((o) => matchesSearch(o.label, keyword) && !seen.has(o.value))
+    return [...main, ...extra]
+  })()
 
   // 回显兜底：已选项在「已加载结果 / 调用方 initialOptions / 已解析缓存」里都未命中时，
   // 用 resolveLabel 按 id 拉一次名称。selectedKey 是稳定字符串（值数组每次渲染都是新引用，
@@ -159,12 +181,19 @@ export function RemoteSelect({
         onSelect={pick}
         search={search}
         onSearchChange={setSearch}
-        loading={q.isFetching}
+        loading={q.isFetching || qPinyin.isFetching}
         footer={
-          q.hasNextPage ? (
+          q.hasNextPage || qPinyin.hasNextPage ? (
             <div className="border-t border-border p-1">
-              <Button type="button" variant="ghost" size="sm" className="w-full" disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
-                {q.isFetchingNextPage ? t('common.loading') : t('picker.loadMore')}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full"
+                disabled={q.isFetchingNextPage || qPinyin.isFetchingNextPage}
+                onClick={() => { if (q.hasNextPage) void q.fetchNextPage(); else void qPinyin.fetchNextPage() }}
+              >
+                {q.isFetchingNextPage || qPinyin.isFetchingNextPage ? t('common.loading') : t('picker.loadMore')}
               </Button>
             </div>
           ) : undefined

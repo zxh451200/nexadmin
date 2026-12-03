@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
 import { OptionList, type Option } from './pickers/OptionList'
@@ -46,7 +47,7 @@ export function CountrySelect({ value, onChange, allowClear = true, placeholder,
     [nameOf],
   )
   const kw = search.trim().toLowerCase()
-  const options = kw ? all.filter((o) => o.label.toLowerCase().includes(kw) || o.value.toLowerCase() === kw) : all
+  const options = kw ? all.filter((o) => matchesSearch(o.label, kw) || matchesSearch(o.value, kw)) : all
   const shown = options.map((o) => ({ ...o, node: <span>{`${flag(o.value)} ${o.label}`}</span> }))
 
   return (

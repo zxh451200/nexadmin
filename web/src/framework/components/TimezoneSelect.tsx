@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
 import { OptionList, type Option } from './pickers/OptionList'
@@ -158,7 +159,7 @@ export function TimezoneSelect({ value, onChange, allowClear = false, placeholde
 
   const labelOf = (zone: string) => all.find((o) => o.value === zone)?.label ?? zoneLabel(zone, locale, new Date(), text)
   const kw = search.trim().toLowerCase()
-  const options: Option[] = (kw ? all.filter((o) => o.search.includes(kw)) : all).map((o) => ({
+  const options: Option[] = (kw ? all.filter((o) => o.search.includes(kw) || matchesSearch(o.label, kw)) : all).map((o) => ({
     value: o.value,
     label: o.label,
   }))

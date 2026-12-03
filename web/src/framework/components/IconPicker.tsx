@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { icons, type LucideProps } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { cn } from '@/lib/utils'
 import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
@@ -25,7 +26,7 @@ export function IconPicker({ value, onChange, allowClear = true, placeholder, di
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const kw = search.trim().toLowerCase()
-  const list = useMemo(() => (kw ? AVAILABLE.filter((n) => n.toLowerCase().includes(kw)) : AVAILABLE), [kw])
+  const list = useMemo(() => (kw ? AVAILABLE.filter((n) => matchesSearch(n, kw)) : AVAILABLE), [kw])
   const Current = value ? ALL[value] : undefined
 
   return (

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { OptionList, type Option } from '@/framework/components/pickers/OptionList'
 import { PickerShell } from '@/framework/components/pickers/PickerShell'
 import { PickerTrigger } from '@/framework/components/pickers/PickerTrigger'
@@ -41,7 +42,7 @@ export function ConstantPicker({
     return list
   }, [options, selected])
   const kw = search.trim().toLowerCase()
-  const shown = kw ? all.filter((o) => o.label.toLowerCase().includes(kw) || o.value.toLowerCase().includes(kw)) : all
+  const shown = kw ? all.filter((o) => matchesSearch(o.label, kw) || matchesSearch(o.value, kw)) : all
   // 允许自定义时，列表里没有的写法在末尾补一行可点的「使用自定义值」，
   // 点完就把原文存进去（展示侧对认不出的值原样显示，不会瞎翻译）。
   const typed = search.trim()

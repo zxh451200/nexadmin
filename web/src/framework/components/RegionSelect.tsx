@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { matchesSearch } from '@/framework/lib/pinyin-search'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/framework/hooks/use-mobile'
 import type { RegionNode } from '@/framework/request/types'
@@ -85,7 +86,7 @@ export function RegionSelect({ level = 3, value, onChange, allowClear = true, pl
         const hay = `${n.pinyin} ${n.pinyin.replace(/v/g, 'u')}`
         // 任意层级命中即入列：只认叶子的话，北海市这类带区县的地级市永远搜不到。
         // 命中自身就不再下钻，免得同名父子（北海市 → 北海市辖区）重复占行。
-        if (n.name.toLowerCase().includes(kw) || hay.includes(kw)) {
+        if (hay.includes(kw) || matchesSearch(n.name, kw)) {
           out.push(p)
           continue
         }
