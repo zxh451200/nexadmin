@@ -86,6 +86,9 @@ type Reinit struct {
 	In     io.Reader
 	Out    io.Writer
 	Now    func() time.Time
+	// Quiet 只打两行摘要（清了什么、留下什么）和一行结果，开发态用；
+	// 生产保持逐项清单，破坏性操作值得看清每一步。
+	Quiet bool
 }
 
 // BuildPlan 只读地生成清单；库信息、缓存、上传目录任何一项读不到都返回错误（中止，不执行）。
@@ -198,6 +201,24 @@ func (p *Plan) Print(w io.Writer, marker string) {
 	fmt.Fprintf(w, "注意：远程对象存储（S3 / OSS）里的文件不会被删除，需要手动清理。\n")
 }
 
+// PrintQuiet 是 Print 的紧凑版：一行说清要清什么，一行说清留下什么。
+func (p *Plan) PrintQuiet(w io.Writer) {
+	cache := "内存缓存"
+	if p.CacheKeys >= 0 {
+		cache = fmt.Sprintf("nex:* %d 个 key", p.CacheKeys)
+	}
+	fmt.Fprintf(w, "\n将清空 %s（%d 张表 / %s）、%s、上传 %d 个文件、%s\n",
+		p.DB.Name, len(p.DB.Tables), humanBytes(p.DB.Bytes), cache, p.Uploads.Files, "初始化标记")
+	backup := "未装 mysqldump / pg_dump，不备份"
+	switch {
+	case p.BackupFile != "":
+		backup = fmt.Sprintf("已用 %s 备份到 %s", p.BackupTool, p.BackupFile)
+	case p.BackupTool != "":
+		backup = fmt.Sprintf("将用 %s 先备份", p.BackupTool)
+	}
+	fmt.Fprintf(w, "代码与 config 保留；%s；远程 S3 / OSS 不删\n", backup)
+}
+
 // Run 执行完整流程：清单 -> （备份）-> 确认 -> 执行 -> 自动启动。dryRun 只列清单。
 func (r *Reinit) Run(ctx context.Context, dryRun bool) error {
 	p, err := r.BuildPlan(ctx)
@@ -210,9 +231,15 @@ func (r *Reinit) Run(ctx context.Context, dryRun bool) error {
 			return fmt.Errorf("备份失败，已中止（未改动任何数据）: %w", err)
 		}
 	}
-	p.Print(r.Out, setup.MarkerPath(r.Cfg))
+	if r.Quiet {
+		p.PrintQuiet(r.Out)
+	} else {
+		p.Print(r.Out, setup.MarkerPath(r.Cfg))
+	}
 	if dryRun {
-		fmt.Fprintln(r.Out, "\n（--dry-run：只列清单，未执行任何操作）")
+		if !r.Quiet {
+			fmt.Fprintln(r.Out, "\n（--dry-run：只列清单，未执行任何操作）")
+		}
 		return nil
 	}
 
@@ -238,7 +265,9 @@ func (r *Reinit) execute(ctx context.Context, p *Plan) error {
 		if err != nil {
 			return fmt.Errorf("%s失败: %w（已完成的步骤不会回滚，请处理后重新运行 reinit）", name, err)
 		}
-		fmt.Fprintf(r.Out, "  ✓ %s\n", name)
+		if !r.Quiet {
+			fmt.Fprintf(r.Out, "  ✓ %s\n", name)
+		}
 		return nil
 	}
 	if p.Running {
@@ -266,11 +295,20 @@ func (r *Reinit) execute(ctx context.Context, p *Plan) error {
 		return err
 	}
 
-	fmt.Fprintf(r.Out, "\n恢复出厂完成，正在启动……\n")
+	if r.Quiet {
+		fmt.Fprint(r.Out, "\n")
+	} else {
+		fmt.Fprintf(r.Out, "\n恢复出厂完成，正在启动……\n")
+	}
 	if err := r.Svc.Start(); err != nil {
 		return fmt.Errorf("启动失败: %w（可稍后运行 start）", err)
 	}
 	d := r.Cfg.Database
+	if r.Quiet {
+		fmt.Fprintf(r.Out, "✓ 已重置并启动。向导里数据库按旧值填：%s %s:%d/%s，账号 %s（密码见 config/config.yaml）\n",
+			d.Type, d.Host, d.Port, d.Name, d.User)
+		return nil
+	}
 	fmt.Fprintf(r.Out, "向导里的数据库配置请按旧值填写：类型 %s，主机 %s，端口 %d，账号 %s，库名 %s（密码沿用 config/config.yaml 里的旧值，此处不显示）\n",
 		d.Type, d.Host, d.Port, d.User, d.Name)
 	return nil

@@ -42,8 +42,9 @@ const usage = `用法: nexadmin-server [命令]
   restore-bundle --dir <目录> [--tenant <ID>] (--dry-run | --yes)
                       先校验全部成员及目标，必须停服务；导入前备份所有库；
                       --tenant 只恢复指定租户；失败可能部分恢复，不自动回滚
-  reinit [--dry-run] [--platform-only]
-                      恢复出厂（先列清单再确认）；隔离模式必须明确 --platform-only
+  reinit [--dry-run] [--quiet] [--platform-only]
+                      恢复出厂（先列清单再确认）；--quiet 只打两行摘要；
+                      隔离模式必须明确 --platform-only
   recover-plugin-change --status
                       列出源码与二进制恢复事务
   recover-plugin-change --rollback --yes
@@ -244,6 +245,8 @@ func runCommand(cmd string, args []string) error {
 	case "reinit":
 		fs := flag.NewFlagSet("reinit", flag.ContinueOnError)
 		dry := fs.Bool("dry-run", false, "只列清单，不执行")
+		quiet := fs.Bool("quiet", false, "只打两行摘要（清什么、留什么），开发态用")
+		fs.BoolVar(quiet, "q", false, "同 --quiet")
 		platformOnly := fs.Bool("platform-only", false, "隔离模式仅重置平台库；仍清理共享文件、缓存及配置")
 		if err := fs.Parse(args); err != nil {
 			return err
@@ -258,6 +261,7 @@ func runCommand(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
+		r.Quiet = *quiet
 		defer r.Close()
 		return r.Run(context.Background(), *dry)
 	}
