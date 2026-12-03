@@ -95,6 +95,7 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
   const { tabs, open, close } = useTabs()
   const listRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState({ any: false, start: false, end: false })
+  const [menuPath, setMenuPath] = useState<string | null>(null)
   const current = resolveTab(menu, pathname)
 
   const measure = useCallback(() => {
@@ -201,8 +202,12 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
               const active = tab.path === current.path
               const pinned = tab.path === HOME_PATH
               return (
-                <DropdownMenu key={tab.path}>
-                  {/* 右键：用 onContextMenu 触发同一个下拉；这里借助隐藏的受控方式较重，故右键走“⋯”触发器 */}
+                <DropdownMenu
+                  key={tab.path}
+                  open={menuPath === tab.path}
+                  onOpenChange={(open) => setMenuPath(open ? tab.path : null)}
+                >
+                  {/* 右键与“⋯”共用同一个受控下拉，不需要模拟点击触发器 */}
                   <div
                     role="presentation"
                     data-tab-item=""
@@ -217,7 +222,7 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
                     )}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      e.currentTarget.querySelector<HTMLButtonElement>('[data-tab-more]')?.click()
+                      setMenuPath(tab.path)
                     }}
                   >
                     <button
