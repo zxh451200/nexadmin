@@ -45,6 +45,7 @@ func writeErrorPage(c *gin.Context, status int) {
 func writeSessionPage(c *gin.Context, payload any, next string) {
 	b, err := json.Marshal(payload) // json.Marshal 默认转义 < > &，不能跳出 <script>
 	if err != nil {
+		_ = c.Error(err)
 		writeErrorPage(c, http.StatusInternalServerError)
 		return
 	}

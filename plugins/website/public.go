@@ -136,6 +136,7 @@ func (h *siteHandler) render(c *gin.Context, name string, status int, v *siteVie
 	// 站点永远可访问（宁可样式退回内置，也不给访客看 500）。
 	t, ok := themePackFor(v.ThemeID)[name]
 	if !ok {
+		_ = c.Error(fmt.Errorf("website: template %q missing (theme %s)", name, v.ThemeID))
 		c.String(http.StatusInternalServerError, "template %q missing", name)
 		return
 	}
@@ -184,6 +185,7 @@ func (h *siteHandler) render(c *gin.Context, name string, status int, v *siteVie
 	}
 	var b strings.Builder
 	if err := t.ExecuteTemplate(&b, "layout", v); err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "render failed")
 		return
 	}
@@ -194,6 +196,7 @@ func (h *siteHandler) notFound(c *gin.Context, v *siteView) {
 	if v == nil {
 		var err error
 		if v, err = h.baseView(c.Request.Context(), langOf(c).Code, 3); err != nil {
+			_ = c.Error(err)
 			c.String(http.StatusInternalServerError, "render failed")
 			return
 		}
@@ -209,6 +212,7 @@ func (h *siteHandler) home(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 3)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -284,6 +288,7 @@ func (h *siteHandler) newsList(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(ctx, lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -327,11 +332,13 @@ func (h *siteHandler) newsList(c *gin.Context) {
 	v.NewsQuery = q
 	posts, total, err := h.svc.PublishedPostsPage(ctx, lang.Code, term, q, page, newsPageSize)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
 	cats, err := h.svc.ListCategories(ctx)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -390,6 +397,7 @@ func (h *siteHandler) postDetail(c *gin.Context) {
 	p, err := h.svc.PublishedPostBy(c.Request.Context(), slug, lang.Code)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			_ = c.Error(err)
 			c.String(http.StatusInternalServerError, "site unavailable")
 			return
 		}
@@ -404,6 +412,7 @@ func (h *siteHandler) postDetail(c *gin.Context) {
 	}
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -466,6 +475,7 @@ func (h *siteHandler) productsList(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(ctx, lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -511,6 +521,7 @@ func (h *siteHandler) productsList(c *gin.Context) {
 	// 类目树先取：选中父类时要拿到它的后代 slug，才能把子类商品一起查出来。
 	cats, err := h.svc.ListProductCategories(ctx)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -525,6 +536,7 @@ func (h *siteHandler) productsList(c *gin.Context) {
 	v.ProductCategories = ProductCategoryLinks(cats, active)
 	products, total, err := h.svc.PublishedProductsPage(ctx, lang.Code, term, q, page, productsPageSize)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -580,6 +592,7 @@ func (h *siteHandler) productDetail(c *gin.Context) {
 	p, err := h.svc.PublishedProductBy(c.Request.Context(), slug, lang.Code)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			_ = c.Error(err)
 			c.String(http.StatusInternalServerError, "site unavailable")
 			return
 		}
@@ -594,6 +607,7 @@ func (h *siteHandler) productDetail(c *gin.Context) {
 	}
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -648,6 +662,7 @@ func (h *siteHandler) faqPage(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -663,11 +678,13 @@ func (h *siteHandler) sitemapPage(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(ctx, lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
 	groups, err := h.svc.SitemapGroups(ctx, lang.Code)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -716,6 +733,7 @@ func (h *siteHandler) pageDetail(c *gin.Context) {
 	p, err := h.svc.PublishedPageBy(c.Request.Context(), slug, lang.Code)
 	if err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			_ = c.Error(err)
 			c.String(http.StatusInternalServerError, "site unavailable")
 			return
 		}
@@ -730,6 +748,7 @@ func (h *siteHandler) pageDetail(c *gin.Context) {
 	}
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -763,6 +782,7 @@ func (h *siteHandler) contact(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -927,6 +947,7 @@ func (h *siteHandler) asset(c *gin.Context) {
 	}
 	sub, err := fs.Sub(staticFS, "static")
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "asset unavailable")
 		return
 	}
@@ -953,6 +974,7 @@ func (h *siteHandler) asset(c *gin.Context) {
 func (h *siteHandler) favicon(c *gin.Context) {
 	set, err := h.svc.Settings(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "favicon unavailable")
 		return
 	}
@@ -1124,11 +1146,13 @@ func (h *siteHandler) robots(c *gin.Context) {
 func (h *siteHandler) sitemap(c *gin.Context) {
 	entries, err := h.svc.SitemapEntries(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "sitemap unavailable")
 		return
 	}
 	set, err := h.svc.Settings(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "sitemap unavailable")
 		return
 	}

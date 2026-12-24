@@ -201,11 +201,13 @@ func (h *siteHandler) rss(c *gin.Context) {
 	lang := SiteDefaultLanguage()
 	posts, _, err := h.svc.PublishedPostsPage(ctx, lang.Code, termFilter{}, "", 1, 20)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "rss unavailable")
 		return
 	}
 	set, err := h.svc.Settings(ctx)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "rss unavailable")
 		return
 	}

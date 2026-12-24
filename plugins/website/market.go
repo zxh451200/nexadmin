@@ -457,6 +457,7 @@ func (h *siteHandler) marketList(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -491,6 +492,7 @@ func (h *siteHandler) marketDetail(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -531,6 +533,7 @@ func (h *siteHandler) marketDetail(c *gin.Context) {
 func (h *siteHandler) marketIndexJSON(c *gin.Context) {
 	ok, err := h.marketEnabled(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -586,6 +589,7 @@ func (h *siteHandler) marketIndexJSON(c *gin.Context) {
 func (h *siteHandler) marketDownload(c *gin.Context) {
 	ok, err := h.marketEnabled(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -652,6 +656,7 @@ func (h *siteHandler) marketDownload(c *gin.Context) {
 func (h *siteHandler) marketChecksum(c *gin.Context) {
 	ok, err := h.marketEnabled(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -682,6 +687,7 @@ func (h *siteHandler) marketChecksum(c *gin.Context) {
 	}
 	sum, err := fileSHA256(path)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "checksum unavailable")
 		return
 	}
@@ -697,6 +703,7 @@ func (h *siteHandler) marketSignature(c *gin.Context) {
 	}
 	ok, err := h.marketEnabled(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -727,6 +734,7 @@ func (h *siteHandler) marketSignature(c *gin.Context) {
 	}
 	sig, err := market.SignFile(path, h.signKey)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "signature unavailable")
 		return
 	}
@@ -752,6 +760,7 @@ func (h *siteHandler) marketPublicKey(c *gin.Context) {
 func (h *siteHandler) marketRate(c *gin.Context) {
 	ok, err := h.marketEnabled(c.Request.Context())
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}

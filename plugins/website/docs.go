@@ -601,6 +601,7 @@ func (h *siteHandler) docsIndex(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 3)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -617,6 +618,7 @@ func (h *siteHandler) docPage(c *gin.Context) {
 	if !ok {
 		v, err := h.baseView(c.Request.Context(), langOf(c).Code, 3)
 		if err != nil {
+			_ = c.Error(err)
 			c.String(http.StatusInternalServerError, "site unavailable")
 			return
 		}
@@ -627,11 +629,13 @@ func (h *siteHandler) docPage(c *gin.Context) {
 	doc := resolveDoc(item, lang)
 	content, err := renderDocHTML(doc.File)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "docs unavailable")
 		return
 	}
 	v, err := h.baseView(c.Request.Context(), lang.Code, 3)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}

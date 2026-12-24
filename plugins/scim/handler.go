@@ -87,11 +87,13 @@ func (s *service) listUsers(c *gin.Context) {
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
+		_ = c.Error(err)
 		scimError(c, 500, "internal error")
 		return
 	}
 	if count > 0 {
 		if err := q.Order("id").Offset(start - 1).Limit(count).Find(&rows).Error; err != nil {
+			_ = c.Error(err)
 			scimError(c, 500, "internal error")
 			return
 		}
@@ -336,6 +338,7 @@ func (s *service) listGroups(c *gin.Context) {
 	var rows []group
 	if count > 0 {
 		if err := q.Order("id").Offset(start - 1).Limit(count).Find(&rows).Error; err != nil {
+			_ = c.Error(err)
 			scimError(c, 500, "internal error")
 			return
 		}
@@ -349,6 +352,7 @@ func (s *service) listGroups(c *gin.Context) {
 	var ms []groupMember
 	if len(ids) > 0 {
 		if err := s.db.WithContext(c.Request.Context()).Where("group_id IN ? AND tenant_id = ?", ids, mustTenant(c)).Find(&ms).Error; err != nil {
+			_ = c.Error(err)
 			scimError(c, 500, "internal error")
 			return
 		}
@@ -375,6 +379,7 @@ func (s *service) getGroup(c *gin.Context) {
 	}
 	r, err := s.groupResource(c, g)
 	if err != nil {
+		_ = c.Error(err)
 		scimError(c, 500, "internal error")
 		return
 	}

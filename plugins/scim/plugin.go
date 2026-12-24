@@ -123,6 +123,7 @@ func (s *service) bearer() gin.HandlerFunc {
 				c.Header("WWW-Authenticate", "Bearer")
 				scimError(c, 401, "invalid credentials")
 			} else {
+				_ = c.Error(err)
 				scimError(c, 500, "credential store unavailable")
 			}
 			c.Abort()

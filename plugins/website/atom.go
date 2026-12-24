@@ -18,11 +18,13 @@ func (h *siteHandler) atom(c *gin.Context) {
 	lang := SiteDefaultLanguage()
 	posts, _, err := h.svc.PublishedPostsPage(ctx, lang.Code, termFilter{}, "", 1, 20)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "atom unavailable")
 		return
 	}
 	set, err := h.svc.Settings(ctx)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "atom unavailable")
 		return
 	}

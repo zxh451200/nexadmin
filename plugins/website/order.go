@@ -496,6 +496,7 @@ func (h *siteHandler) purchasePage(c *gin.Context) {
 	lang := langOf(c)
 	v, err := h.baseView(c.Request.Context(), lang.Code, 0)
 	if err != nil {
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
@@ -506,6 +507,7 @@ func (h *siteHandler) purchasePage(c *gin.Context) {
 			h.notFound(c, nil)
 			return
 		}
+		_ = c.Error(err)
 		c.String(http.StatusInternalServerError, "site unavailable")
 		return
 	}
