@@ -90,12 +90,14 @@ summary: 按任务安装、授权、启停和卸载插件，并核对 free/pro�
 | `codegen` | 代码生成器 | 1.4.0 |
 | `crm` | 客户主数据 | 0.1.0 |
 | `cron` | 定时任务 | 1.0.0 |
+| `i18n-editor` | 多语言在线编辑 | 1.1.0 |
 | `imports` | 导入中心 | 0.1.0 |
 | `kb` | 知识库 | 0.1.0 |
 | `ldap` | LDAP/AD 登录 | 0.1.0 |
 | `maps` | 地图服务 | 0.1.0 |
 | `realname` | 证件实名 | 0.1.0 |
 | `totp` | 两步验证 | 1.0.0 |
+| `website` | 企业官网 | 0.6.1 |
 | `website-theme-auvex` | 官网主题 · AUVEX 数控机床 | 1.0.0 |
 | `website-theme-solaris` | 官网主题 · SOLARIS 储能系统 | 1.0.0 |
 | `website-theme-torkon` | 官网主题 · TORKON 工业工具 | 1.0.0 |
@@ -109,7 +111,6 @@ summary: 按任务安装、授权、启停和卸载插件，并核对 free/pro�
 | `audit` | 数据变更审计 | 1.0.0 |
 | `devicehub` | 设备接入与监控 | 0.1.0 |
 | `formbuilder` | 表单构建器 | 1.0.0 |
-| `i18n-editor` | 多语言在线编辑 | 1.0.0 |
 | `identity` | 身份源 | 1.0.0 |
 | `im` | 在线客服 | 0.6.0 |
 | `media` | 媒体优化 | 0.1.0 |
@@ -119,7 +120,6 @@ summary: 按任务安装、授权、启停和卸载插件，并核对 free/pro�
 | `scim` | SCIM 用户同步 | 1.0.0 |
 | `security` | 高级安全 | 1.0.0 |
 | `ticket` | 工单中心 | 0.1.0 |
-| `website` | 企业官网 | 0.6.0 |
 | `workflow` | 工作流 | 0.2.0 |
 
 各插件具体做什么、入口在哪个菜单，见[内置模块清单](features-modules.md)。插件包怎么组织、怎么打包安装，见[插件开发指南](plugin-development.md)。

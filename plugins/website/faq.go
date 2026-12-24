@@ -91,7 +91,7 @@ func (s *Service) PublicFaqs(ctx context.Context, lang string) []Faq {
 	}
 	out := rows[:0]
 	for i := range rows {
-		if lang != defaultLang.Code && !rows[i].translated(lang) {
+		if lang != DefaultLanguage().Code && !rows[i].translated(lang) {
 			continue
 		}
 		rows[i].localize(lang)

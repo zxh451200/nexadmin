@@ -180,7 +180,7 @@ This table is generated from source and grouped by module. Endpoints sharing a p
 | scim (plugin) | `scim:token` | `POST /plugins/scim/tokens`<br>`DELETE /plugins/scim/tokens/:id` |
 | scim (plugin) | Public (Bearer token) | `POST /plugins/scim/v2/Users`<br>`PUT /plugins/scim/v2/Users/:id`<br>`PATCH /plugins/scim/v2/Users/:id`<br>`DELETE /plugins/scim/v2/Users/:id`<br>`POST /plugins/scim/v2/Groups`<br>`PUT /plugins/scim/v2/Groups/:id`<br>`PATCH /plugins/scim/v2/Groups/:id`<br>`DELETE /plugins/scim/v2/Groups/:id` |
 | i18n-editor (plugin) | `i18n-editor:list` | `GET /plugins/i18n-editor/entries`<br>`GET /plugins/i18n-editor/versions` |
-| i18n-editor (plugin) | `i18n-editor:edit` | `PUT /plugins/i18n-editor/entries` |
+| i18n-editor (plugin) | `i18n-editor:edit` | `PUT /plugins/i18n-editor/entries`<br>`PUT /plugins/i18n-editor/entries/batch` |
 | i18n-editor (plugin) | `i18n-editor:publish` | `POST /plugins/i18n-editor/publish`<br>`POST /plugins/i18n-editor/rollback` |
 | im (plugin, path prefix `/plugins/im`) | `im:list` | `GET /plugins/im/conversations`<br>`GET /plugins/im/badge`<br>`GET /plugins/im/conversations/:no/messages`<br>`POST /plugins/im/conversations-export-async`<br>`GET /plugins/im/stats`<br>`POST /plugins/im/presence/heartbeat`<br>`GET /plugins/im/agents`<br>`GET /plugins/im/settings`<br>`POST /plugins/im/stream-ticket`<br>`GET /plugins/im/stream/:no` |
 | im (plugin) | `im:reply` | `POST /plugins/im/conversations/:no/messages`<br>`POST /plugins/im/conversations/:no/messages/:seq/recall`<br>`POST /plugins/im/conversations/:no/claim`<br>`POST /plugins/im/conversations/:no/release`<br>`POST /plugins/im/conversations/:no/typing`<br>`GET /plugins/im/quick-replies`<br>`POST /plugins/im/conversations/:no/attachments` |

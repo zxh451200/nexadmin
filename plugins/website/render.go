@@ -982,7 +982,7 @@ func (v *siteView) LangsJSON() template.JS {
 // ensureLang 给手工构造的 siteView（测试、降级渲染）补齐语言字段。
 func (v *siteView) ensureLang() {
 	if v.Lang.Code == "" {
-		v.Lang = defaultLang
+		v.Lang = DefaultLanguage()
 	}
 	if len(v.Languages) == 0 {
 		v.Languages = Languages()

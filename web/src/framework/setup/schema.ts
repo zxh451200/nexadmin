@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { TFunction } from 'i18next'
+import '@/framework/i18n/zod'
 
 export const DB_TYPES = ['mysql', 'mariadb', 'postgresql'] as const
 export const DEFAULT_PORT: Record<(typeof DB_TYPES)[number], string> = { mysql: '3306', mariadb: '3306', postgresql: '5432' }

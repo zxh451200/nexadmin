@@ -2,7 +2,7 @@
   "language": {
     "menu": "语言管理",
     "desc": "全站唯一的语言清单：后台界面、公开站路由、字典标签与导出表头都读这一份。",
-    "hint": "新增或删除语言、改路径前缀后要重启服务，公开站才会按新前缀注册页面路由。",
+    "hint": "新增、删除、启停语言或修改路径前缀均实时生效，无需重启服务；建议保存后点下方入口补齐该语言的界面词条。",
     "configHint": "首次启动后清单以数据库为准，config.yaml 里的 languages 只作初始种子、此后修改不再生效。",
     "add": "添加语言",
     "remove": "删除语言",
@@ -35,11 +35,12 @@
     "codeInvalid": "语言代码格式不对，如 zh-CN、ja-JP",
     "codeDup": "语言代码重复",
     "prefixInvalid": "路径前缀只能用字母、数字和连字符",
+    "prefixReserved": "该前缀为系统保留（如 api、admin、plugins 等），请换一个前缀",
     "removeDefaultBlocked": "默认语言不能删除，先把别的语言设为默认",
     "reorder": "拖动调整顺序",
     "restoredDraft": "已恢复上次未保存的修改",
     "i18nEditor": "界面文案翻译",
-    "i18nEditorHint": "逐条编辑后台与官网的界面文案、查看各语言覆盖度：",
+    "i18nEditorHint": "新语言可一键 AI 机翻补齐未翻译词条、原文兜底预填，并查看各语言实时覆盖率：",
     "i18nEditorCta": "打开翻译编辑器"
   }
 }

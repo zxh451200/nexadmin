@@ -147,18 +147,18 @@ plugins:
         description: 'Design forms visually and publish them to signed-in users; submissions are collected automatically and exportable to Excel.'
   - id: i18n-editor
     name: 多语言在线编辑
-    description: 在网页上直接改界面文案的翻译：支持草稿、发布和按版本回滚，不用改代码文件。
+    description: 在网页上直接维护界面文案翻译：新语言一键预填原文、AI 机翻补齐未翻译词条，支持草稿、发布和按版本回滚，不用改代码文件或重启。
     category: content
-    edition: pro
-    version: 1.0.0
-    price: 待定
+    edition: free
+    version: 1.1.0
+    price: 免费
     author: NexAdmin
     repo: zxh451200/nexadmin-plugins
     subdir: i18n-editor
     i18n:
       en-US:
         name: Translation Editor
-        description: 'Edit UI translations in the browser with drafts, publishing and per-version rollback — no code files to touch.'
+        description: 'Edit UI translations in the browser: one-click source prefill and AI translation for missing keys, with drafts, publishing and per-version rollback — no code edits or restart.'
   - id: identity
     name: 身份源
     description: 按租户接入企业自己的账号体系：LDAP/AD 登录、CAS 单点登录，配置好就能用企业账号进后台。
@@ -359,9 +359,9 @@ plugins:
     name: 企业官网
     description: 即装即用的企业官网（你正在看的这个站）：访客免登录浏览，后台直接改文案、新闻与产品。
     category: content
-    edition: pro
-    version: 0.6.0
-    price: 待定
+    edition: free
+    version: 0.6.1
+    price: 免费
     author: NexAdmin
     repo: zxh451200/nexadmin-plugins
     subdir: website

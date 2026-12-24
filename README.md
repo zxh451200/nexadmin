@@ -56,10 +56,10 @@ sh scripts/build.sh
 
 ```bash
 go run ./cmd/server                        # 后端
-VITE_MOCK=false npm --prefix web run dev   # 前端
+npm --prefix web run dev                   # 前端（默认连真后端）
 ```
 
-打开 `http://localhost:5173/admin/`。默认 `.env.development` 开启 mock；`VITE_MOCK=false` 才会联调真实后端与数据库，生产构建关闭 mock。`nexadmin new` 默认带 `totp` 安全基线，不需要时加 `--without-totp`；其他插件按需安装。
+打开 `http://localhost:5173/admin/`。默认 `.env.development` 为 `VITE_MOCK=false` 直连真实后端与数据库；纯前端页面开发可用 `npm --prefix web run dev:mock` 开启假数据，生产构建强制关闭 mock。`nexadmin new` 默认带 `totp` 安全基线，不需要时加 `--without-totp`；其他插件按需安装。
 
 ## 文档索引
 

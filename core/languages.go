@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"gorm.io/gorm"
@@ -62,6 +63,18 @@ var (
 
 	loadedLangs atomic.Pointer[[]Language] // 生效清单（只含启用的语言）
 	allLangs    atomic.Pointer[[]Language] // 全量清单（含停用的，管理页用）
+
+	// reservedPrefixes 已在路由树或机器入口占用的首段，语言前缀不能占用，
+	// 否则 /<prefix>/... 动态分发会与 API、后台、静态资源、包下载互相遮蔽。
+	reservedPrefixes = map[string]bool{
+		"api": true, "admin": true, "assets": true, "website-assets": true,
+		"plugins": true, "website": true, "system": true, "internal": true,
+	}
+
+	langListeners struct {
+		sync.Mutex
+		fns []func([]Language)
+	}
 )
 
 // NormalizeLanguages 校验并补全一份语言清单：后台保存与启动加载共用同一套规则。
@@ -141,6 +154,9 @@ func NormalizeLanguages(list []Language) ([]Language, error) {
 			}
 			if strings.ContainsAny(l.Prefix, "/?# ") {
 				return nil, fmt.Errorf("语言路径前缀非法: %s", l.Prefix)
+			}
+			if reservedPrefixes[strings.ToLower(l.Prefix)] {
+				return nil, fmt.Errorf("语言路径前缀 %s 是系统保留前缀，请换一个（如用完整语言码）", l.Prefix)
 			}
 		}
 		if seenPrefix[l.Prefix] {
@@ -256,8 +272,8 @@ func ReloadLanguages(db *gorm.DB, cfg *config.Config) error {
 // SaveLanguageList 校验后整表替换 sys_language，并立即重建进程内清单。
 // 返回落库后的规范全量清单（含停用语言，字段已补全）；生效集用 Languages() 取。
 //
-// 公开站按前缀注册的路由在引擎构建期生成，运行中不能加路由：调用方必须把
-// 「需重启生效」告诉用户，这里不试图热改路由。
+// 落库并重建文案包后同步触发 OnLanguagesChanged 订阅方（如官网经 SetSiteLanguageDispatch
+// 在运行期按内存语言表分发前缀路由），新增/启停/改前缀均免重启。
 func SaveLanguageList(db *gorm.DB, cfg *config.Config, list []Language) ([]Language, error) {
 	if db == nil {
 		return nil, fmt.Errorf("core: 数据库不可用")
@@ -267,21 +283,63 @@ func SaveLanguageList(db *gorm.DB, cfg *config.Config, list []Language) ([]Langu
 		return nil, err
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("id > 0").Delete(&languageRow{}).Error; err != nil {
-			return err
-		}
-		rows := make([]languageRow, 0, len(normalized))
-		for i, l := range normalized {
-			rows = append(rows, rowOf(l, (i+1)*10))
-		}
-		return tx.Create(&rows).Error
+		return replaceLanguageRows(tx, normalized)
 	}); err != nil {
 		return nil, err
 	}
 	if err := ReloadLanguages(db, cfg); err != nil {
 		return nil, err
 	}
+	notifyLanguagesChanged(Languages())
 	return AllLanguages(), nil
+}
+
+// replaceLanguageRows 在事务内整表替换 sys_language 行。独立成函数便于离线 DryRun 契约测试覆盖。
+func replaceLanguageRows(tx *gorm.DB, normalized []Language) error {
+	if err := tx.Where("id > 0").Delete(&languageRow{}).Error; err != nil {
+		return err
+	}
+	rows := make([]languageRow, 0, len(normalized))
+	disabledCodes := make([]string, 0)
+	for i, l := range normalized {
+		rows = append(rows, rowOf(l, (i+1)*10))
+		if l.Enabled != nil && !*l.Enabled {
+			disabledCodes = append(disabledCodes, l.Code)
+		}
+	}
+	if err := tx.Create(&rows).Error; err != nil {
+		return err
+	}
+	// GORM 对带 default:true 标签的 bool 字段在 Create 时会把零值 false 当作“未填”而交给库默认值 true，
+	// 所以停用标记必须在插入后显式 UPDATE 写入（单列 Update 不会忽略 false）。
+	if len(disabledCodes) > 0 {
+		return tx.Model(&languageRow{}).Where("code IN ?", disabledCodes).Update("enabled", false).Error
+	}
+	return nil
+}
+
+// OnLanguagesChanged 注册语言清单热更新回调：SaveLanguageList 落库并重建文案包后同步调用，
+// 参数为最新生效清单（只含启用语言）。供官网等按语言提供运行期能力的模块订阅，免重启生效。
+// 回调须自行保证并发安全（HTTP 请求可能同时在读），回调内不要反向调用 SaveLanguageList。
+func OnLanguagesChanged(fn func([]Language)) {
+	if fn == nil {
+		return
+	}
+	langListeners.Lock()
+	langListeners.fns = append(langListeners.fns, fn)
+	langListeners.Unlock()
+}
+
+func notifyLanguagesChanged(list []Language) {
+	langListeners.Lock()
+	fns := append([]func([]Language){}, langListeners.fns...)
+	langListeners.Unlock()
+	for _, fn := range fns {
+		func() {
+			defer func() { _ = recover() }() // 单个订阅方异常不阻断语言保存
+			fn(list)
+		}()
+	}
 }
 
 // Languages 返回进程内已加载的生效清单（只含启用的语言）；SyncLanguageTable 之前回落到 config 清单。

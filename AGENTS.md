@@ -30,7 +30,9 @@ NexAdmin 框架母版：后端 Gin + GORM、前端 React + shadcn/ui，生产构
 
 ```
 go build ./... && go vet ./...
+go test ./...
 cd flowlite && go build ./... && go vet ./...
+go run ./cmd/nexadmin i18n check --strict
 cd web && npm run typecheck && npm run lint
 ```
 
@@ -38,11 +40,11 @@ cd web && npm run typecheck && npm run lint
 
 构建与发布机统一 Go ≥ 1.27.3（标准库 GO-2026-6809）：`security.yml` / `ci.yml` / `derive.yml` / `deploy/Dockerfile` 已钉死，新增构建路径按同一版本对齐。
 
-**Go 与前端自动化用例已整体清理（2026-11-08，commit 22ff72c）**：Go 单测、`TestIT*`、契约 golden、
-web e2e/playwright 都随 `go test` 步骤一起移除了（`scripts/ci` 的 Python 助手用例仍留在 CI 里），
-`go test ./...` 现在只剩 `core/auth` 两个纯函数用例，不能当作行为验证。
-拖拽几何、迁移、登录链路这类物理/真库/整链行为按 `docs-internal/功能清单-内部记录.md` 里的手工复跑配方实测，
-并在提交说明里写清验证方式；新加代码不要顺手恢复测试基础设施。
+**测试与门禁策略（2026-12-24 起更新）**：重型 `TestIT*`、契约 golden、web e2e/playwright 不恢复，
+但核心契约测试（语言清单启停与保留前缀、占位符校验、插件渲染与认证纯逻辑）保留并纳入 CI 的
+`go test ./...` 步骤。新增核心规则/契约代码时同步补聚焦的纯单测（不引入新测试框架依赖）；
+文案门禁在 CI 跑 `go run ./cmd/nexadmin i18n check --strict`（缺失 key、占位符不一致、`_untranslated` 残留、解析警告即红）。
+拖拽几何、迁移、登录链路这类物理/真库/整链行为仍需手工真机实测，并在提交说明里写清验证方式。
 
 ## 4. 常用命令
 

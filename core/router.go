@@ -409,10 +409,15 @@ func (a *App) buildFull() (*gin.Engine, error) {
 		return info, err == nil
 	})
 	e.NoRoute(func(c *gin.Context) {
+		p := c.Request.URL.Path
+		if p != "/api" && !strings.HasPrefix(p, "/api/") && p != AdminPrefix && !strings.HasPrefix(p, AdminPrefix+"/") {
+			if fn := siteLanguageDispatch.Load(); fn != nil && (*fn)(c) {
+				return
+			}
+		}
 		if serve(c) {
 			return
 		}
-		p := c.Request.URL.Path
 		if p == "/api" || strings.HasPrefix(p, "/api/") {
 			response.Fail(c, response.NotFound("error.not_found"))
 			return

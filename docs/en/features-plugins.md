@@ -90,12 +90,14 @@ The disabled list is stored per node at `data/licenses/disabled.json`. Each node
 | `codegen` | Code generator | 1.4.0 |
 | `crm` | Customer master data | 0.1.0 |
 | `cron` | Scheduled jobs | 1.0.0 |
+| `i18n-editor` | Inline translation editor | 1.1.0 |
 | `imports` | Import center | 0.1.0 |
 | `kb` | Knowledge base | 0.1.0 |
 | `ldap` | LDAP/AD sign-in | 0.1.0 |
 | `maps` | Map services | 0.1.0 |
 | `realname` | ID verification | 0.1.0 |
 | `totp` | Two-factor authentication | 1.0.0 |
+| `website` | Company website | 0.6.1 |
 | `website-theme-auvex` | AUVEX CNC website theme | 1.0.0 |
 | `website-theme-solaris` | SOLARIS energy storage website theme | 1.0.0 |
 | `website-theme-torkon` | TORKON industrial tools website theme | 1.0.0 |
@@ -109,7 +111,6 @@ The disabled list is stored per node at `data/licenses/disabled.json`. Each node
 | `audit` | Data change audit | 1.0.0 |
 | `devicehub` | Device access and monitoring | 0.1.0 |
 | `formbuilder` | Form builder | 1.0.0 |
-| `i18n-editor` | Inline translation editor | 1.0.0 |
 | `identity` | Identity providers | 1.0.0 |
 | `im` | Live chat | 0.6.0 |
 | `media` | Media optimization | 0.1.0 |
@@ -119,7 +120,6 @@ The disabled list is stored per node at `data/licenses/disabled.json`. Each node
 | `scim` | SCIM user sync | 1.0.0 |
 | `security` | Advanced security | 1.0.0 |
 | `ticket` | Ticketing | 0.1.0 |
-| `website` | Company website | 0.6.0 |
 | `workflow` | Workflow | 0.2.0 |
 
 What each plugin does and where it sits in the menu is in the [Built-in module list](features-modules.md). Package layout and installation are in the [Plugin development guide](plugin-dev.md).

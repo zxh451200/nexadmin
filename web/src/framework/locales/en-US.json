@@ -310,6 +310,11 @@
     "hidePassword": "Hide password",
     "testConnection": "Test connection",
     "testOk": "Connected",
+    "stepBlockedHint": "Some required fields are missing or invalid on this step. Check the highlighted fields before continuing",
+    "testRequiredHint": "Click \"Test connection\" and verify it succeeds before going to the next step",
+    "testFailedHint": "Connection test failed. Fix the connection settings and test again until it succeeds",
+    "envBlockedHint": "Environment checks failed or are still running. Resolve them before continuing",
+    "probeBlockedHint": "Probe is running or failed. Complete or fix the probe before continuing",
     "testFailed": "Connection failed",
     "probe": {
       "s3Button": "Check S3 bucket",
@@ -345,7 +350,9 @@
       "password": "Password",
       "database": "Database name",
       "autoCreate": "Create database if missing",
-      "autoCreateHint": "Created with utf8mb4 / UTF8 encoding"
+      "autoCreateHint": "Created with utf8mb4 / UTF8 encoding",
+      "passwordEmptyTitle": "Database password is empty",
+      "passwordEmptyDesc": "Continue only if this account really has no password. If the database requires one, go back and enter it."
     },
     "cache": {
       "type": "Cache type",
@@ -354,7 +361,9 @@
       "valkey": "Valkey / Redis",
       "valkeyHint": "For multi-instance deployments or persistent cache.",
       "addr": "Address",
-      "password": "Password"
+      "password": "Password",
+      "passwordEmptyTitle": "Cache password is empty",
+      "passwordEmptyDesc": "Continue only if this Redis / Valkey really has no password. If it requires one, go back and enter it."
     },
     "admin": {
       "username": "Admin username",
@@ -387,6 +396,8 @@
       "skipped": "Skipped"
     },
     "skip": "Skip",
+    "passwordEmptyContinue": "Continue",
+    "passwordEmptyBack": "Go back and enter it",
     "execute": "Run setup",
     "retry": "Retry",
     "goLogin": "Go to sign in",
@@ -402,7 +413,8 @@
       "port": "Port must be 1-65535",
       "usernameMin": "At least 3 characters",
       "usernameFormat": "Start with a letter; letters, digits and underscores only",
-      "passwordMismatch": "Passwords do not match"
+      "passwordMismatch": "Passwords do not match",
+      "incomplete": "Some fields are missing or invalid. Please check the highlighted fields."
     }
   },
   "map": {

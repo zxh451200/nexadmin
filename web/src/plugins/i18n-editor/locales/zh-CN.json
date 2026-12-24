@@ -1,1 +1,75 @@
-{"plugin_i18n_editor":{"menu":"多语言在线编辑","title":"多语言在线编辑","description":"管理租户级多语言词条，支持草稿、发布和版本回滚。","publish":"发布","rollback":"回滚版本","version":"版本 {{version}}","edit":"编辑","save":"保存草稿","key":"词条 Key","value":"文案内容","currentVersion":"当前版本 {{version}}","columns":{"key":"Key","value":"文案","status":"状态","actions":"操作"},"empty":"暂无数据","btn":{"edit":"编辑词条","publish":"发布词条"}}}
+{
+  "plugin_i18n_editor": {
+    "menu": "多语言在线编辑",
+    "title": "多语言在线编辑",
+    "description": "自动汇总代码内置的全部界面词条与数据库在线词条，支持一键原文预填、AI 机翻补齐、草稿审核、发布与版本回滚。",
+    "publish": "发布上线",
+    "publishHint": "发布后新词条立即覆盖到在线界面，不用改代码或重启。",
+    "rollback": "回滚版本",
+    "version": "版本 {{version}}",
+    "edit": "编辑",
+    "save": "保存草稿",
+    "savedOk": "草稿已保存，点击「发布上线」后生效",
+    "key": "词条 Key",
+    "value": "目标语言译文",
+    "sourceLabel": "基准原文（{{lang}}）",
+    "currentVersion": "当前版本 {{version}}",
+    "columns": {
+      "key": "词条 Key",
+      "value": "译文",
+      "source": "基准原文",
+      "status": "状态"
+    },
+    "status": {
+      "missing": "未翻译",
+      "draft": "草稿待发布",
+      "ready": "已就绪"
+    },
+    "filter": {
+      "all": "全部词条",
+      "missing": "只看未翻译",
+      "draft": "只看待发布草稿"
+    },
+    "searchPlaceholder": "搜索 Key、原文或译文…",
+    "empty": "当前筛选条件下没有词条",
+    "filteredEmpty": "没有匹配的词条，换个关键词或切换筛选条件试试",
+    "stats": {
+      "coverage": "覆盖率 {{pct}}%（{{done}}/{{total}}）",
+      "missing": "未翻译 {{count}}",
+      "drafts": "草稿 {{count}}"
+    },
+    "baseSource": "原文基准",
+    "actions": {
+      "aiMissing": "AI 机翻未翻译",
+      "aiSelected": "AI 机翻选中（{{count}}）",
+      "translateOne": "AI 试翻此条",
+      "prefill": "预填原文兜底",
+      "cancel": "取消",
+      "retryFailed": "重试失败项（{{count}}）"
+    },
+    "aiUnavailable": "AI 网关未启用：可先用「预填原文兜底」或手工翻译；到系统设置配置模型并启用 AI 后即可一键机翻。",
+    "autoPublishAfter": "机翻完成后直接发布上线",
+    "progress": {
+      "running": "正在机翻… 已处理 {{done}}/{{total}}，成功 {{saved}}，跳过/失败 {{failed}}",
+      "done": "机翻完成：新增/更新 {{saved}} 条，未成功 {{failed}} 条{{publishedSuffix}}",
+      "publishedSuffix": "，已发布版本 v{{version}}",
+      "draftSuffix": "。草稿已保存，确认无误后点击「发布上线」。",
+      "cancelled": "已取消：已完成的部分已保存为草稿（{{saved}} 条），未自动发布。",
+      "cancelledPublished": "已取消：已完成部分已保存并发布（{{saved}} 条，v{{version}}）。"
+    },
+    "prefillResult": "原文预填完成：补入 {{saved}} 条原文草稿，已有翻译跳过 {{skipped}} 条。",
+    "rejectedNote": "另有 {{count}} 条因长度超限或占位符不一致被跳过",
+    "confirmPrefillTitle": "用基准原文预填未翻译词条？",
+    "confirmPrefillDesc": "会把「{{base}}」的原文复制到 {{lang}} 的未翻译词条里作为草稿（已存在的翻译一律不动）。复制后仍需手动点「发布上线」才会生效，建议随后用 AI 机翻或人工修改。",
+    "confirmOverwriteTitle": "重翻选中的词条？",
+    "confirmOverwriteDesc": "将对选中的 {{count}} 个词条重新机翻并覆盖现有译文（保存为草稿或按勾选直接发布）。",
+    "failSummary": "未成功词条示例（占位符不一致或接口失败）：{{keys}}",
+    "placeholderMismatch": "译文占位符（%s / {name} 等）与原文不一致，已拒绝",
+    "publishedOk": "已发布上线，界面文案已实时更新",
+    "publishFailed": "发布失败，请检查是否存在长度超限或占位符不一致的词条",
+    "btn": {
+      "edit": "编辑词条",
+      "publish": "发布词条"
+    }
+  }
+}

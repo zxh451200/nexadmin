@@ -615,7 +615,7 @@ session:
 datascope:
   required: "Missing data scope."
   forbidden: "You do not have permission to operate on the selected %s (outside your data scope)."
-  forbidden_batch: "%d of the selected %s are outside your data scope or do not exist, so the whole batch was rejected."
+  forbidden_batch: "Of the selected %s, %d are outside your data scope or do not exist, so the whole batch was rejected."
   resource.log: "Logs"
   resource.notice: "Notices"
   resource.dept: "Departments"

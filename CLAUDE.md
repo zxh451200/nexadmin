@@ -28,13 +28,15 @@ NexAdmin 框架母版：后端 Gin + GORM、前端 React + shadcn/ui，生产构
 
 ```
 go build ./... && go vet ./...
+go test ./...
 cd flowlite && go build ./... && go vet ./...
+go run ./cmd/nexadmin i18n check --strict
 cd web && npx tsc --noEmit && npx eslint src
 ```
 
 涉及迁移时补跑 `nexadmin-server migrate --dry-run`；涉及官网时截图验证浅色/深色两套主题。
-Go 与前端自动化用例已于 2026-11-08 整体清理（commit 22ff72c），行为验证按 `AGENTS.md` 第 3 节与
-`docs-internal/功能清单-内部记录.md` 的手工/真库复跑配方执行。
+核心契约单测纳入 CI `go test ./...`（重型 IT/e2e 不恢复）；真库/整链行为按 `AGENTS.md` 第 3 节
+手工真机实测并在提交说明里写清验证方式。
 
 ## 4. 常用命令
 

@@ -310,6 +310,11 @@
     "hidePassword": "隐藏密码",
     "testConnection": "测试连接",
     "testOk": "连接成功",
+    "stepBlockedHint": "当前步骤存在必填项未填或格式错误，请检查标红字段后再继续",
+    "testRequiredHint": "请先点击「测试连接」并确认连接成功后再进入下一步",
+    "testFailedHint": "连接测试未通过，请修正连接参数后重新测试通过",
+    "envBlockedHint": "环境检查未通过或仍在检测中，请处理后再继续",
+    "probeBlockedHint": "探测进行中或未通过，请先完成或修正探测后再继续",
     "testFailed": "连接失败",
     "probe": {
       "s3Button": "检查 S3 存储桶",
@@ -345,7 +350,9 @@
       "password": "密码",
       "database": "库名",
       "autoCreate": "库不存在则自动创建",
-      "autoCreateHint": "使用 utf8mb4 / UTF8 字符集创建"
+      "autoCreateHint": "使用 utf8mb4 / UTF8 字符集创建",
+      "passwordEmptyTitle": "数据库密码为空",
+      "passwordEmptyDesc": "仅当该账号确实没有密码时才继续；如果数据库有密码，请返回填写。"
     },
     "cache": {
       "type": "缓存类型",
@@ -354,7 +361,9 @@
       "valkey": "Valkey / Redis",
       "valkeyHint": "多实例部署或需要持久缓存时使用。",
       "addr": "地址",
-      "password": "密码"
+      "password": "密码",
+      "passwordEmptyTitle": "缓存密码为空",
+      "passwordEmptyDesc": "仅当该 Redis / Valkey 确实没有密码时才继续；如果设有密码，请返回填写。"
     },
     "admin": {
       "username": "超管账号",
@@ -387,6 +396,8 @@
       "skipped": "已跳过"
     },
     "skip": "跳过",
+    "passwordEmptyContinue": "继续",
+    "passwordEmptyBack": "返回填写",
     "execute": "开始执行",
     "retry": "重试",
     "goLogin": "前往登录",
@@ -402,7 +413,8 @@
       "port": "端口范围 1-65535",
       "usernameMin": "至少 3 个字符",
       "usernameFormat": "以字母开头，只能包含字母、数字、下划线",
-      "passwordMismatch": "两次输入的密码不一致"
+      "passwordMismatch": "两次输入的密码不一致",
+      "incomplete": "还有未填写或填写有误的项，请检查标红的字段"
     }
   },
   "map": {

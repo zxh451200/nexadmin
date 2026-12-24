@@ -1,9 +1,9 @@
 id: i18n-editor
 name: 多语言在线编辑
-version: 1.0.0
-description: 多语言词条在线编辑、草稿、发布与版本回滚。官方付费插件。
+version: 1.1.0
+description: 多语言词条在线编辑、AI 机翻补全、原文兜底预填、草稿、发布与版本回滚。
 author: NexAdmin
-edition: pro
+edition: free
 requires_nexadmin: ">=0.1.0"
 menus:
   - parent: /dev

@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@/framework/request/http'
-import { RichTextView } from '@/framework/components/RichTextView'
+
+// 公告正文富文本渲染（含 dompurify 清洗与图片 lightbox）仅在有弹窗公告时按需加载。
+const RichTextView = lazy(() => import('@/framework/components/RichTextView').then((m) => ({ default: m.RichTextView })))
 import { Button } from '@/framework/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/framework/ui/dialog'
 import { ScrollArea } from '@/framework/ui/scroll-area'
@@ -53,7 +55,9 @@ export function AnnouncementPopup() {
           <DialogDescription className="sr-only">{t('layout.announcement')}</DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[60dvh] pe-3">
-          <RichTextView html={current.content} />
+          <Suspense fallback={null}>
+            <RichTextView html={current.content} />
+          </Suspense>
         </ScrollArea>
         <DialogFooter className="items-center sm:justify-between">
           {total > 1 ? (

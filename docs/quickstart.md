@@ -95,13 +95,11 @@ summary: 从准备、派生和初始化，到登录验收、接入真实 API、�
    go run ./cmd/server
    ```
 
-2. 另开终端，在同一项目根目录关闭 mock 并启动前端：
+2. 另开终端，在同一项目根目录启动前端（默认已连真后端）：
 
    ```bash
-   VITE_MOCK=false npm --prefix web run dev
+   npm --prefix web run dev
    ```
-
-   PowerShell 使用 `$env:VITE_MOCK='false'; npm --prefix web run dev`。
 
 3. 打开 `http://localhost:5173/admin/`。Vite 把 `/api` 代理到 8080，此时使用的是真实数据库和刚创建的账号。
 4. 生成业务模块骨架，再补业务逻辑：
@@ -120,7 +118,7 @@ summary: 从准备、派生和初始化，到登录验收、接入真实 API、�
 
 **完成标志**：页面通过真实接口读到数据，新增操作写入真实数据库，权限按预期生效，上述检查通过。
 
-母版和默认派生项目的 `web/.env.development` 都是 `VITE_MOCK=true`。直接运行 `npm --prefix web run dev` 会使用模拟接口，只适合先做页面，不能证明数据库、权限或插件挂载有效。只有显式值 `true` 才开启 mock；生产 `.env.production` 为 `false`，构建时不要覆盖成 `true`。联调无需修改框架的 `.env.development`。
+母版和默认派生项目的 `web/.env.development` 默认是 `VITE_MOCK=false`，直接运行 `npm --prefix web run dev` 就会连真实数据库与接口。只有纯前端页面开发才用 `npm run dev:mock`（读取 `web/.env.mock` 开启假数据）；只有显式值 `true` 才开启 mock，生产 `.env.production` 为 `false`，构建时不要覆盖成 `true`。
 
 ## 按需安装和使用插件
 

@@ -22,7 +22,11 @@ import (
 
 const i18nUsage = `用法:
   nexadmin i18n add <locale> [--name <显示名>] [--dir ltr|rtl] [--translate]
-  nexadmin i18n check [--all]`
+  nexadmin i18n check [--all] [--strict] [--gate]
+
+check 默认只提示（退出码 0）并报告各语言覆盖率、缺失 key 与占位符不一致；
+--strict 时存在缺失 key、占位符不一致或残留 _untranslated 标记即返回非零（适合词条已全量补齐的项目）；
+--gate 为 CI 门禁口径：仅在占位符不一致、残留 _untranslated 标记或解析警告时返回非零（时区城市名等允许回退的字典缺失不误红）。`
 
 const untranslatedKey = "_untranslated"
 
@@ -157,18 +161,94 @@ func translateWrites(writes []i18nWrite, to string) error {
 	return nil
 }
 
+// 机翻占位符与长度约束：coreai.Gateway 每次调用上限为 MaxBatchItems 条与 MaxTranslateRunes 字符，
+// 只按条数切批遇到长富文本/长提示很容易超 8000 字符导致整批报错；这里同时按字符数切批。
+const (
+	i18nBatchMaxItems = 40
+	i18nBatchMaxRunes = 6000
+)
+
+var (
+	cliPrintfToken = regexp.MustCompile(`%%|%(?:\[[1-9][0-9]*\])?[-+# 0]*(?:[0-9]+|\*|\[[1-9][0-9]*\]\*)?(?:\.(?:[0-9]+|\*|\[[1-9][0-9]*\]\*))?(?:\[[1-9][0-9]*\])?[vTtbcdoOqxXUeEfFgGspw]`)
+	cliNamedToken  = regexp.MustCompile(`\{\{[A-Za-z_0-9][A-Za-z0-9_.]*\}\}|\{[A-Za-z_0-9][A-Za-z0-9_.]*\}`)
+)
+
+// cliSamePlaceholders 与 plugins/i18n-editor 的 samePlaceholders 同口径：printf 顺序不变，命名占位符多重集相等。
+func cliSamePlaceholders(source, value string) bool {
+	printf := func(text string) []string {
+		var out []string
+		for _, t := range cliPrintfToken.FindAllString(text, -1) {
+			if t != "%%" {
+				out = append(out, t)
+			}
+		}
+		return out
+	}
+	eq := func(a, b []string) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		sort.Strings(a)
+		sort.Strings(b)
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+		return true
+	}
+	// namedToken 的 {name} 多重集要忽略顺序、printf 必须保留顺序：分开比较。
+	namedOK := eq(cliNamedToken.FindAllString(source, -1), cliNamedToken.FindAllString(value, -1))
+	pa, pb := printf(source), printf(value)
+	printfOK := len(pa) == len(pb)
+	if printfOK {
+		for i := range pa {
+			if pa[i] != pb[i] {
+				printfOK = false
+				break
+			}
+		}
+	}
+	return namedOK && printfOK
+}
+
 func translateStrings(gw *coreai.Gateway, texts []string, to string) ([]string, error) {
 	out := append([]string(nil), texts...)
-	for start := 0; start < len(texts); start += coreai.MaxBatchItems {
-		end := start + coreai.MaxBatchItems
-		if end > len(texts) {
-			end = len(texts)
+	who := coreai.Caller{UserID: "nexadmin-cli", TenantID: "platform", Exempt: true}
+	type batch struct{ start, end int }
+	var batches []batch
+	start, runes := 0, 0
+	for i, text := range texts {
+		n := len([]rune(text))
+		if i > start && (i-start >= i18nBatchMaxItems || runes+n > i18nBatchMaxRunes) {
+			batches = append(batches, batch{start, i})
+			start, runes = i, 0
 		}
-		got, err := gw.Translate(context.Background(), coreai.Caller{UserID: "nexadmin-cli", TenantID: "platform", Exempt: true}, coreai.TranslateRequest{Texts: texts[start:end], From: "en-US", To: to, Format: "text"})
+		runes += n
+	}
+	if len(texts) > start {
+		batches = append(batches, batch{start, len(texts)})
+	}
+	for _, b := range batches {
+		got, err := gw.Translate(context.Background(), who, coreai.TranslateRequest{Texts: texts[b.start:b.end], From: "en-US", To: to, Format: "text"})
 		if err != nil {
 			return nil, err
 		}
-		copy(out[start:end], got)
+		for i, src := range texts[b.start:b.end] {
+			if i >= len(got) {
+				return nil, fmt.Errorf("模型返回译文条数不足（第 %d 条起）", b.start)
+			}
+			if !cliSamePlaceholders(src, got[i]) {
+				// 单条占位符被模型弄丢/新增时单独重试一次，仍失败则整体报错（不写出带坏占位的文件）。
+				one, oerr := gw.Translate(context.Background(), who, coreai.TranslateRequest{Texts: []string{src}, From: "en-US", To: to, Format: "text"})
+				if oerr != nil || len(one) != 1 || !cliSamePlaceholders(src, one[0]) {
+					return nil, fmt.Errorf("第 %d 条译文占位符与原文不一致: %q", b.start+i, src)
+				}
+				out[b.start+i] = one[0]
+				continue
+			}
+			out[b.start+i] = got[i]
+		}
 	}
 	return out, nil
 }
@@ -452,14 +532,19 @@ func cmdI18nAdd(root string, args []string, out io.Writer) error {
 		fmt.Fprintln(out, "  +", w.rel)
 	}
 	fmt.Fprintln(out, "翻译文件以 en-US 为底并标注 "+untranslatedKey+"；翻译完成后删除该标记。nexadmin i18n check 可查看缺失的 key。")
+	if _, err := os.Stat(filepath.Join(root, "data", ".initialized")); err == nil {
+		fmt.Fprintln(out, "提示：系统已初始化，语言清单以数据库 sys_language 为准——请在后台「语言管理」里把 "+code+" 加进去（保存即生效，免重启），前端会按需加载这里的 "+code+" 语言包。")
+		fmt.Fprintln(out, "提示：若不想改代码重新打包，也可以只在后台「语言管理」加语言，然后用「多语言在线编辑」在线 AI 机翻并直接发布。")
+	}
 	return nil
 }
 
 // ---- check ----
 
 type localeSet struct {
-	keys         map[string]map[string]bool // locale -> 打平后的 key
-	untranslated map[string][]string        // locale -> 仍带未翻译标记的文件
+	keys         map[string]map[string]bool   // locale -> 打平后的 key
+	values       map[string]map[string]string // locale -> 打平后的 key → 字符串值（供占位符比对）
+	untranslated map[string][]string          // locale -> 仍带未翻译标记的文件
 	// plural 为真时按 CLDR 复数类别判缺失（前端 i18next 才有复数机制）。
 	// 后端 Go 文案是 fmt 风格（files_too_many = 「文件数太多」这种校验消息），
 	// 没有按 count 挑后缀这回事，只能按 key 字面比对——把它也当复数族会报假缺。
@@ -467,7 +552,7 @@ type localeSet struct {
 }
 
 func newLocaleSet() *localeSet {
-	return &localeSet{keys: map[string]map[string]bool{}, untranslated: map[string][]string{}, plural: true}
+	return &localeSet{keys: map[string]map[string]bool{}, values: map[string]map[string]string{}, untranslated: map[string][]string{}, plural: true}
 }
 
 func (s *localeSet) add(code string, keys []string) {
@@ -506,6 +591,35 @@ func flattenKeys(prefix string, v any, out *[]string) {
 	}
 }
 
+// flattenValues 打平字符串叶子到 map（与 flattenKeys 同规则跳过顶层 _ 元信息键）。
+func flattenValues(prefix string, v any, out map[string]string) {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, c := range t {
+			if prefix == "" && strings.HasPrefix(k, "_") {
+				continue
+			}
+			p := k
+			if prefix != "" {
+				p = prefix + "." + k
+			}
+			flattenValues(p, c, out)
+		}
+	case map[any]any:
+		m := map[string]any{}
+		for k, c := range t {
+			m[fmt.Sprint(k)] = c
+		}
+		flattenValues(prefix, m, out)
+	default:
+		if prefix != "" && v != nil {
+			if _, ok := v.(string); ok {
+				out[prefix] = fmt.Sprint(v)
+			}
+		}
+	}
+}
+
 // collectLocales 扫描 rel 目录下的翻译文件；ext 为 .json 或 .yaml；无法解析的文件记入 warns 后跳过。
 func collectLocales(root string, rels []string, ext string, warns *[]string) (*localeSet, error) {
 	set := newLocaleSet()
@@ -535,6 +649,10 @@ func collectLocales(root string, rels []string, ext string, warns *[]string) (*l
 			flattenKeys("", doc, &keys)
 			code := localeCode(f)
 			set.add(code, keys)
+			if set.values[code] == nil {
+				set.values[code] = map[string]string{}
+			}
+			flattenValues("", doc, set.values[code])
 			if _, ok := doc[untranslatedKey]; ok || (ext == ".yaml" && strings.Contains(string(raw), "# "+untranslatedKey)) {
 				set.untranslated[code] = append(set.untranslated[code], filepath.ToSlash(r))
 			}
@@ -683,38 +801,126 @@ func missingKeys(s *localeSet) map[string][]string {
 	return out
 }
 
-func reportMissing(out io.Writer, title string, s *localeSet, all bool) {
+// placeholderMismatches 以 zh-CN（或回退 en-US/首门语言）为基准比对 %s 与 {name} 占位符。
+// 复数变体（如 fr-FR 的 items_one）在基准语言只有 items_other 时，回退用 items_other 的占位符比对。
+func placeholderMismatches(s *localeSet) map[string][]string {
+	out := map[string][]string{}
+	refCode := ""
+	for _, cand := range []string{"zh-CN", "en-US"} {
+		if len(s.values[cand]) > 0 {
+			refCode = cand
+			break
+		}
+	}
+	if refCode == "" {
+		codes := make([]string, 0, len(s.values))
+		for c, v := range s.values {
+			if len(v) > 0 {
+				codes = append(codes, c)
+			}
+		}
+		sort.Strings(codes)
+		if len(codes) == 0 {
+			return out
+		}
+		refCode = codes[0]
+	}
+	refVals := s.values[refCode]
+	for code, vals := range s.values {
+		if code == refCode {
+			out[code] = nil
+			continue
+		}
+		for k, val := range vals {
+			src, ok := refVals[k]
+			if !ok && s.plural {
+				if base, suf := splitPlural(k); suf != "" {
+					src, ok = refVals[base+"_other"]
+					if !ok {
+						src, ok = refVals[base]
+					}
+				}
+			}
+			if !ok {
+				continue // 多出来的 key 不在基准里：不算占位符错误（多余 key 另行由审查处理）
+			}
+			if !cliSamePlaceholders(src, val) {
+				out[code] = append(out[code], k)
+			}
+		}
+		sort.Strings(out[code])
+	}
+	return out
+}
+
+func referenceKeyCount(s *localeSet) int {
+	ref := map[string]bool{}
+	for _, ks := range s.keys {
+		for k := range ks {
+			base := k
+			if s.plural {
+				base, _ = splitPlural(k)
+			}
+			ref[base] = true
+		}
+	}
+	return len(ref)
+}
+
+func reportMissing(out io.Writer, title string, s *localeSet, all bool) (missing, badPlaceholders int) {
 	miss := missingKeys(s)
+	phMiss := placeholderMismatches(s)
 	codes := make([]string, 0, len(miss))
 	for c := range miss {
 		codes = append(codes, c)
 	}
 	sort.Strings(codes)
+	refTotal := referenceKeyCount(s)
 	fmt.Fprintf(out, "== %s ==\n", title)
 	if len(codes) == 0 {
 		fmt.Fprintln(out, "(没有翻译文件)")
-		return
+		return 0, 0
 	}
 	for _, c := range codes {
+		missing += len(miss[c])
+		badPlaceholders += len(phMiss[c])
+		cov := 100.0
+		if refTotal > 0 {
+			cov = float64(refTotal-len(miss[c])) * 100 / float64(refTotal)
+		}
 		note := ""
 		if len(s.untranslated[c]) > 0 {
 			note = fmt.Sprintf("，%d 个文件仍标注未翻译", len(s.untranslated[c]))
 		}
-		fmt.Fprintf(out, "%s: 共 %d 个 key，缺失 %d 个%s\n", c, len(s.keys[c]), len(miss[c]), note)
+		phNote := ""
+		if len(phMiss[c]) > 0 {
+			phNote = fmt.Sprintf("，占位符不一致 %d 个", len(phMiss[c]))
+		}
+		fmt.Fprintf(out, "%s: 覆盖率 %.1f%%（共 %d 个 key），缺失 %d 个%s%s\n", c, cov, len(s.keys[c]), len(miss[c]), phNote, note)
 		for i, k := range miss[c] {
 			if !all && i >= 20 {
-				fmt.Fprintf(out, "  ... 另有 %d 个（--all 列出全部）\n", len(miss[c])-20)
+				fmt.Fprintf(out, "  ... 另有 %d 个缺失（--all 列出全部）\n", len(miss[c])-20)
 				break
 			}
-			fmt.Fprintln(out, "  -", k)
+			fmt.Fprintln(out, "  - 缺", k)
+		}
+		for i, k := range phMiss[c] {
+			if !all && i >= 10 {
+				fmt.Fprintf(out, "  ... 另有 %d 个占位符不一致（--all 列出全部）\n", len(phMiss[c])-10)
+				break
+			}
+			fmt.Fprintln(out, "  ! 占位符不一致", k)
 		}
 	}
+	return missing, badPlaceholders
 }
 
-// cmdI18nCheck 只提示，不作为闸：缺失 key 也返回 nil（退出码 0）。
+// cmdI18nCheck 默认只提示（退出码 0）；--strict 时缺失 key、占位符不一致或残留未翻译标记都会返回非零。
 func cmdI18nCheck(root string, args []string, out io.Writer) error {
 	fl := newFlags("i18n check")
 	all := fl.Bool("all", false, "列出全部缺失的 key（默认每种语言最多 20 个）")
+	strict := fl.Bool("strict", false, "存在缺失 key、占位符不一致或 _untranslated 标记时返回非零退出码")
+	gate := fl.Bool("gate", false, "CI 门禁：仅在占位符不一致、_untranslated 残留或解析警告时返回非零退出码")
 	if err := fl.Parse(args); err != nil {
 		return fmt.Errorf("%w\n%s", err, i18nUsage)
 	}
@@ -727,10 +933,28 @@ func cmdI18nCheck(root string, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	reportMissing(out, "前端 web/src/**/locales/*.json", fe, *all)
-	reportMissing(out, "后端 core/i18n/locales + config/locales", be, *all)
+	m1, p1 := reportMissing(out, "前端 web/src/**/locales/*.json", fe, *all)
+	m2, p2 := reportMissing(out, "后端 core/i18n/locales + config/locales", be, *all)
+	untranslatedFiles := 0
+	for _, s := range []*localeSet{fe, be} {
+		for _, files := range s.untranslated {
+			untranslatedFiles += len(files)
+		}
+	}
 	for _, w := range warns {
 		fmt.Fprintln(out, "提示:", w)
+	}
+	if *strict {
+		if m1+m2 > 0 || p1+p2 > 0 || untranslatedFiles > 0 || len(warns) > 0 {
+			return fmt.Errorf("i18n check --strict 未通过：缺失 %d 个 key、占位符不一致 %d 处、未翻译标记文件 %d 个、解析警告 %d 条", m1+m2, p1+p2, untranslatedFiles, len(warns))
+		}
+		fmt.Fprintln(out, "i18n check --strict 通过：无缺失 key、无占位符不一致、无残留未翻译标记。")
+	}
+	if *gate {
+		if p1+p2 > 0 || untranslatedFiles > 0 || len(warns) > 0 {
+			return fmt.Errorf("i18n check --gate 未通过：占位符不一致 %d 处、未翻译标记文件 %d 个、解析警告 %d 条", p1+p2, untranslatedFiles, len(warns))
+		}
+		fmt.Fprintf(out, "i18n check --gate 通过：无占位符不一致、无残留未翻译标记（缺失 key 报告 %d 个，允许回退；需零容忍可另跑 --strict）。\n", m1+m2)
 	}
 	return nil
 }

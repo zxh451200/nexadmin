@@ -420,6 +420,9 @@ func (s *Service) SaveSettings(ctx context.Context, f SettingForm) (*Setting, er
 	if err := s.db.WithContext(ctx).Save(row).Error; err != nil {
 		return nil, err
 	}
+	// 官网默认语言与前缀表现已支持运行期热切换（无前缀路由动态读 SiteDefaultLanguage，
+	// 带前缀走动态分发），保存设置后立即生效，不再需要重启。
+	SetSiteDefault(row.DefaultLang)
 	return row, nil
 }
 

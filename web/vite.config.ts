@@ -48,6 +48,8 @@ export default defineConfig({
             return 'framework-vendor'
           }
           if (/[\\/]node_modules[\\/](xlsx|exceljs)[\\/]/.test(id)) return 'data-vendor'
+          // DynamicIcon 走 dynamicIconImports 懒加载图标；不能把它们并进被入口静态预加载的 ui-vendor。
+          if (/[\\/]node_modules[\\/]lucide-react[\\/].*[\\/]icons[\\/]/.test(id)) return undefined
           if (/[\\/]node_modules[\\/](@radix-ui|lucide-react|sonner|cmdk|tailwind-merge|class-variance-authority)[\\/]/.test(id)) {
             return 'ui-vendor'
           }

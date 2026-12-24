@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
     "build": "node scripts/check-production-env.mjs --build",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint src",

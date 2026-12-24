@@ -65,7 +65,7 @@ const usage = `用法:
                       派生新项目：默认只带 totp 安全基线；--plugins 点名要带哪几个，或写预设 basic（全部 free）/ standard（basic + 报表·审计·安全）
   nexadmin add module <名称> [--fields "title:string,status:dict(sys_status),sort:int,cover:image,published_at:datetime,owner_id:ref(user)"] [--sortable]
   nexadmin i18n add <locale> [--name <显示名>] [--dir ltr|rtl] [--translate]
-  nexadmin i18n check [--all]
+  nexadmin i18n check [--all] [--strict]
   nexadmin release check [--strict]
   nexadmin release pack [--out <路径.zip>] [--force]`
 
@@ -243,7 +243,7 @@ func cmdSign(args []string, out io.Writer) error {
 	domains := fs.String("domains", "", "授权域名，逗号分隔（可选）")
 	serial := fs.String("serial", "", "授权序列号（吊销清单靠它命中）；默认随机生成")
 	dst := fs.String("out", "", "输出文件（默认打印到标准输出）")
-	ledger := fs.String("ledger", "", "签发台账 issued.json（追加一条记录，保持与 licensor 后台对账一致；默认自动探测 nexadmin-vendor/licensor/data/issued.json）")
+	ledger := fs.String("ledger", "", "签发台账 issued.json（可选，追加一条记录；私有签发后台已移出框架仓库，默认不写台账）")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -292,15 +292,7 @@ func cmdSign(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// 台账：与 licensor 后台共用 issued.json，保证续费提醒与分成对账不分叉。
-	if *ledger == "" {
-		if root, rerr := findRoot(); rerr == nil {
-			p := filepath.Join(root, "nexadmin-vendor", "licensor", "data", "issued.json")
-			if _, serr := os.Stat(p); serr == nil {
-				*ledger = p
-			}
-		}
-	}
+	// 台账只在显式传 --ledger 时追加：私有 licensor 已不在开源仓库内，不再默认探测仓库目录。
 	if *ledger != "" {
 		if lerr := appendLedger(*ledger, l, plugin.KeyID(priv.Public().(ed25519.PublicKey))); lerr != nil {
 			fmt.Fprintf(out, "警告：写签发台账失败（%v）；请手工把本次签发补进 licensor 的 issued.json\n", lerr)

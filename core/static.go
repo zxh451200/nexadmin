@@ -121,6 +121,21 @@ func SetSiteNotFoundHandler(fn func(*gin.Context) bool) {
 	siteNotFound.Store(&fn)
 }
 
+// siteLanguageDispatch 由官网等插件登记：在 NoRoute 里先于静态资源查找与 404 执行，
+// 用于「运行期可增删的语言路径前缀」这类不能在引擎构建期固定死的路由。
+// fn 返回 true 表示已处理并写出响应（含 404）。传 nil 取消。
+var siteLanguageDispatch atomic.Pointer[func(*gin.Context) bool]
+
+// SetSiteLanguageDispatch 登记运行期动态语言前缀分发器；fn 返回 true 表示已接管该请求。
+// 调用方在 fn 内必须自行跳过 /api、/admin 等非公开页面前缀，并保证自身路由解析并发安全。
+func SetSiteLanguageDispatch(fn func(*gin.Context) bool) {
+	if fn == nil {
+		siteLanguageDispatch.Store(nil)
+		return
+	}
+	siteLanguageDispatch.Store(&fn)
+}
+
 // SetPublicSiteSource 由设置模块登记公开站点信息来源（core 不 import 模块）；传 nil 取消。
 // ctx 已带请求所属租户。没人登记（或查询失败）时 /manifest.webmanifest 回落到 web/public 里的静态文件。
 func SetPublicSiteSource(fn func(ctx context.Context) (SiteInfo, error)) {

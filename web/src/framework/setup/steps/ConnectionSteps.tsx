@@ -11,6 +11,7 @@ import { Skeleton } from '@/framework/ui/skeleton'
 import { DB_TYPES, DEFAULT_PORT, type SetupValues } from '../schema'
 import { SelectField, SwitchField, TextField } from '../Fields'
 import { setupHeaders, useSetupToken } from '../request'
+import { useStepBlock } from '../step-block'
 
 interface EnvCheck {
   key: string
@@ -47,6 +48,12 @@ export function EnvStep() {
       controller.abort()
     }
   }, [token, attempt, i18n.language, t])
+
+  // 环境检测进行中、请求报错或任一检查项不通过（如 data/config 不可写）都禁止进入下一步。
+  useStepBlock(
+    isLoading || Boolean(error) || (data?.checks.some((c) => !c.ok) ?? false),
+    t('setup.envBlockedHint'),
+  )
 
   return (
     <div className="space-y-6">
@@ -87,11 +94,17 @@ function TestConnection({ url, payload }: { url: string; payload: unknown }) {
   const generation = useRef(0)
   const key = JSON.stringify(payload)
 
+  // 必须测试连接成功（且结果仍对应当前参数与令牌）才允许进入下一步：
+  // 数据库没有可用的 root/账号，让他去配后面的缓存和管理员没有任何意义。
+  const testPassed = result !== null && result.ok === true && !loading
+  useStepBlock(!testPassed, result === null ? t('setup.testRequiredHint') : t('setup.testFailedHint'))
+
   useEffect(() => {
     // 取 ref 对象本身（它是不变的），cleanup 里再读 .current 才不会拿到别处的值
     const gen = generation
     gen.current++
     setResult(null)
+    setLoading(false)
     return () => { gen.current++ }
   }, [key, token])
 
@@ -104,7 +117,8 @@ function TestConnection({ url, payload }: { url: string; payload: unknown }) {
     } catch (e) {
       if (current === generation.current) setResult({ ok: false, message: e instanceof Error ? e.message : undefined })
     } finally {
-      setLoading(false)
+      // 旧测试未结束就改参数重测时，只允许最新一次请求结束 loading，避免旧请求 finally 提前关掉新测试的转圈
+      if (current === generation.current) setLoading(false)
     }
   }
 
@@ -134,6 +148,7 @@ export function DbStep() {
       <SelectField
         name="db.type"
         label={t('setup.db.type')}
+        required
         options={[
           { value: 'mysql', label: 'MySQL' },
           { value: 'mariadb', label: 'MariaDB' },
@@ -142,12 +157,12 @@ export function DbStep() {
         onValueChange={(v) => setValue('db.port', DEFAULT_PORT[v as (typeof DB_TYPES)[number]])}
       />
       <div className="grid gap-4 md:grid-cols-2">
-        <TextField name="db.host" label={t('setup.db.host')} />
-        <TextField name="db.port" label={t('setup.db.port')} inputMode="numeric" />
-        <TextField name="db.username" label={t('setup.db.username')} autoComplete="off" />
+        <TextField name="db.host" label={t('setup.db.host')} required />
+        <TextField name="db.port" label={t('setup.db.port')} inputMode="numeric" required />
+        <TextField name="db.username" label={t('setup.db.username')} autoComplete="off" required />
         <TextField name="db.password" label={t('setup.db.password')} type="password" autoComplete="new-password" />
       </div>
-      <TextField name="db.database" label={t('setup.db.database')} />
+      <TextField name="db.database" label={t('setup.db.database')} required />
       <SwitchField name="db.autoCreate" label={t('setup.db.autoCreate')} description={t('setup.db.autoCreateHint')} />
       <TestConnection url="/setup/test-db" payload={db} />
     </div>
@@ -165,7 +180,7 @@ export function CacheStep() {
         control={control}
         name="cache.type"
         render={({ field }) => (
-          <FormItem>
+          <FormItem required>
             <FormLabel>{t('setup.cache.type')}</FormLabel>
             <FormControl>
               <RadioGroup value={field.value} onValueChange={field.onChange} className="grid gap-3 md:grid-cols-2">
@@ -191,7 +206,7 @@ export function CacheStep() {
       {cache.type === 'valkey' && (
         <>
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField name="cache.addr" label={t('setup.cache.addr')} placeholder="127.0.0.1:6379" />
+            <TextField name="cache.addr" label={t('setup.cache.addr')} placeholder="127.0.0.1:6379" required />
             <TextField name="cache.password" label={t('setup.cache.password')} type="password" autoComplete="new-password" />
           </div>
           <TestConnection url="/setup/test-cache" payload={cache} />

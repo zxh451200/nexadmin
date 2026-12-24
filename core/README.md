@@ -14,6 +14,17 @@
 | `ctl` | 运维子命令：start/stop/restart/status、backup/restore-bundle、reinit | `nexadmin-server start`（见部署指南 §4） | `ctl/` |
 | `static`（static.go） | 前端产物托管（embedweb 时 web/dist；hash 资源 immutable 缓存） | `core.WithStatic(web.Dist())` | `static.go` |
 
+### Deps 最小使用面（二开者只需先掌握这一层）
+
+模块/插件入口 `Register(r *gin.RouterGroup, d *core.Deps)` 收到的 `Deps` 字段很多，日常二开按两组理解即可，不必全部使用：
+
+| 分组 | 字段 | 使用建议 |
+| --- | --- | --- |
+| 日常必用 | `DB` `Config` `Log` `Auth` `Notify` `OnClose` | `DB` 配合带 `TenantModel` 的模型自动租户隔离；后台 goroutine 用 `OnClose` 注册退出清理 |
+| 路由分组 | `r`（参数）/ `Public` / `Admin` | 普通业务路由直接用参数 `r`（已挂 `/api/v1` 与权限/租户中间件）；公开入口用 `Public` 并自行加限流 |
+| 高级扩展（按需） | `Cache` `Bus` `Modules` `APIDoc` `MCP` `Root` `RootGroup` | 跨实例广播用 `Bus`（nil 安全）；根路径页面用 `RootGroup`（不要用 `Root` 绕过授权闸门；热挂载时 `RootGroup` 可能为 nil，需判空跳过并提示重启） |
+| 插件专用注入 | `PluginActive` `PluginRuntime` | 插件后台任务注册走 `PluginRuntime`；非 HTTP 扩展执行前检查 `PluginActive != nil && !PluginActive()` |
+
 ## 数据与租户
 
 | 包 | 职责 | 典型用法 | 代表文件 |

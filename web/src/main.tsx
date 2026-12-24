@@ -3,23 +3,24 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
-import '@/framework/request/mock-loader'
+import { initMocks } from '@/framework/request/mock-loader'
 import { initI18n } from '@/framework/i18n/init'
-import '@/framework/i18n/zod'
 import { installClientErrorReporter } from '@/framework/request/client-error'
 import { installLabelCopy } from '@/framework/lib/label-copy'
 import { watchBuildFreshness } from '@/framework/pwa/freshness'
 import { registerServiceWorker } from '@/framework/pwa/register'
 import App from './App'
 
-initI18n()
 installClientErrorReporter()
 installLabelCopy()
 registerServiceWorker()
 watchBuildFreshness()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// 先就绪 mock（仅 VITE_MOCK=true 有开销）再拉首屏语言包，保证语言等首批请求走 mock 路由时 handler 已注册。
+void initMocks().then(() => initI18n()).then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

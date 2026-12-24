@@ -3,9 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth } from '@/framework/auth/RequireAuth'
 import { checkPerm } from '@/framework/auth/usePermission'
 import { useAuth } from '@/framework/auth/useAuth'
-import { AppLayout } from '@/framework/layout/AppLayout'
 import ForbiddenPage from '@/framework/pages/ForbiddenPage'
-import LoginPage from '@/framework/pages/LoginPage'
 import NotFoundPage from '@/framework/pages/NotFoundPage'
 import PlatformOnlyPage from '@/framework/pages/PlatformOnlyPage'
 import PluginInactivePage from '@/framework/pages/PluginInactivePage'
@@ -19,6 +17,9 @@ const SsoAuthorizePage = lazy(() => import('@/framework/modules/sso/AuthorizePag
 // 第三方登录 / 绑定的授权回调落地页：不要求已登录（登录场景尚无令牌）
 const OAuthCallbackPage = lazy(() => import('@/framework/pages/OAuthCallbackPage'))
 const McpConfirmationPage = lazy(() => import('@/framework/pages/McpConfirmationPage'))
+// 登录页与后台布局壳按需加载：避免登录页把 zod/react-hook-form 等表单栈打进首屏主包。
+const LoginPage = lazy(() => import('@/framework/pages/LoginPage'))
+const AppLayout = lazy(() => import('@/framework/layout/AppLayout').then((m) => ({ default: m.AppLayout })))
 
 function Guarded({ route }: { route: ModuleRoute }) {
   const perms = useAuth((s) => s.perms)
@@ -58,7 +59,14 @@ export function AppRoutes() {
   const routes = useMemo(() => discoverRoutes(activeIds), [activeIds])
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={<PageLoading />}>
+            <LoginPage />
+          </Suspense>
+        }
+      />
       <Route
         path="/login/oauth/:provider"
         element={
@@ -106,7 +114,9 @@ export function AppRoutes() {
       <Route
         element={
           <RequireAuth>
-            <AppLayout />
+            <Suspense fallback={<PageLoading />}>
+              <AppLayout />
+            </Suspense>
           </RequireAuth>
         }
       >

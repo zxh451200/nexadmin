@@ -1,6 +1,10 @@
 package website
 
-import "nexadmin/core"
+import (
+	"log"
+
+	"nexadmin/core"
+)
 
 // 语言清单是平台级配置（表 sys_language，见 core/languages.go）：官网不再自己存一份。
 //
@@ -8,7 +12,18 @@ import "nexadmin/core"
 // 加一门语言只加在其中一边时，另一边静默缺：i18n-editor 会拒绝官网加的语言，
 // 官网的机翻又会翻出一个根本没有路由的地址。
 //
-// 公开站按语言前缀注册路由发生在引擎构建期，运行中加不了路由，所以改完清单仍需重启才生效。
+// 公开站非默认语言前缀经 core.SetSiteLanguageDispatch 运行期动态分发，清单变化经
+// core.OnLanguagesChanged 热应用到官网语言表与字典，新增/启停/改前缀都不再需要重启。
+
+func init() {
+	core.OnLanguagesChanged(func(list []core.Language) {
+		if err := LoadLanguages(list); err != nil {
+			// LoadLanguages 已校验非空清单；出错保留上一份内存表，不让官网断线。
+			log.Printf("website: hot reload languages failed: %v", err)
+			return
+		}
+	})
+}
 
 // LoadLanguages 用平台清单重建官网运行期语言表与字典。
 // 传入的是 core 在迁移之后从 sys_language 读回的那一份（见 App.reloadLanguages）；

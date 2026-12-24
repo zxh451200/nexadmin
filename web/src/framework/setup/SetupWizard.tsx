@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useForm, useFormState, useWatch, type FieldErrors } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
-import { useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle2, Circle, Eye, EyeOff, Loader2, TriangleAlert, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { BrandMark } from '@/framework/components/BrandMark'
+import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { MOCK_ENABLED } from '@/framework/env'
 import { LanguageSwitch } from '@/framework/i18n/LanguageSwitch'
 import { Alert, AlertDescription, AlertTitle } from '@/framework/ui/alert'
@@ -21,10 +22,20 @@ import { buildSchema, defaultValues, STEP_FIELDS, type SetupValues } from './sch
 import { AdminStep, ConfirmSummary, OptionalStep } from './steps/ConfigSteps'
 import { CacheStep, DbStep, EnvStep } from './steps/ConnectionSteps'
 import { executeSetup, SetupTokenContext, type SetupStepResult } from './request'
+import { StepBlockProvider } from './step-block'
 
 const STEPS = ['env', 'db', 'cache', 'admin', 'optional', 'confirm'] as const
 const EXEC_STEPS = ['writeConfig', 'migrate', 'seed', 'createAdmin', 'writeMark'] as const
 const LAST_STEP = STEPS.length - 1
+
+function hasFieldError(errors: FieldErrors, path: string): boolean {
+  let node: unknown = errors
+  for (const seg of path.split('.')) {
+    if (!node || typeof node !== 'object') return false
+    node = (node as Record<string, unknown>)[seg]
+  }
+  return Boolean(node && typeof node === 'object' && 'message' in node)
+}
 
 type ExecStatus = 'pending' | 'running' | 'done' | 'failed'
 type Phase = 'idle' | 'running' | 'done' | 'failed'
@@ -69,6 +80,16 @@ export default function SetupWizard() {
   const [setupToken, setSetupToken] = useState('')
   const [showToken, setShowToken] = useState(false)
   const executing = useRef(false)
+  const confirm = useConfirm()
+  // 校验没过时只在这里记一笔，提示交给下面的 effect 在提交之后弹：行内红字随表单状态异步渲染，
+  // 提示却是同步刷新的，两处同时发会有一瞬「提示在、红字还没出来」。
+  const [invalidTick, setInvalidTick] = useState(0)
+  const notifiedInvalid = useRef(0)
+  useEffect(() => {
+    if (invalidTick === notifiedInvalid.current) return
+    notifiedInvalid.current = invalidTick
+    toast.warning(t('setup.validation.incomplete'))
+  }, [invalidTick, t])
 
   const schema = useMemo(() => buildSchema(t), [t])
   const form = useForm<SetupValues>({
@@ -76,12 +97,79 @@ export default function SetupWizard() {
     defaultValues: defaultValues(i18n.language),
     mode: 'onTouched',
   })
+  const { errors } = useFormState({ control: form.control })
+  // 子步骤内部状态（环境检查未过/连接测试未通过或未测/可选探测失败）按实例上报，只约束当前所在步；
+  // 每个实例附带的提示文案用于告诉用户具体该做什么。
+  const [stepBlocks, setStepBlocks] = useState<Record<string, string>>({})
+  const reportBlock = useCallback((sourceId: string, blocked: boolean, hint?: string) => {
+    setStepBlocks((prev) => {
+      if (!blocked) {
+        if (!(sourceId in prev)) return prev
+        const next = { ...prev }
+        delete next[sourceId]
+        return next
+      }
+      const text = hint ?? ''
+      if (prev[sourceId] === text) return prev
+      return { ...prev, [sourceId]: text }
+    })
+  }, [])
+  const stepBlockRegistry = useMemo(() => ({ report: reportBlock }), [reportBlock])
+
+  const locked = phase === 'running' || phase === 'done'
+  // 实时值校验（不等 blur、也不提前刷行内红字）：刚清空账号还没移开光标时也必须立即禁用下一步。
+  const watchedValues = useWatch({ control: form.control }) as SetupValues
+  const currentFieldsSchemaInvalid = useMemo(() => {
+    const fields = STEP_FIELDS[step]
+    if (!fields.length) return false
+    const parsed = schema.safeParse(watchedValues)
+    if (parsed.success) return false
+    return parsed.error.issues.some((issue) => {
+      const p = issue.path.join('.')
+      return fields.some((f) => p === f || p.startsWith(`${f}.`))
+    })
+  }, [schema, step, watchedValues])
+  const blockHints = Object.values(stepBlocks).filter(Boolean)
+  const currentStepBlocked = Object.keys(stepBlocks).length > 0
+  const nextHint = currentStepBlocked && blockHints.length > 0 ? blockHints[0] : t('setup.stepBlockedHint')
+  const currentFieldsInvalid = STEP_FIELDS[step].some((field) => hasFieldError(errors, field)) || currentFieldsSchemaInvalid
+  const nextBlockedByIssue = currentStepBlocked || currentFieldsInvalid
+  const nextDisabled = locked || nextBlockedByIssue
 
   const next = async () => {
+    // 当前步已有可见错误或未完成的检查：按钮禁用，此处兜底拦截程序化调用。
+    if (nextDisabled) {
+      if (currentFieldsInvalid) setInvalidTick((n) => n + 1)
+      return
+    }
     const fields = STEP_FIELDS[step]
     if (fields.length) {
-      const ok = await form.trigger(fields as never[])
-      if (!ok) return
+      // shouldFocus 把视口带到第一个出错字段：手机上红字可能在按钮上方看不见，只靠行内提示像是「点了没反应」。
+      const ok = await form.trigger(fields as never[], { shouldFocus: true })
+      if (!ok) {
+        setInvalidTick((n) => n + 1)
+        return
+      }
+    }
+    // 数据库和缓存密码都允许为空（本地库常有不设密码的账号），但「忘填」和「真没有密码」在界面上长得一样，留空时当场确认一次。
+    const emptyPassword =
+      STEPS[step] === 'db' && !form.getValues('db.password')
+        ? 'db'
+        : STEPS[step] === 'cache' && form.getValues('cache.type') === 'valkey' && !form.getValues('cache.password')
+          ? 'cache'
+          : null
+    if (emptyPassword) {
+      const proceed = await confirm({
+        title: t(`setup.${emptyPassword}.passwordEmptyTitle`),
+        description: t(`setup.${emptyPassword}.passwordEmptyDesc`),
+        confirmText: t('setup.passwordEmptyContinue'),
+        cancelText: t('setup.passwordEmptyBack'),
+      })
+      // 选「返回填写」就把光标放进密码框
+      if (!proceed) {
+        form.setFocus(`${emptyPassword}.password`)
+        return
+      }
     }
     setStep((s) => Math.min(s + 1, LAST_STEP))
   }
@@ -94,6 +182,7 @@ export default function SetupWizard() {
       const invalid = parsed.error.issues[0]?.path.join('.') ?? ''
       const target = STEP_FIELDS.findIndex((fields) => fields.some((field) => invalid === field || invalid.startsWith(`${field}.`)))
       if (target >= 0) setStep(target)
+      setInvalidTick((n) => n + 1)
       setPhase('idle')
       return
     }
@@ -137,8 +226,6 @@ export default function SetupWizard() {
     qc.setQueryData(['system', 'status'], { initialized: true })
     navigate('/login', { replace: true })
   }
-
-  const locked = phase === 'running' || phase === 'done'
 
   return (
     <div className="tech-grid relative min-h-dvh bg-background px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-16 lg:py-8">
@@ -188,6 +275,7 @@ export default function SetupWizard() {
         </div>
 
         <SetupTokenContext.Provider value={setupToken}>
+        <StepBlockProvider value={stepBlockRegistry}>
         <Form {...form}>
           <form
             onSubmit={(e) => e.preventDefault()}
@@ -226,31 +314,37 @@ export default function SetupWizard() {
               {step === LAST_STEP && (phase === 'idle' ? <ConfirmSummary /> : <ExecutionProgress statuses={statuses} error={error} />)}
             </section>
 
-            <div className="flex flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:justify-between">
-              <Button type="button" variant="outline" disabled={step === 0 || locked} onClick={() => { setPhase('idle'); setStep((s) => s - 1) }}>
-                {t('common.prev')}
-              </Button>
-              <div className="flex flex-col-reverse gap-3 sm:flex-row">
-                {step < LAST_STEP && (
-                  <Button type="button" onClick={next}>
-                    {t('common.next')}
-                  </Button>
-                )}
-                {step === LAST_STEP && phase !== 'done' && (
-                  <Button type="button" onClick={execute} disabled={phase === 'running'}>
-                    {phase === 'running' && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {phase === 'failed' ? t('setup.retry') : t('setup.execute')}
-                  </Button>
-                )}
-                {phase === 'done' && (
-                  <Button type="button" onClick={finish}>
-                    {t('setup.goLogin')}
-                  </Button>
-                )}
+            <div className="space-y-3 border-t border-border pt-4">
+              {step < LAST_STEP && nextBlockedByIssue && (
+                <p role="status" className="text-xs text-destructive sm:text-end">{nextHint}</p>
+              )}
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                <Button type="button" variant="outline" disabled={step === 0 || locked} onClick={() => { setPhase('idle'); setStep((s) => s - 1) }}>
+                  {t('common.prev')}
+                </Button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                  {step < LAST_STEP && (
+                    <Button type="button" disabled={nextDisabled} onClick={next}>
+                      {t('common.next')}
+                    </Button>
+                  )}
+                  {step === LAST_STEP && phase !== 'done' && (
+                    <Button type="button" onClick={execute} disabled={phase === 'running'}>
+                      {phase === 'running' && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                      {phase === 'failed' ? t('setup.retry') : t('setup.execute')}
+                    </Button>
+                  )}
+                  {phase === 'done' && (
+                    <Button type="button" onClick={finish}>
+                      {t('setup.goLogin')}
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
           </form>
         </Form>
+        </StepBlockProvider>
         </SetupTokenContext.Provider>
       </main>
     </div>

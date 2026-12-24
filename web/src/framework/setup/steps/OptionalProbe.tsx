@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/framework/request/http'
 import { Button } from '@/framework/ui/button'
 import { setupHeaders, useSetupToken } from '../request'
+import { useStepBlock } from '../step-block'
 
 // 探测结果码与后端 core/setup/probe.go 的 probeResult 一一对应；未知码回落 requestFailed。
 const FAILURE_CODES = [
@@ -22,6 +23,9 @@ export function OptionalProbe({ kind, payload }: { kind: 's3' | 'ai'; payload: u
   const [result, setResult] = useState<{ ok: true; code: 'ok' } | { ok: false; code: FailureCode } | null>(null)
   const active = useRef<AbortController>(undefined)
   const key = JSON.stringify(payload)
+
+  // S3 / AI 探测进行中或探测失败（含取消后的失败提示）时禁止进入下一步。
+  useStepBlock(running || (result !== null && !result.ok), t('setup.probeBlockedHint'))
 
   useEffect(() => {
     setResult(null)

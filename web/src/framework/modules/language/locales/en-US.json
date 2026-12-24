@@ -2,7 +2,7 @@
   "language": {
     "menu": "Languages",
     "desc": "The single source of truth for languages: admin UI, public-site routes, dictionary labels and export headers all read this list.",
-    "hint": "Restart the service after adding or removing a language or changing a path prefix — public-site routes are registered at startup.",
+    "hint": "Adding, removing, enabling/disabling languages or changing prefixes takes effect immediately — no restart needed. Use the link below to fill UI strings for new languages.",
     "configHint": "After first startup the list lives in the database: the languages section in config.yaml only seeds it and no longer takes effect.",
     "add": "Add language",
     "remove": "Remove language",
@@ -35,11 +35,12 @@
     "codeInvalid": "Invalid language code, e.g. zh-CN, ja-JP",
     "codeDup": "Duplicate language code",
     "prefixInvalid": "Path prefix may only contain letters, digits and hyphens",
+    "prefixReserved": "This prefix is reserved by the system (e.g. api, admin, plugins) — pick another",
     "removeDefaultBlocked": "The default language cannot be removed — make another language the default first",
     "reorder": "Drag to reorder",
     "restoredDraft": "Restored your unsaved changes",
     "i18nEditor": "UI copy translations",
-    "i18nEditorHint": "Edit admin and public-site strings per key and check per-language coverage:",
+    "i18nEditorHint": "Translate a new language in one click with AI, prefill base text as fallback, and track live coverage:",
     "i18nEditorCta": "Open the translation editor"
   }
 }

@@ -16,6 +16,9 @@ config/config.yaml
 # 插件授权秘钥（开发用，禁止提交）
 .dev-keys/
 
+# 发行方私有授权签发后台（禁止回流开源仓库）
+nexadmin-vendor/
+
 # 编译产物
 /nexadmin
 /server
@@ -41,3 +44,6 @@ playwright-report/
 
 # 本地 AI 会话产物（记忆日志、截图对照图），不入库
 .workbuddy/
+
+# JetBrains IDE 配置
+.idea/

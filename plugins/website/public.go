@@ -51,6 +51,11 @@ type siteHandler struct {
 	orderGate *ipGate
 	// gw 是 AI 网关（未配置时为 nil）：访客聊天翻译与管理端内容机翻共用同一个实例。
 	gw *ai.Gateway
+	// langEngine 是运行期多语言前缀页面的隔离子引擎：路由树固定，按当前内存语言表动态匹配，
+	// 让后台改语言清单/前缀/官网默认语言无需重启根引擎。
+	langEngine *gin.Engine
+	// pluginActive 由插件管理器注入：插件被停用后动态分发立即让路，不继续出公开页。
+	pluginActive func() bool
 }
 
 // contactAllowed 报告这个 IP 还能不能投稿；超限已经写好 Retry-After。
@@ -1064,7 +1069,7 @@ func (h *siteHandler) notFoundPage(c *gin.Context) bool {
 // languageForPath 按路径前缀识别语言；未注册的 /en/... 也能渲染对应语言的 404。
 // 前缀表是运行期表：站点默认语言切换后，原平台默认语言带着合成前缀也能被认出。
 func languageForPath(p string) Language {
-	for _, l := range languages {
+	for _, l := range Languages() {
 		if l.Prefix != "" && (p == "/"+l.Prefix || strings.HasPrefix(p, "/"+l.Prefix+"/")) {
 			return l
 		}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
@@ -22,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/framework/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/framework/request/http'
+import { invalidateLanguagesCache } from '@/framework/i18n/init'
 import { useAdminLanguages, useSaveLanguages, type LanguageRow } from './api'
 
 /** 编辑期在 LanguageRow 上挂一个稳定 key：拖拽与未保存草稿都靠它认行。
@@ -47,6 +49,8 @@ const signature = (rows: LanguageRow[]) =>
 // prefix 放行下划线——同语基撞码时后端按 en-US → en_gb 回退，前端不能把合法回退值判成非法。
 const CODE_RE = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/
 const PREFIX_RE = /^[a-z0-9]+([-_][a-z0-9]+)*$/
+// 与 core/languages.go reservedPrefixes 保持一致：这些首段已被 API/后台/静态资源/包市场占用。
+const RESERVED_PREFIXES = new Set(['api', 'admin', 'assets', 'website-assets', 'plugins', 'website', 'system', 'internal'])
 
 // RTL 语基与服务端 core/languages.go 的 rtlRe 同一张清单：新增行 dir 留空时前端先按代码
 // 预推导出同一结果，用户看到的默认值就是保存后会生效的值，而不是「界面 LTR、重启后 RTL」。
@@ -63,11 +67,13 @@ function rowError(
   dupMsg: string,
   codeMsg: string,
   prefixMsg: string,
+  prefixReservedMsg: string,
 ): { kind: 'code' | 'prefix'; message: string } | null {
   const code = r.code.trim()
   if (!CODE_RE.test(code)) return { kind: 'code', message: codeMsg }
   if (rows.some((o, i) => i !== index && o.code.trim().toLowerCase() === code.toLowerCase())) return { kind: 'code', message: dupMsg }
   if (!r.default && r.prefix && !PREFIX_RE.test(r.prefix.trim())) return { kind: 'prefix', message: prefixMsg }
+  if (!r.default && r.prefix && RESERVED_PREFIXES.has(r.prefix.trim().toLowerCase())) return { kind: 'prefix', message: prefixReservedMsg }
   return null
 }
 
@@ -75,12 +81,13 @@ function rowError(
  * 平台语言清单：全站唯一的语言真源。
  *
  * 这里是整表替换（与后端一致），所以编辑发生在本地副本上，点保存才落库。
- * 前缀或语言集合变了需要重启才对公开站生效——后端会算，界面照实说，不让人白重启。
+ * 公开站前缀与后台文案包支持运行期热更新（needRestart 恒为 false），保存即生效。
  * 日常只改「显示名称」，hreflang / og:locale / 日期格式是派生值，收在每张卡片的高级里。
  * 列表顺序就是语言切换器里的顺序，可拖拽调整；未保存的修改会暂存草稿，切走再回来能恢复。
  */
 export function LanguageSection() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { isPlatform } = usePermission()
   const confirm = useConfirm()
   const { data, isLoading } = useAdminLanguages()
@@ -199,7 +206,7 @@ export function LanguageSection() {
 
   const firstError = useMemo(() => {
     for (let i = 0; i < rows.length; i++) {
-      const e = rowError(rows[i], rows, i, t('language.codeDup'), t('language.codeInvalid'), t('language.prefixInvalid'))
+      const e = rowError(rows[i], rows, i, t('language.codeDup'), t('language.codeInvalid'), t('language.prefixInvalid'), t('language.prefixReserved'))
       if (e) return { index: i, ...e }
     }
     return null
@@ -220,6 +227,9 @@ export function LanguageSection() {
       serverSig.current = signature(saved)
       setRows(saved.map((r) => ({ ...r, rowId: nextId() })))
       sessionStorage.removeItem(DRAFT_KEY)
+      // 语言清单变了立即刷新顶部语言切换器缓存，不用刷新整页。
+      invalidateLanguagesCache()
+      void queryClient.invalidateQueries({ queryKey: ['i18n', 'languages'] })
       toast.success(res.needRestart ? t('language.savedRestart') : t('language.saved'))
     } catch (e) {
       // 乐观锁拒绝（409）：明确告诉用户刷新，而不是一句笼统的「操作失败」
@@ -257,7 +267,7 @@ export function LanguageSection() {
         <SortableContext items={rows.map((r) => r.rowId)} strategy={verticalListSortingStrategy}>
           <div className="flex flex-col gap-3">
             {rows.map((row, i) => {
-              const err = rowError(row, rows, i, t('language.codeDup'), t('language.codeInvalid'), t('language.prefixInvalid'))
+              const err = rowError(row, rows, i, t('language.codeDup'), t('language.codeInvalid'), t('language.prefixInvalid'), t('language.prefixReserved'))
               const codeErr = err?.kind === 'code' ? err.message : undefined
               const prefixErr = err?.kind === 'prefix' ? err.message : undefined
               return (

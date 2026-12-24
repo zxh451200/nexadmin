@@ -173,6 +173,7 @@ im:
   sender_visitor: 访客
   sender_agent: 坐席
   sender_system: 系统
+  sender_bot: AI
   settings_invalid: 设置不合法（时间、时区或工作日）
 kb:
   plugin_inactive: 知识库插件未启用

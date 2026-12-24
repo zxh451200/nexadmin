@@ -9,14 +9,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TimezoneSelect } from '@/framework/components/TimezoneSelect'
 import { SwitchField as SharedSwitchField } from '@/framework/components/SwitchField'
 
-export function TimezoneField({ name, label }: { name: string; label: string }) {
+export function TimezoneField({ name, label, required }: { name: string; label: string; required?: boolean }) {
   const { control } = useFormContext()
   return (
     <FormField
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
+        <FormItem required={required}>
           <FormLabel>{label}</FormLabel>
           <FormControl>
             <TimezoneSelect value={field.value} onChange={field.onChange} />
@@ -36,9 +36,10 @@ interface TextFieldProps {
   autoComplete?: string
   inputMode?: 'text' | 'numeric' | 'url'
   description?: string
+  required?: boolean
 }
 
-export function TextField({ name, label, type = 'text', placeholder, autoComplete = 'off', inputMode, description }: TextFieldProps) {
+export function TextField({ name, label, type = 'text', placeholder, autoComplete = 'off', inputMode, description, required }: TextFieldProps) {
   const { control } = useFormContext()
   const { t } = useTranslation()
   const [show, setShow] = useState(false)
@@ -48,7 +49,7 @@ export function TextField({ name, label, type = 'text', placeholder, autoComplet
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
+        <FormItem required={required}>
           <FormLabel>{label}</FormLabel>
           {isPassword ? (
             // 与登录页密码框同款交互：眼睛开关切换明文/密文
@@ -95,16 +96,17 @@ interface SelectFieldProps {
   label: string
   options: { value: string; label: ReactNode }[]
   onValueChange?: (v: string) => void
+  required?: boolean
 }
 
-export function SelectField({ name, label, options, onValueChange }: SelectFieldProps) {
+export function SelectField({ name, label, options, onValueChange, required }: SelectFieldProps) {
   const { control } = useFormContext()
   return (
     <FormField
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
+        <FormItem required={required}>
           <FormLabel>{label}</FormLabel>
           <Select
             value={field.value}

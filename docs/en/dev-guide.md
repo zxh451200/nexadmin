@@ -34,7 +34,7 @@ This document changes with framework releases; do not hand-edit it. Keep busines
 go run ./cmd/nexadmin add module article --fields "title:string,status:dict(sys_status)"
 ```
 
-4. Action: run the backend with `go run ./cmd/server`; run the frontend with `cd web && npm install && npm run dev`, which uses mocks by default. Use `VITE_MOCK=false npm run dev` for real integration.
+4. Action: run the backend with `go run ./cmd/server`; run the frontend with `cd web && npm install && npm run dev` (mocks are off by default via `VITE_MOCK=false`). Use `npm run dev:mock` only for pure-frontend work with fake data.
 5. Done: build, initialization, and login pass, and real APIs no longer use mocks.
 
 ## Where files belong
@@ -112,19 +112,19 @@ Posts are now the second Department Management tab and legacy `system/post` only
 
 ### Translations
 
-1. Prerequisites: define frontend keys and cover both languages.
-2. Action: put identical keys into `web/src/locales/zh-CN.json` and `en-US.json`; put backend copy in `config/locales/<lang>.yaml`.
-3. Done: switch languages, confirm complete pages and errors, then rebuild and deploy.
+Adding a language works in two ways:
 
-```json
-{ "user": { "menu": "Member Management" } }
-```
+- **Hot online translation (no code edits, no rebuild, no restart)**: add the language in System Settings → Languages (`PUT /api/v1/languages`). Prefixes, `htmlLang`, RTL (`ar/he/fa/ur...`) are derived automatically and system-reserved prefixes (`api`, `admin`, `plugins`, etc.) are rejected. Public-site `/<prefix>` routes are dispatched dynamically at runtime, and switching the site's default language in website settings is hot too — **no restart required**. Then open Translation Editor (`i18n-editor`, now `edition: free`): it lists all compiled UI keys with live coverage, untranslated and draft counts. Click **AI translate missing** (backed by `POST /api/v1/ai/translate` once an AI gateway model is configured; placeholders and HTML tags are protected and machine output is re-checked for placeholder consistency, with retry for failed items) or **Prefill base text** (fills only empty slots without overwriting existing translations), review drafts, and click **Publish**. Published entries go live immediately via a per-tenant runtime overlay with version snapshots and rollback.
+- **Static source bundles (shipped and built with the repo)**: put matching keys into `web/src/locales/zh-CN.json` and `en-US.json` (backend keys into `config/locales/<lang>.yaml`), or run `go run ./cmd/nexadmin i18n add <locale> [--translate]` (`--translate` uses `NEXADMIN_AI_BASE_URL` / `NEXADMIN_AI_MODEL` / `NEXADMIN_AI_API_KEY`). Note that **once the system is initialized, `languages` in `config.yaml` no longer drives the active list** — also add the language under System Settings → Languages.
 
 Frontend merge order is `web/src/framework/**` → `web/src/plugins/**` → the rest (`web/src/locales`, `pages/**/locales`), with later values winning. `i18n/init.ts` controls the order explicitly.
+Language bundles are lazy-loaded per language: the first screen loads only the current and default fallback languages before first render, and switching languages dynamically imports only that language's JSON. Missing keys fall back as `current language → default language → key`. Saving the language list invalidates the language-switcher cache immediately.
+
+Run `go run ./cmd/nexadmin i18n check [--all] [--strict] [--gate]` to check per-language coverage, missing keys (CLDR plural categories for frontend JSON), placeholder consistency (`%s` argument order and `{name}` / `{{name}}` multisets), and leftover `_untranslated` markers. It is report-only by default (exit code 0). The framework CI runs `--strict` (non-zero on missing keys, placeholder mismatch, `_untranslated` leftovers, or parse warnings); projects allowing fallback dictionaries may use `--gate`. Never hardcode Chinese literals in custom business pages — keys outside `t()` cannot be translated online or statically.
+
 After seeding, `sys_language` is authoritative; platform super admins maintain it in System Settings → Advanced → Languages, and YAML only seeds an empty table.
 
-Source dictionaries and `docs/` Markdown require rebuilding and deployment; public-site language-set or prefix changes require restart.
-
+Source dictionaries and `docs/` Markdown require rebuilding and deployment; language lists, public-site language prefixes, and online translations update at runtime without restart.
 Document paths use stable Code: Chinese source for `zh-CN`, `en/` for English, and the lowercase primary subtag for others, never the editable URL prefix. Use the website CMS for marketing rather than copying technical documents.
 Backend `core/i18n.New` loads built-in dictionaries first, then overrides same-name keys from `config/locales/*.yaml`.
 
@@ -169,7 +169,7 @@ Write lists such as `disabled_modules` in full. `languages` must also be complet
 ## Verify against real APIs
 
 1. Prerequisites: real database, cache, and required external services are available; test accounts and roles are ready.
-2. Action: start the backend, run `VITE_MOCK=false npm run dev`, and disable browser/network mocks.
+2. Action: start the backend, run `npm run dev` (mock is already off by default), and make sure browser/network mocks are disabled.
 3. Action: verify business CRUD, errors, list states, permission denial, and tenant isolation. For migrations, inspect tables and records on the real engine.
 4. Action: run backend `go build ./... && go vet ./...`, frontend `cd web && npx tsc --noEmit`, and `cd web && npx eslint src`.
 5. Done: handoff notes list actual APIs, databases, scenarios, passing results, and unverified scope. Builds and unit tests never replace real-environment acceptance.

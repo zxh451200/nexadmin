@@ -75,13 +75,13 @@ func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
 	}
 
 	// 语言清单来自平台（sys_language，core 在迁移后已加载）：官网不再自持一份。
-	// 公开站路由随后按它注册，所以改动清单要重启才生效。
+	// 运行期改清单经 OnLanguagesChanged 热应用到内存语言表与前缀分发器，无需重启。
 	if err := LoadLanguages(core.Languages()); err != nil && d.Log != nil {
 		d.Log.Warn("website: 平台语言清单应用失败，沿用内置语言", zap.Error(err))
 	}
 	// 站点设置里的官网默认语言（跟随浏览器 / 具体语言占根）在路由注册前应用：
 	// 谁占根路径、运行期前缀表长什么样都由它决定。设置在库里，读失败按平台默认兜底不断线。
-	// 与语言清单同一约束：路由是启动期注册的，改完设置要重启才生效。
+	// 运行期改设置保存时会同步调用 SetSiteDefault 更新内存根语言，同样免重启。
 	if set, err := m.service(d).Settings(context.Background()); err != nil {
 		if d.Log != nil {
 			d.Log.Warn("website: 读取站点设置失败，官网默认语言沿用平台默认", zap.Error(err))
@@ -221,15 +221,19 @@ func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
 		site.orderGate = newIPGate(d.Cache, d.Log, "website-order", 10, time.Minute)
 		// 留言是匿名写入口：阈值比普通页面紧（每 IP 每分钟 5 条），和页面浏览分开计数。
 		site.contactGate = newIPGate(d.Cache, d.Log, "website-contact", contactRateMax, contactRateWindow)
-		pub := d.RootGroup.Group("", newIPGate(d.Cache, d.Log, "website-page", 600, time.Minute).Middleware())
+		pageGate := newIPGate(d.Cache, d.Log, "website-page", 600, time.Minute)
+		pub := d.RootGroup.Group("", pageGate.Middleware())
 		// 访问统计采集：匿名会话 cookie + 异步批量落库（bot/静态资源/机器文件在中间件内排除）。
 		// 挂最外层才能覆盖语言分组与全部页面路由；写入有损（队列满丢弃），不影响页面响应。
-		pub.Use(m.rec.viewMiddleware())
+		viewMW := m.rec.viewMiddleware()
+		zipMW := gzipFilter()
+		pub.Use(viewMW)
 		// 站点默认语言固定渲染在无前缀路径上（站点设置 DefaultLang，auto 时为平台默认语言）；
-		// cookie / 浏览器语言只影响首页协商与语言中立端点。
-		pub.Use(LanguageContext(SiteDefaultLanguage()), langNegotiate)
+		// cookie / 浏览器语言只影响首页协商与语言中立端点。每次请求动态取 SiteDefaultLanguage，
+		// 官网默认语言切换后根路径立即跟随，不重启。
+		pub.Use(LanguageContextFunc(SiteDefaultLanguage), langNegotiate)
 		// 文本资源 gzip：放在最外层，语言页面与静态资源一起受益（zip 下载与图片/字体自动跳过）。
-		pub.Use(gzipFilter())
+		pub.Use(zipMW)
 		downloadLimit := newIPGate(d.Cache, d.Log, "website-download", 30, time.Minute).Middleware()
 		rateLimit := newIPGate(d.Cache, d.Log, "website-rate", 20, time.Minute).Middleware()
 		// 访客聊天翻译会调模型，单独收紧（每 IP 每分钟 10 次）；AI 未配置由 handler 回 503。
@@ -242,19 +246,15 @@ func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
 		pub.HEAD("/website/inquiry/attachments/:token", attLimit, site.inquiryAttachment)
 		pub.GET("/website/inquiry/attachment-limits", site.inquiryAttachmentLimits)
 
-		// 页面路由按语言各注册一份：站点默认语言无前缀，其余语言 /<prefix>（不带尾斜杠）；
-		// 前缀表是运行期表——站点默认语言切换后，原平台默认语言带着合成前缀注册。
+		// 无前缀页面路由只注册一份（站点默认语言占根）；非默认语言 /<prefix> 不再按启动快照逐门注册，
+		// 而是放进独立的隔离子引擎 sub，由根 NoRoute 钩子按当前内存语言表动态分发。
+		// 这样 Gin 引擎路由树保持固定，而后台新增/停用/改前缀/切默认语言都立即生效、无需重启。
 		site.registerPages(pub, false)
 		// 后台只占 /admin：未注册的页面路径由官网渲染 404，而不是落进后台 SPA。
 		core.SetSiteNotFoundHandler(site.notFoundPage)
-		for _, l := range Languages() {
-			if l.Code == SiteDefaultLanguage().Code {
-				continue
-			}
-			g := pub.Group("/" + l.Prefix)
-			g.Use(LanguageMiddleware(l))
-			site.registerPages(g, true)
-		}
+		site.langEngine = buildLangSubEngine(site, pageGate, viewMW, zipMW)
+		site.pluginActive = d.PluginActive
+		core.SetSiteLanguageDispatch(site.dispatchLanguagePrefix)
 
 		// 每个 GET 都配上 HEAD：gin 不会把 GET 自动映射到 HEAD，不接的话监控/探活
 		// 工具发 HEAD 会拿到 404 页（net/http 会自动省略 HEAD 响应体）。主下载不接 HEAD（打包昂贵且无意义）。

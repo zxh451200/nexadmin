@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -15,8 +16,9 @@ import (
 )
 
 // 官网多语言：语言元数据 + 静态文案字典 + 数据库内容翻译都在这里。
-// 新增语言只需两步：在 locales/languages.json 加一条、放一份 locales/<code>.json；
-// 公开页面会自动获得 /<prefix> 路由、语言切换、hreflang 与 sitemap 条目。
+// 语言清单唯一来源是平台 sys_language（LoadLanguages 同步进来）：后台新增/启停语言后
+// 立即重建下表，公开页面经动态前缀分发获得 /<prefix> 路由、语言切换、hreflang 与 sitemap，免重启。
+// locales/languages.json 与 locales/<code>.json 仅作为插件冷启动兜底字典（缺 <code>.json 回退默认字典）。
 
 //go:embed locales/*
 var localeFS embed.FS
@@ -49,6 +51,11 @@ var (
 	siteDefaultAuto bool
 	// releasedPrefix 记录站点默认语言切换后释放出来的旧前缀：老链接由 404 兜底 301 衔接。
 	releasedPrefix string
+	// siteDefaultPref 记录站点设置里的官网默认语言原始偏好（"" / "auto" / code）：
+	// 语言清单热更新后按它重新应用根语言与前缀表，不把站点设置静默重置回平台默认。
+	siteDefaultPref string
+	// langMu 保护以上全部语言运行期变量：语言清单可在后台运行期保存，HTTP 请求并发读表。
+	langMu sync.RWMutex
 )
 
 func init() { mustLoadLocales() }
@@ -72,6 +79,8 @@ func mustLoadLocales() {
 // 官网不再重复实现一套规则——两份校验规则正是过去两边清单能各自跑偏的原因。
 // 缺 locales/<code>.json 的语言回退默认语言字典：界面文案显示默认语言，内容翻译仍可单独录入。
 func applyLanguages(list []Language) error {
+	langMu.Lock()
+	defer langMu.Unlock()
 	var def Language
 	for _, l := range list {
 		if l.Default {
@@ -97,18 +106,16 @@ func applyLanguages(list []Language) error {
 
 	languages = list
 	defaultLang = def
-	siteDefaultLang = def
-	siteDefaultAuto = true
-	releasedPrefix = ""
 	dicts = nextDicts
-	rebuildLangIndex()
+	rebuildLangIndexLocked()
 	localeLoaded = true
+	// 冷启动 siteDefaultPref 为 ""（等同 auto/平台默认）；运行期热更新则保持站点已配置的官网默认语言。
+	setSiteDefaultLocked(siteDefaultPref)
 	return nil
 }
 
-// rebuildLangIndex 按 languages 重建 code / 别名索引。字典（dicts）与原文锚点不参与，
-// 所以站点默认语言调整运行期前缀后只需重建这一层。
-func rebuildLangIndex() {
+// rebuildLangIndexLocked 按 languages 重建 code / 别名索引。调用方须持有 langMu 写锁。
+func rebuildLangIndexLocked() {
 	nextByCode := make(map[string]Language, len(languages))
 	nextByAlias := make(map[string]Language, len(languages))
 	for _, l := range languages {
@@ -148,22 +155,36 @@ func HasDict(code string) bool {
 
 // Languages 返回全部语言（副本，调用方可安全排序/修改）。
 func Languages() []Language {
+	langMu.RLock()
+	defer langMu.RUnlock()
 	out := make([]Language, len(languages))
 	copy(out, languages)
 	return out
 }
 
-// DefaultLanguage 返回默认语言（根路径）。
-func DefaultLanguage() Language { return defaultLang }
+// DefaultLanguage 返回默认语言（内容原文锚点）。
+func DefaultLanguage() Language {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return defaultLang
+}
 
 // SiteDefaultLanguage 返回官网默认语言（占根路径、无前缀的那门）。
 // 与 DefaultLanguage（内容原文语言，锚定发布门与机翻源）是两个概念：
 // 站点设置「官网默认语言」只改公开站的显示与地址结构，不动原文锚点。
-func SiteDefaultLanguage() Language { return siteDefaultLang }
+func SiteDefaultLanguage() Language {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return siteDefaultLang
+}
 
 // SiteDefaultAuto 报告官网默认语言是否为「跟随浏览器」：根语言是平台默认，
 // 首页由 langNegotiate 按 cookie / Accept-Language 协商。
-func SiteDefaultAuto() bool { return siteDefaultAuto }
+func SiteDefaultAuto() bool {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return siteDefaultAuto
+}
 
 // sitePrefixFor 给语言合成路径前缀：语基优先（zh-CN → zh），撞已有前缀退全码小写（zh_cn）。
 func sitePrefixFor(code string, used map[string]bool) string {
@@ -181,16 +202,24 @@ func sitePrefixFor(code string, used map[string]bool) string {
 // 空 / auto：平台默认语言继续占根，首页按浏览器语言协商（siteDefaultAuto=true）。
 // 具体语言：该语言独占根路径，原平台默认语言在运行期语言表里合成前缀（语基，如 /zh）——
 // 只改官网自己的运行期表，sys_language 与平台校验（默认语言不许有前缀）都不受影响。
-// 公开站路由在引擎构建期按这份表注册，所以改完设置要重启才生效；与改语言清单同一约束。
+// 运行期动态生效：无前缀路由按 SiteDefaultLanguage 每次请求取值，带前缀走动态分发，无需重启。
 // 原文语言锚点（defaultLang 与 Language.Default）绝不动：发布门与机翻源不受显示默认影响。
 func SetSiteDefault(code string) {
+	langMu.Lock()
+	defer langMu.Unlock()
+	code = strings.TrimSpace(code)
+	siteDefaultPref = code
+	setSiteDefaultLocked(code)
+}
+
+func setSiteDefaultLocked(code string) {
 	code = strings.TrimSpace(code)
 	releasedPrefix = ""
 	if code == "" || code == "auto" || code == defaultLang.Code {
 		siteDefaultLang, siteDefaultAuto = defaultLang, true
 		return
 	}
-	target, ok := LanguageByCode(code)
+	target, ok := languageByCodeLocked(code)
 	if !ok {
 		// 清单里没有的语言（如停用后再启动）：回落平台默认，别让站点断线。
 		siteDefaultLang, siteDefaultAuto = defaultLang, true
@@ -216,12 +245,14 @@ func SetSiteDefault(code string) {
 	}
 	languages = out
 	siteDefaultLang = target
-	rebuildLangIndex()
+	rebuildLangIndexLocked()
 }
 
 // releasedRedirectPath 把已释放旧前缀的链接归到去前缀地址；不是旧前缀路径返回空串。
 // 根路径语言已换人，老收藏/旧索引链接经这里 301 衔接，而不是直接落 404。
 func releasedRedirectPath(p string) string {
+	langMu.RLock()
+	defer langMu.RUnlock()
 	if releasedPrefix == "" {
 		return ""
 	}
@@ -234,8 +265,32 @@ func releasedRedirectPath(p string) string {
 	return ""
 }
 
+// LanguageByPrefix 按非默认语言的路径前缀精确匹配启用语言（动态前缀分发用）。
+func LanguageByPrefix(prefix string) (Language, bool) {
+	if prefix == "" {
+		return Language{}, false
+	}
+	langMu.RLock()
+	defer langMu.RUnlock()
+	if prefix == siteDefaultLang.Prefix {
+		return Language{}, false // 站点默认语言占无前缀根路径
+	}
+	for _, l := range languages {
+		if l.Prefix != "" && l.Prefix == prefix && l.Code != siteDefaultLang.Code {
+			return l, true
+		}
+	}
+	return Language{}, false
+}
+
 // LanguageByCode 精确或大小写不敏感匹配语言 code。
 func LanguageByCode(code string) (Language, bool) {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return languageByCodeLocked(code)
+}
+
+func languageByCodeLocked(code string) (Language, bool) {
 	if l, ok := langByCode[code]; ok {
 		return l, true
 	}
@@ -252,13 +307,25 @@ func LanguageByCode(code string) (Language, bool) {
 }
 
 func languageOr(code string) Language {
-	if l, ok := LanguageByCode(code); ok {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return languageOrLocked(code)
+}
+
+func languageOrLocked(code string) Language {
+	if l, ok := languageByCodeLocked(code); ok {
 		return l
 	}
 	return defaultLang
 }
 
 func tr(code, key string) string {
+	langMu.RLock()
+	defer langMu.RUnlock()
+	return trLocked(code, key)
+}
+
+func trLocked(code, key string) string {
 	if code == "" {
 		code = defaultLang.Code
 	}
@@ -269,7 +336,7 @@ func tr(code, key string) string {
 			}
 		}
 		// 语言变体缺键时退回语言基码（en-GB → en-US 之类由 alias 处理）。
-		if l, ok := LanguageByCode(code); ok {
+		if l, ok := languageByCodeLocked(code); ok {
 			if base, _, found := strings.Cut(l.Code, "-"); found {
 				if d := dicts[base]; d != nil {
 					if v, ok := d[key]; ok {
@@ -313,10 +380,12 @@ func trn(code, key string, n any, args ...any) string {
 	if one {
 		k = key + ".one"
 	}
-	if d := dicts[l.Code]; d != nil {
-		if _, ok := d[k]; !ok {
-			k = key
-		}
+	langMu.RLock()
+	d := dicts[l.Code]
+	_, exists := d[k]
+	langMu.RUnlock()
+	if d != nil && !exists {
+		k = key
 	}
 	return trf(l.Code, k, args...)
 }
@@ -325,7 +394,7 @@ func trn(code, key string, n any, args ...any) string {
 
 const langCookie = "nex_site_lang"
 
-// langContextKey 存当前请求语言 code；命中 /en 分组或协商出的语言。
+// langContextKey 存当前请求语言 code；命中 /<prefix> 动态前缀或协商出的语言。
 const langContextKey = "website_lang"
 
 // LanguageMiddleware 给带语言前缀的路由组设置语言，并记住访客选择。
@@ -341,7 +410,14 @@ func LanguageMiddleware(l Language) gin.HandlerFunc {
 
 // LanguageContext 只固定当前请求的语言，不改写 cookie（默认语言分组用）。
 func LanguageContext(l Language) gin.HandlerFunc {
+	return LanguageContextFunc(func() Language { return l })
+}
+
+// LanguageContextFunc 与 LanguageContext 相同，但每次请求调用 get 动态取语言，
+// 用于站点默认语言运行期切换后根路径立刻跟随（不写 cookie）。
+func LanguageContextFunc(get func() Language) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		l := get()
 		c.Set(langContextKey, l.Code)
 		c.Header("Content-Language", l.HTMLLang)
 		c.Next()
@@ -357,7 +433,7 @@ func langOf(c *gin.Context) Language {
 			return languageOr(code)
 		}
 	}
-	return defaultLang
+	return DefaultLanguage()
 }
 
 // preferredLang 用于语言中立的端点（下载失败页、评分回跳）：优先访客记住的语言。
@@ -384,6 +460,8 @@ func requestHTTPS(c *gin.Context) bool {
 
 // langNegotiate 处理 ?lang= 切换与首页的语言协商；只挂在默认（无前缀）分组上。
 func langNegotiate(c *gin.Context) {
+	siteLang := SiteDefaultLanguage()
+	auto := SiteDefaultAuto()
 	if q := strings.TrimSpace(c.Query("lang")); q != "" {
 		if l, ok := LanguageByCode(q); ok {
 			setLangCookie(c, l.Code)
@@ -391,7 +469,7 @@ func langNegotiate(c *gin.Context) {
 			// 根语言的路径就地渲染，不经 302 回跳：回跳要把语言交给 cookie，
 			// 而 cookie 写不进去或被并发覆盖时，下一条 "/" 会按旧 cookie 把访客送去
 			// 别的语言——点了「首页」却看到别的语言正是这条路。URL 已点明语言就别再问 cookie。
-			if l.Code == siteDefaultLang.Code && route == c.Request.URL.Path {
+			if l.Code == siteLang.Code && route == c.Request.URL.Path {
 				c.Next()
 				return
 			}
@@ -410,16 +488,16 @@ func langNegotiate(c *gin.Context) {
 	if c.Request.URL.Path == "/" {
 		if ck, err := c.Cookie(langCookie); err == nil {
 			// 记住的语言优先：回跳到访客上次选的语言。
-			if l, ok := LanguageByCode(ck); ok && l.Code != siteDefaultLang.Code {
+			if l, ok := LanguageByCode(ck); ok && l.Code != siteLang.Code {
 				c.Redirect(http.StatusFound, l.Home())
 				c.Abort()
 				return
 			}
-		} else if siteDefaultAuto {
+		} else if auto {
 			// 跟随浏览器：cookie 还没有时按 Accept-Language 挑一门（没匹配就留在根语言）。
 			// 302 而不是 301：浏览器语言会变，搜索引擎也不该把协商结果当规范地址——
 			// 规范地址由 hreflang alternates 与根页面自己的 canonical 声明。
-			if l, ok := negotiateAcceptLanguage(c.GetHeader("Accept-Language")); ok && l.Code != siteDefaultLang.Code {
+			if l, ok := negotiateAcceptLanguage(c.GetHeader("Accept-Language")); ok && l.Code != siteLang.Code {
 				setLangCookie(c, l.Code)
 				c.Redirect(http.StatusFound, l.Home())
 				c.Abort()
@@ -476,7 +554,7 @@ func suggestLanguage(c *gin.Context) (Language, bool) {
 		return Language{}, false
 	}
 	l, ok := negotiateAcceptLanguage(c.GetHeader("Accept-Language"))
-	if !ok || l.Code == siteDefaultLang.Code {
+	if !ok || l.Code == SiteDefaultLanguage().Code {
 		return Language{}, false
 	}
 	return l, true
@@ -484,6 +562,8 @@ func suggestLanguage(c *gin.Context) (Language, bool) {
 
 // stripLangPrefix 去掉路径里的语言前缀（/en/plugins → /plugins，/en → /）。
 func stripLangPrefix(p string) string {
+	langMu.RLock()
+	defer langMu.RUnlock()
 	for _, l := range languages {
 		if l.Prefix == "" {
 			continue
