@@ -34,7 +34,7 @@ const TimeTrigger = forwardRef<
       aria-label={label}
       disabled={disabled}
       className={cn(
-        'num flex h-10 w-20 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 shadow-xs transition-[color,box-shadow,border-color] duration-(--motion-fast) ease-(--ease-standard) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:text-sm',
+        'num flex h-9 w-20 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 shadow-xs transition-[color,box-shadow,border-color] duration-(--motion-fast) ease-(--ease-standard) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 md:h-8 md:text-sm',
         open && 'ring-2 ring-ring/40',
         className,
       )}

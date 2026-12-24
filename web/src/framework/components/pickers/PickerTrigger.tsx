@@ -13,7 +13,7 @@ export interface PickerTriggerProps extends Omit<React.ButtonHTMLAttributes<HTML
   icon?: React.ReactNode
 }
 
-/** 外观与 Input 一致的选择器触发按钮（手机 h-9，桌面 h-9，字号 16px/md:14px） */
+/** 外观与 Input 一致的选择器触发按钮（手机 h-9，桌面 h-8，字号 16px/md:14px） */
 export const PickerTrigger = React.forwardRef<HTMLButtonElement, PickerTriggerProps>(function PickerTrigger(
   { display, placeholder, allowClear, hasValue, onClear, icon, className, disabled, ...rest },
   ref,
@@ -27,8 +27,9 @@ export const PickerTrigger = React.forwardRef<HTMLButtonElement, PickerTriggerPr
         ref={ref}
         type="button"
         disabled={disabled}
-        className={cn(
-          'flex h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-start text-base shadow-xs dark:border-white/14 dark:bg-white/[0.045]',
+      className={cn(
+        // 填充同 Input / Select 取 bg-card：控件坐在卡片/弹窗上，用画布色会变成「比容器更暗的洞」
+        'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-start text-base shadow-xs dark:border-white/14 dark:bg-white/[0.045]',
           'transition-[color,box-shadow,border-color] duration-(--motion-fast) ease-(--ease-standard) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 md:h-8 md:text-sm',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}

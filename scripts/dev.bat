@@ -1,4 +1,3 @@
 @echo off
-rem Windows 双击入口；逻辑在 dev.mjs
-cd /d "%~dp0.."
-node "%~dp0dev.mjs" %*
+rem 兼容旧名：一键启动已改名为 scripts/start-dev.bat
+call "%~dp0start-dev.bat" %*

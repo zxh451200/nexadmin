@@ -1,4 +1,4 @@
 #!/bin/sh
-# Linux 入口；逻辑在 dev.mjs
+# 兼容旧名：一键启动已改名为 scripts/start-dev.sh
 cd "$(dirname "$0")/.." || exit 1
-exec node scripts/dev.mjs "$@"
+exec sh scripts/start-dev.sh "$@"
