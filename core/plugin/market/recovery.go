@@ -184,7 +184,7 @@ func (t *recoveryTransaction) save() error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	if err := tmp.Chmod(0o600); err != nil {
 		tmp.Close()
 		return err

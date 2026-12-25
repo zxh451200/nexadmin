@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nexadmin/flowlite/i18n"
 	"strings"
 	"time"
 
@@ -31,6 +32,11 @@ var (
 	ErrNotOwner      = errors.New("flowlite/runtime: actor is not the submitter")
 	ErrDefRequired   = errors.New("flowlite/runtime: defId or defKey is required")
 )
+
+// rErr 构造运行时 i18n 错误：key 用于文案渲染，cause 供 errors.Is / 日志排查。
+func rErr(key string, cause error, args ...any) error {
+	return i18n.New(key, args...).WithCause(cause)
+}
 
 // Action 是运行时支持的动作。
 type Action string
@@ -125,7 +131,7 @@ func (s *Service) hydrate(ctx context.Context, rec *store.Instance) (*Result, er
 	state := &engine.Instance{}
 	if len(rec.State) > 0 {
 		if err := json.Unmarshal(rec.State, state); err != nil {
-			return nil, fmt.Errorf("flowlite/runtime: 实例状态损坏: %w", err)
+			return nil, rErr("flowlite.runtime.state_corrupt", err, err)
 		}
 	}
 	def, err := s.definition(ctx, rec)
@@ -140,7 +146,7 @@ func (s *Service) definition(ctx context.Context, rec *store.Instance) (*engine.
 	var def engine.Definition
 	if len(rec.Snapshot) > 0 {
 		if err := json.Unmarshal(rec.Snapshot, &def); err != nil {
-			return nil, fmt.Errorf("flowlite/runtime: 定义快照损坏: %w", err)
+			return nil, rErr("flowlite.runtime.snapshot_corrupt", err, err)
 		}
 		return &def, nil
 	}
@@ -155,7 +161,7 @@ func (s *Service) definition(ctx context.Context, rec *store.Instance) (*engine.
 		return nil, err
 	}
 	if err := json.Unmarshal(d.Definition, &def); err != nil {
-		return nil, fmt.Errorf("flowlite/runtime: 定义 JSON 损坏: %w", err)
+		return nil, rErr("flowlite.runtime.definition_corrupt", err, err)
 	}
 	return &def, nil
 }
@@ -190,7 +196,7 @@ func (s *Service) Start(ctx context.Context, in StartInput, actor string) (*Resu
 	}
 	var def engine.Definition
 	if err := json.Unmarshal(defRec.Definition, &def); err != nil {
-		return nil, fmt.Errorf("flowlite/runtime: 定义 JSON 损坏: %w", err)
+		return nil, rErr("flowlite.runtime.definition_corrupt", err, err)
 	}
 
 	bizType, bizKey := strings.TrimSpace(in.BizType), strings.TrimSpace(in.BusinessKey)
@@ -304,7 +310,7 @@ func (s *Service) actOnce(ctx context.Context, id, actor string, act Action, in 
 	case ActionWithdraw:
 		err = engine.Withdraw(state, actor, in.Comment, now)
 	default:
-		err = fmt.Errorf("flowlite/runtime: 未知动作 %q", act)
+		err = rErr("flowlite.runtime.unknown_action", nil, act)
 	}
 	if err != nil {
 		return nil, err
@@ -354,7 +360,7 @@ func (s *Service) authorize(act Action, rec *store.Instance, def *engine.Definit
 		}
 	case ActionRollback:
 		if rec.Submitter != actor && !engine.IsActiveApprover(*def, state, actor) {
-			return fmt.Errorf("%w: 只有提交人或当前审批人可以回退", engine.ErrNotApprover)
+			return rErr("flowlite.runtime.fallback_not_allowed", engine.ErrNotApprover)
 		}
 	}
 	return nil

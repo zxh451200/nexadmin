@@ -84,8 +84,6 @@ const (
 	RuleDisabled = "disabled"
 )
 
-var errMockPending = errors.New("mock: pending")
-
 // dupKeyRe 认唯一索引冲突在两引擎上的写法：MySQL/MariaDB 是 1062
 // （Duplicate entry ... for key 'uk_x'），PG 是 23505（duplicate key value violates
 // unique constraint "uk_x"）。GORM 未开 TranslateError，拿不到 gorm.ErrDuplicatedKey，

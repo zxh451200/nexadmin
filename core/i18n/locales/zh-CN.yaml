@@ -96,6 +96,7 @@ notice:
   already_published: "公告已发布"
   revoke_only_published: "只有已发布的公告可以撤回"
 post:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   in_use: 该岗位仍被 %d 个用户使用，无法删除
   code_exists: "岗位编码已存在"
 dept:
@@ -103,6 +104,7 @@ dept:
   parent_not_found: "上级部门不存在"
   parent_self_or_child: "上级部门不能是自己或其下级"
 role:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   in_use: 该角色仍被 %d 个用户使用，无法删除
   name_invalid: "角色名称不能为空且不超过 64 个字符"
   code_invalid: "角色编码只能包含字母、数字、下划线、点、冒号和连字符，且不超过 64 位"
@@ -126,6 +128,7 @@ dict:
   code_exists: "字典编码已存在"
   value_exists: "字典值已存在"
 im:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   visitor_required: 缺少访客信息
   sender_invalid: 发送者身份无效
   content_required: 消息内容不能为空
@@ -257,6 +260,7 @@ ldap:
   test_failed: 连接测试失败，请检查地址、账号与加密设置
   ca_invalid: CA 证书格式不正确，请粘贴 PEM 格式的证书内容
 pay:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   PAY_INVALID_AMOUNT: 金额或参数无效
   PAY_CURRENCY_UNSUPPORTED: 不支持的币种
   PAY_FX_RATE_MISSING: 外币收款缺少汇率快照
@@ -331,6 +335,7 @@ aigateway:
   not_found: 模型配置不存在
   plugin_inactive: AI 网关插件未启用或授权已失效
 ticket:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   title_content_required: 工单标题和内容不能为空
   reporter_invalid: 提交人身份无效
   replier_invalid: 回复人身份无效
@@ -622,6 +627,30 @@ datascope:
   resource.user: "用户"
   resource.customer: "客户"
   resource.realname: "核验记录"
+  err_empty: "规则模板为空或超过 %d 字节"
+  err_token_extra: "第 %d 个 token 后有多余内容"
+  err_too_large: "编译产物超限"
+  err_brace_unclosed: "第 %d 列的花括号没有闭合"
+  err_placeholder_name: "第 %d 列的占位符名称不合法"
+  err_quote_unclosed: "第 %d 列的字符串没有闭合"
+  err_number: "第 %d 列的数字不合法"
+  err_char: "第 %d 列出现不支持的字符 %q"
+  err_too_many_tokens: "模板超过 %d 个 token"
+  err_depth: "括号嵌套超过 %d 层"
+  err_token_msg: "第 %d 个 token %s"
+  err_incomplete: "缺失：表达式不完整"
+  err_rparen_missing: "缺少右括号"
+  err_need_ident: "应以列名开头"
+  err_bad_ident: "列名不合法"
+  err_need_op: "缺少比较符"
+  err_is_null: "IS 后必须是 NULL"
+  err_not_in: "NOT 后必须是 IN"
+  err_unsupported_op: "不支持的比较符"
+  err_need_value: "缺少比较值"
+  err_unknown_placeholder: "未注册的占位符 {%s}"
+  err_bad_value: "不支持的比较值形态"
+  err_need_list: "IN / NOT IN 后必须是括号列表"
+  err_list_rparen: "列表缺少右括号"
 backup:
   busy: "已有备份正在进行，请稍后再试"
   not_ready: "该备份未完成或已失败，没有可下载的文件"
@@ -743,6 +772,7 @@ sso:
   role_invalid: "角色 ID 不正确"
   enabled_required: "enabled 不能为空"
 log:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   export_too_many_rows: "匹配到 %d 条日志，超过导出上限 %d 条，请缩小筛选范围（如时间范围）后重试，或使用导出中心"
   export_format_invalid: "format 仅支持 xlsx"
 exportcenter:
@@ -763,11 +793,48 @@ region:
   auto_sync_failed: "定时自动同步失败：%s"
   version_not_found: "没有找到版本 v%d 的历史快照，请刷新版本列表后重试"
   version_invalid: "%s 不是合法的版本号：版本号是版本列表里的正整数"
+  err_parse: "解析失败：%v"
+  err_empty_node: "存在空节点"
+  err_bad_embedded: "内置港澳台数据不可用：%v"
+  err_missing_province: "%s %s 缺少所属省级"
+  err_missing_parent: "%s %s 缺少上级"
+  err_empty: "数据为空"
+  err_too_many_nodes: "节点数超过 %d"
+  err_bad_name: "名称缺失或含首尾空白：%q"
+  err_bad_level: "%s %s 层级与位置不符"
+  err_bad_province_code: "省级 %s 代码不规范"
+  err_parent_mismatch: "%s %s 不属于上级 %s"
+  err_duplicate_code: "代码重复 %s"
+  err_province_count: "省级应为 %d 个（大陆 31 + 港澳台），实际 %d；外部数据先用 region.EnsureSpecialRegions 补全"
+  err_province_no_child: "省级 %s %s 没有下级"
+  err_incomplete: "地级/县级数据不完整（%d/%d）"
+  err_code_len: "代码 %q 不是 6 位"
+  err_code_digits: "代码 %q 含非数字"
+  err_code_range: "代码 %q 不在省级代码范围内"
+  err_unknown_province: "未知的省级代码 %q"
+  err_district_without_city: "填了区县 %q 但没填城市"
+  err_city_mismatch: "城市 %q 不属于省 %q"
+  err_district_mismatch: "区县 %q 不属于城市 %q"
+  data_empty: "数据源为空"
+  data_flat_invalid: "扁平格式应为 code→name 的对象"
+  data_tree_invalid: "树格式应为节点数组"
+  data_type_invalid: "数据源应是 JSON 对象或数组"
 dashboard:
   too_many_items: "%s 的卡片数量过多"
   invalid_card_id: "%s 中有不合法的卡片 ID"
   duplicate_card_id: "%s 中有重复的卡片 ID"
 website:
+  faq_import_status_invalid: "FAQ 导入的状态值不合法"
+  file_not_found: "文件不存在"
+  office_coords_invalid: "办公地点经纬度不合法"
+  office_name_required: "办公地点名称不能为空"
+  office_too_many: "办公地点最多 %d 个"
+  order_email_required: "请填写有效的邮箱地址"
+  order_qty_too_large: "单次下单数量不能超过 %d"
+  purchase_disabled: "站点未开启在线购买"
+  purchase_unavailable: "暂无可用的支付渠道，无法下单"
+  purchase_unpriced: "该商品未设置价格，无法下单"
+  theme_no_demo: "该主题没有可导入的演示内容"
   site_origin_invalid: "规范域名需要以 http:// 或 https:// 开头"
   slug_invalid: "slug 只能是小写字母、数字与连字符，长度 1-64"
   slug_reserved: "slug 不可用：%s"
@@ -1025,6 +1092,7 @@ identity:
   test.failed: "操作失败（详见服务端日志）"
   test.config_invalid: "已保存的配置不正确"
 cron:
+  export_center_disabled: "导出中心未启用，无法创建异步导出任务"
   name_invalid: "名称不能为空且不超过 100 个字符"
   cron_expr_invalid: "cron 表达式不合法"
   handler_unknown: "未知的处理器 %q"
@@ -1130,6 +1198,7 @@ saml:
     err_nameid: IdP 返回的断言缺少 NameID
     err_group: 当前账号不在允许登录的组内
     err_encrypted: 该身份源要求 IdP 加密断言，但响应里没有加密断言
+    detail_form_parse: "SAML 回调表单解析失败"
   sso:
     sp_key_read: "读取 SP 私钥失败：%s"
     source_disabled: "该 SAML 身份源已停用"
@@ -1150,3 +1219,5 @@ saml:
     idp: IdP 签名证书
     content: "身份源「%s」的%s将于 %s 到期（剩余约 %d 天）。请按两段式轮换流程发布新证书，并先在 IdP 更新信任。"
     idp_content: "身份源「%s」的%s将于 %s 到期（剩余约 %d 天）。请联系 IdP 管理员轮换签名证书并更新元数据。"
+notifytemplate:
+  code_exists: "模板编码已存在"

@@ -151,23 +151,26 @@ func composeCaptchaAudio(key, lang string, digits []byte) ([]byte, error) {
 }
 
 // wavBytes 给 24kHz/16-bit/单声道 PCM 包上 RIFF/WAVE 头。
+// wavLE 往内存 bytes.Buffer 写定长小端整数：bytes.Buffer 的写入不会失败，统一忽略返回值。
+func wavLE(b *bytes.Buffer, v any) { _ = binary.Write(b, binary.LittleEndian, v) }
+
 func wavBytes(pcm []byte) []byte {
 	dataLen := uint32(len(pcm))
 	riff := bytes.NewBuffer(make([]byte, 0, 44+len(pcm)))
 	riff.WriteString("RIFF")
 	chunk := dataLen + 36
-	binary.Write(riff, binary.LittleEndian, chunk)
+	wavLE(riff, chunk)
 	riff.WriteString("WAVE")
 	riff.WriteString("fmt ")
-	binary.Write(riff, binary.LittleEndian, uint32(16)) // fmt 块长
-	binary.Write(riff, binary.LittleEndian, uint16(1))  // PCM
-	binary.Write(riff, binary.LittleEndian, uint16(1))  // 单声道
-	binary.Write(riff, binary.LittleEndian, uint32(audioSampleRate))
-	binary.Write(riff, binary.LittleEndian, uint32(audioSampleRate*audioSampleBytes)) // 字节率 = 采样率×声道×位深/8
-	binary.Write(riff, binary.LittleEndian, uint16(audioSampleBytes))                 // 块对齐
-	binary.Write(riff, binary.LittleEndian, uint16(audioSampleBytes*8))               // 位深
+	wavLE(riff, uint32(16)) // fmt 块长
+	wavLE(riff, uint16(1))  // PCM
+	wavLE(riff, uint16(1))  // 单声道
+	wavLE(riff, uint32(audioSampleRate))
+	wavLE(riff, uint32(audioSampleRate*audioSampleBytes)) // 字节率 = 采样率×声道×位深/8
+	wavLE(riff, uint16(audioSampleBytes))                 // 块对齐
+	wavLE(riff, uint16(audioSampleBytes*8))               // 位深
 	riff.WriteString("data")
-	binary.Write(riff, binary.LittleEndian, dataLen)
+	wavLE(riff, dataLen)
 	riff.Write(pcm)
 	return riff.Bytes()
 }

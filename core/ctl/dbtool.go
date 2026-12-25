@@ -267,7 +267,7 @@ func RestoreGzip(ctx context.Context, t ToolSpec, path string) error {
 	if err != nil {
 		return fmt.Errorf("不是有效的 gzip 文件: %w", err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	var stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, t.Name, t.Args...)
 	cmd.Env = append(os.Environ(), t.Env...)

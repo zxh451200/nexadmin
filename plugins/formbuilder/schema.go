@@ -112,11 +112,6 @@ func (a Audience) Empty() bool { return len(a.Roles) == 0 && len(a.Users) == 0 }
 // hasValue 报告字段类型是否产生数据。
 func (f Field) hasValue() bool { return f.Type != TypeSection }
 
-// isMulti 报告字段值是否为数组。
-func (f Field) isMulti() bool {
-	return f.Type == TypeCheckbox || f.Type == TypeFile || (f.Type == TypeSelect && f.Multiple)
-}
-
 func (f Field) usesOptions() bool {
 	return f.Type == TypeRadio || f.Type == TypeCheckbox || f.Type == TypeSelect
 }

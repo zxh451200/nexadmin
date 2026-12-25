@@ -1,18 +1,24 @@
 package engine
 
 import (
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/nexadmin/flowlite/i18n"
 )
 
 // maxAutoSteps 防止定义成环时死循环。
 const maxAutoSteps = 1000
 
+// eErr 构造引擎的业务错误：文案走 i18n key，cause 保留原哨兵错误供 errors.Is 判断。
+func eErr(cause error, key string, args ...any) error {
+	return i18n.New(key, args...).WithCause(cause)
+}
+
 // Start 依据定义新建并启动一个实例：token 从开始节点自动推进到第一个审批节点。
 func Start(def Definition, vars map[string]string, actor string, now time.Time) (*Instance, error) {
-	if errs := Validate(def); len(errs) > 0 {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidDefinition, strings.Join(errs, "；"))
+	if issues := validateIssues(def); len(issues) > 0 {
+		return nil, invalidDefErr(issues)
 	}
 	inst := &Instance{
 		DefKey:            def.Key,
@@ -46,7 +52,7 @@ func autoAdvance(def Definition, inst *Instance) error {
 		for _, key := range dedup(inst.Current) {
 			n, ok := idx[key]
 			if !ok {
-				return fmt.Errorf("%w: %s", ErrUnknownNode, key)
+				return eErr(ErrUnknownNode, "flowlite.engine.unknown_node", key)
 			}
 			switch n.Kind {
 			case KindStart, KindExclusive:
@@ -88,7 +94,7 @@ func follow(def Definition, inst *Instance, n Node) ([]string, error) {
 				return []string{e.To}, nil
 			}
 		}
-		return nil, fmt.Errorf("%w: %s", ErrNoBranch, n.Key)
+		return nil, eErr(ErrNoBranch, "flowlite.engine.no_branch", n.Key)
 	}
 	targets := make([]string, 0, len(edges))
 	for _, e := range edges {
@@ -117,7 +123,7 @@ func activeApproval(def Definition, inst *Instance) (Node, error) {
 
 func requireRunning(inst *Instance) error {
 	if inst.Status != StatusRunning {
-		return fmt.Errorf("%w: %s", ErrNotRunning, inst.Status)
+		return eErr(ErrNotRunning, "flowlite.engine.not_running", inst.Status)
 	}
 	return nil
 }
@@ -133,11 +139,11 @@ func Approve(def Definition, inst *Instance, actor, comment string, now time.Tim
 	}
 	approvers := effectiveApprovers(node, inst)
 	if !canAct(approvers, actor) {
-		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	// 委托人在被委派人表态前不能直接投票：委派即把这一票交给被委派人代行
 	if to := delegatingTo(inst, node.Key, actor); to != "" {
-		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", to)
+		return eErr(nil, "flowlite.engine.delegated_pending", to)
 	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
@@ -175,10 +181,10 @@ func Reject(def Definition, inst *Instance, actor, comment string, now time.Time
 	}
 	approvers := effectiveApprovers(node, inst)
 	if !canAct(approvers, actor) {
-		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	if to := delegatingTo(inst, node.Key, actor); to != "" {
-		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", to)
+		return eErr(nil, "flowlite.engine.delegated_pending", to)
 	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
@@ -204,7 +210,7 @@ func Countersign(def Definition, inst *Instance, actor, approver, comment string
 	}
 	approver = strings.TrimSpace(approver)
 	if approver == "" {
-		return fmt.Errorf("加签人不能为空")
+		return eErr(nil, "flowlite.engine.sign_required")
 	}
 	node, err := activeApproval(def, inst)
 	if err != nil {
@@ -230,14 +236,14 @@ func Transfer(def Definition, inst *Instance, actor, to, comment string, now tim
 	}
 	to = strings.TrimSpace(to)
 	if to == "" {
-		return fmt.Errorf("受让人不能为空")
+		return eErr(nil, "flowlite.engine.transfer_required")
 	}
 	node, err := activeApproval(def, inst)
 	if err != nil {
 		return err
 	}
 	if !canAct(effectiveApprovers(node, inst), actor) {
-		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	if inst.ReplacedApprovers == nil {
 		inst.ReplacedApprovers = map[string][]string{}
@@ -257,23 +263,23 @@ func Delegate(def Definition, inst *Instance, actor, to, comment string, now tim
 	}
 	to = strings.TrimSpace(to)
 	if to == "" {
-		return fmt.Errorf("被委派人不能为空")
+		return eErr(nil, "flowlite.engine.delegate_required")
 	}
 	node, err := activeApproval(def, inst)
 	if err != nil {
 		return err
 	}
 	if !canAct(effectiveApprovers(node, inst), actor) {
-		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	if to == actor {
-		return fmt.Errorf("不能委派给自己")
+		return eErr(nil, "flowlite.engine.delegate_self")
 	}
 	if inst.Votes[node.Key] != nil && inst.Votes[node.Key][actor] != "" {
-		return fmt.Errorf("已表态后不能再委派")
+		return eErr(nil, "flowlite.engine.already_voted_delegate")
 	}
 	if pending := delegatingTo(inst, node.Key, actor); pending != "" {
-		return fmt.Errorf("已委派 %s 代审，待其表态后才能操作", pending)
+		return eErr(nil, "flowlite.engine.delegated_pending", pending)
 	}
 	if inst.Delegated == nil {
 		inst.Delegated = map[string]map[string]string{}
@@ -296,7 +302,7 @@ func ReduceSign(def Definition, inst *Instance, actor, target, comment string, n
 	}
 	target = strings.TrimSpace(target)
 	if target == "" {
-		return fmt.Errorf("减签对象不能为空")
+		return eErr(nil, "flowlite.engine.reduce_required")
 	}
 	node, err := activeApproval(def, inst)
 	if err != nil {
@@ -304,19 +310,19 @@ func ReduceSign(def Definition, inst *Instance, actor, target, comment string, n
 	}
 	approvers := effectiveApprovers(node, inst)
 	if len(approvers) == 0 {
-		return fmt.Errorf("节点未配置审批人，无可减签对象")
+		return eErr(nil, "flowlite.engine.reduce_no_approver")
 	}
 	if !canAct(approvers, actor) {
-		return fmt.Errorf("%w: user %s is not approver of %s", ErrNotApprover, actor, nodeName(node))
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	if !contains(approvers, target) {
-		return fmt.Errorf("%s 不在当前审批人集合中", target)
+		return eErr(nil, "flowlite.engine.reduce_not_in", target)
 	}
 	if inst.Votes[node.Key] != nil && inst.Votes[node.Key][target] != "" {
-		return fmt.Errorf("%s 已表态，不能减签", target)
+		return eErr(nil, "flowlite.engine.reduce_already_voted", target)
 	}
 	if len(approvers) == 1 {
-		return fmt.Errorf("不能减掉唯一审批人")
+		return eErr(nil, "flowlite.engine.reduce_only_one")
 	}
 	removed := false
 	for i, a := range inst.ExtraApprovers[node.Key] {
@@ -351,14 +357,14 @@ func Rollback(def Definition, inst *Instance, actor, toNode, comment string, now
 	}
 	toNode = strings.TrimSpace(toNode)
 	if toNode == "" {
-		return fmt.Errorf("回退目标节点不能为空")
+		return eErr(nil, "flowlite.engine.fallback_target_required")
 	}
 	target, ok := nodeMap(def)[toNode]
 	if !ok {
-		return fmt.Errorf("%w: %s", ErrUnknownNode, toNode)
+		return eErr(ErrUnknownNode, "flowlite.engine.unknown_node", toNode)
 	}
 	if target.Kind != KindApproval {
-		return fmt.Errorf("只能回退到审批节点: %s", toNode)
+		return eErr(nil, "flowlite.engine.fallback_not_approval", toNode)
 	}
 	down := reachable(def, toNode)
 	for key := range down {
@@ -387,10 +393,10 @@ func Escalate(def Definition, inst *Instance, actor, comment string, now time.Ti
 	}
 	target := strings.TrimSpace(node.EscalateTo)
 	if target == "" {
-		return fmt.Errorf("%w: %s", ErrNoEscalateTarget, nodeName(node))
+		return eErr(ErrNoEscalateTarget, "flowlite.engine.no_escalate_target", nodeName(node))
 	}
 	if _, ok := nodeMap(def)[target]; !ok {
-		return fmt.Errorf("%w: %s", ErrUnknownNode, target)
+		return eErr(ErrUnknownNode, "flowlite.engine.unknown_node", target)
 	}
 	inst.Done = appendUnique(inst.Done, node.Key)
 	inst.Done = removeKey(inst.Done, target)
@@ -409,7 +415,7 @@ func Withdraw(inst *Instance, actor, comment string, now time.Time) error {
 		return err
 	}
 	if strings.TrimSpace(actor) == "" {
-		return fmt.Errorf("撤回人不能为空")
+		return eErr(nil, "flowlite.engine.cancel_actor_required")
 	}
 	inst.Status = StatusCancelled
 	inst.History = append(inst.History, Event{At: now, Node: currentLabel(inst), Actor: actor, Action: ActionWithdraw, Comment: comment})

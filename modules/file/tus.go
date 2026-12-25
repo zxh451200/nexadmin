@@ -301,7 +301,7 @@ func (h *tusHandler) Create(c *gin.Context) {
 	}
 	_ = f.Close()
 	if err := h.saveSession(s); err != nil {
-		h.drop(s.ID)
+		_ = h.drop(s.ID)
 		response.Fail(c, err)
 		return
 	}
@@ -428,7 +428,7 @@ func (h *tusHandler) Patch(c *gin.Context) {
 	// 够 512 字节就先验头，类型不对尽早拒绝
 	if !s.Verified && s.Offset >= min(sniffLen, s.Length) {
 		if err := h.verify(s, f); err != nil {
-			h.drop(s.ID)
+			_ = h.drop(s.ID)
 			response.Fail(c, unsupportedContent(err))
 			return
 		}
@@ -478,7 +478,7 @@ func (h *tusHandler) finish(c *gin.Context, s *session, f *os.File) error {
 	}
 	if !s.Verified {
 		if err := h.verify(s, f); err != nil {
-			h.drop(s.ID)
+			_ = h.drop(s.ID)
 			return unsupportedContent(err)
 		}
 	}
@@ -509,7 +509,7 @@ func (h *tusHandler) finish(c *gin.Context, s *session, f *os.File) error {
 		// 副本的可见性跟随原文件，客户端传什么都不算数；在落盘前解析，失败时临时文件仍可续传。
 		var parent File
 		if err := h.svc.db.WithContext(ctx).First(&parent, "id = ?", s.VariantOf).Error; err != nil {
-			h.drop(s.ID)
+			_ = h.drop(s.ID)
 			return err
 		}
 		visibility = parent.Visibility

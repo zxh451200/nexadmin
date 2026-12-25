@@ -669,7 +669,7 @@ func TestRecordAndRevokeSAMLSessions(t *testing.T) {
 	}
 
 	// IdP 发起的 SLO 只有 NameID：两条本地会话都要被吊销。
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
 	if len(iss.revoked) != 2 {
 		t.Fatalf("want 2 revoked sessions, got %v", iss.revoked)
 	}
@@ -678,9 +678,9 @@ func TestRecordAndRevokeSAMLSessions(t *testing.T) {
 	}
 
 	// 会话记录消费后应删除：重复 SLO 不再吊销，也不报错。
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
 	// 未知 NameID 按规范当作成功（没有可登出的会话）。
-	svc.revokeSessionsByNameID(context.Background(), m, "nobody@example.com", nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, "nobody@example.com", nil)
 	if len(iss.revoked) != 2 {
 		t.Fatalf("repeat/unknown logout must be a no-op, got %v", iss.revoked)
 	}
@@ -1099,16 +1099,16 @@ func TestRevokeSessionsBySessionIndex(t *testing.T) {
 	appendSession(context.Background(), c, m.ID, nameID, "sid-2", claimsFor("acc-2"))
 
 	// IdP 只结束了 sid-1：只吊销对应的那条本地会话。
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, []string{"sid-1"})
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, []string{"sid-1"})
 	if !slices.Equal(iss.revoked, []string{"acc-1/ref-acc-1"}) {
 		t.Fatalf("only sid-1 must be revoked, got %v", iss.revoked)
 	}
 	// 未命中的会话仍保留，下一次不带索引的登出能把它清掉。
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
 	if !slices.Equal(iss.revoked, []string{"acc-1/ref-acc-1", "acc-2/ref-acc-2"}) {
 		t.Fatalf("full logout must revoke the rest, got %v", iss.revoked)
 	}
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
 	if len(iss.revoked) != 2 {
 		t.Fatalf("repeat logout must be a no-op, got %v", iss.revoked)
 	}
@@ -1127,11 +1127,11 @@ func TestRevokeKeepsLegacySessionWithoutSessionIndex(t *testing.T) {
 
 	// 升级前签发：没有 SessionIndex，按索引登出时不误杀，按 NameID 登出时会清掉。
 	appendSession(context.Background(), c, m.ID, nameID, "", claimsFor("acc-1"))
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, []string{"sid-9"})
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, []string{"sid-9"})
 	if len(iss.revoked) != 0 {
 		t.Fatalf("unmatched index must not revoke legacy sessions, got %v", iss.revoked)
 	}
-	svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
+	_ = svc.revokeSessionsByNameID(context.Background(), m, nameID, nil)
 	if !slices.Equal(iss.revoked, []string{"acc-1/ref-acc-1"}) {
 		t.Fatalf("nameID-wide logout must revoke legacy session, got %v", iss.revoked)
 	}

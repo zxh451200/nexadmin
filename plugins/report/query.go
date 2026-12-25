@@ -85,9 +85,9 @@ var aggSQL = map[string]string{"count": "COUNT", "sum": "SUM", "avg": "AVG", "mi
 // joins/joined 是数据集声明的关联（见 joins.go）：build 按 joins 生成 JOIN，
 // 列引用（含图表筛选）经 resolveCol 解析到所属表并带上表限定符。
 type Target struct {
-	Src  *Source
-	cols map[string]Column
-	joins []resolvedJoin
+	Src    *Source
+	cols   map[string]Column
+	joins  []resolvedJoin
 	joined map[string]*joinedTable
 }
 
@@ -104,7 +104,7 @@ func (r *Registry) Target(table string, cols []string) (*Target, error) {
 	if len(cols) == 0 {
 		return nil, specErr("report.dataset_columns_required")
 	}
-		tg := &Target{Src: src, cols: map[string]Column{}, joined: map[string]*joinedTable{}}
+	tg := &Target{Src: src, cols: map[string]Column{}, joined: map[string]*joinedTable{}}
 	for _, name := range cols {
 		c, ok := src.Col(name) // 精确匹配：大小写/引号/schema 变体都找不到
 		if !ok || !validIdent(name) || deniedColumn(name) {
@@ -562,7 +562,7 @@ func (e *Engine) Run(ctx context.Context, tg *Target, sp Spec, env Env) (*Result
 	if err != nil {
 		return nil, e.execErr(ctx, err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	res := &Result{Columns: pl.cols, Source: tg.Src.Table, Rows: []map[string]any{}}
 	vals := make([]any, len(pl.cols))

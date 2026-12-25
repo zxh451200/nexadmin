@@ -7,7 +7,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"log"
+	"fmt"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -21,21 +21,25 @@ import (
 var contentFS embed.FS
 
 // loadDemo 读出该品牌的演示内容（产品/新闻/导航/设置覆盖），JSON 结构即 website.DemoData。
-func loadDemo() website.DemoData {
+// 失败返回错误而不是终止进程：演示数据异常只影响本主题的导入，不应拖垮整个服务。
+func loadDemo() (website.DemoData, error) {
 	var data website.DemoData
 	b, err := contentFS.ReadFile("demo/torkon.json")
 	if err != nil {
-		// 演示数据是编译期 embed 的，走到这里只可能是构建坏了：直接炸出来，不要静默降级。
-		log.Fatalf("website-theme-torkon: demo data missing: %v", err)
+		return data, fmt.Errorf("website-theme-torkon: demo data missing: %w", err)
 	}
 	if err := json.Unmarshal(b, &data); err != nil {
-		log.Fatalf("website-theme-torkon: demo data invalid: %v", err)
+		return data, fmt.Errorf("website-theme-torkon: demo data invalid: %w", err)
 	}
-	return data
+	return data, nil
 }
 
 func seedDemo(ctx context.Context, s *website.Service, lg *zap.Logger) (website.DemoReport, error) {
-	return website.SeedDemo(ctx, s, "torkon", loadDemo(), lg)
+	data, err := loadDemo()
+	if err != nil {
+		return website.DemoReport{}, err
+	}
+	return website.SeedDemo(ctx, s, "torkon", data, lg)
 }
 
 type module struct{}

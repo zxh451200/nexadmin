@@ -1,0 +1,36 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - govet
+    - ineffassign
+    - staticcheck
+    - errcheck
+    - unused
+  settings:
+    errcheck:
+      # 惯例上忽略的返回值：CLI 输出到 writer 的 fmt.Fprint*、以及 Close 关闭资源（错误通常无法处理）。
+      # 关闭文件的写入数据是否落盘由业务显式 Close 检查；这里只放开兜底关闭路径。
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (io.Closer).Close
+        - (io.ReadCloser).Close
+        - (*os.File).Close
+        - (*gorm.io/gorm.DB).AddError
+    staticcheck:
+      checks:
+        # 只留「可能是真 bug」的 SA*（含 SA1019 弃用 API 检查）；风格类建议（QF*/ST*/S1*）不进 CI。
+        - SA*
+  exclusions:
+    generated: lax
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

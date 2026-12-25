@@ -336,7 +336,7 @@ func validateBundle(ctx context.Context, dir string, conns []bundleConn) ([]bund
 			return nil, errors.New("invalid bundle gzip")
 		}
 		n, readErr := io.Copy(io.Discard, gz)
-		gz.Close()
+		_ = gz.Close()
 		f.Close()
 		if readErr != nil || n == 0 {
 			return nil, errors.New("corrupt or empty bundle SQL stream")
@@ -367,8 +367,7 @@ func RestoreBundle(ctx context.Context, cfg *config.Config, svc StateReader, o R
 	if err != nil {
 		return err
 	}
-	entries, err := validateBundle(ctx, dir, conns)
-	if err != nil {
+	if _, err := validateBundle(ctx, dir, conns); err != nil {
 		return err
 	}
 	selected := make([]bool, len(conns))
@@ -419,7 +418,7 @@ func RestoreBundle(ctx context.Context, cfg *config.Config, svc StateReader, o R
 	if _, err := checkedPath(dir, false); err != nil {
 		return err
 	}
-	entries, err = validateBundle(ctx, dir, conns)
+	entries, err := validateBundle(ctx, dir, conns)
 	if err != nil {
 		return err
 	}

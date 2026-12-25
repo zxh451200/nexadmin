@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -234,7 +235,7 @@ func respondInternal(c *gin.Context, err error) {
 	if err != nil {
 		_ = c.Error(err)
 	}
-	respondInternal(c, err)
+	respond(c, http.StatusInternalServerError, i18n.T(c.Request.Context(), "error.internal"))
 }
 
 func respond(c *gin.Context, status int, data any) {

@@ -87,6 +87,8 @@ func flatten(prefix string, in map[string]any, out map[string]string) {
 }
 
 // T 取文案；有 args 时按 fmt.Sprintf 格式化。
+// args 里实现了 I18n() 的（见 DetailError）会先按同一语言渲染成文本，再参与格式化——
+// 这样「上层文案 + 下层校验详情」不会出现中文详情混进英文句子的情况。
 func (b *Bundle) T(lang, key string, args ...any) string {
 	msg, ok := b.msgs[lang][key]
 	if !ok {
@@ -96,9 +98,28 @@ func (b *Bundle) T(lang, key string, args ...any) string {
 		return key
 	}
 	if len(args) > 0 {
-		return fmt.Sprintf(msg, args...)
+		return fmt.Sprintf(msg, b.resolveArgs(lang, args)...)
 	}
 	return msg
+}
+
+// resolveArgs 把参数里的可翻译错误按 lang 渲染成字符串。
+func (b *Bundle) resolveArgs(lang string, args []any) []any {
+	out := args
+	copied := false
+	for i, a := range args {
+		tr, ok := a.(interface{ I18n() (string, []any) })
+		if !ok {
+			continue
+		}
+		if !copied { // 首次命中才拷贝，避免改到调用方切片
+			out = append([]any(nil), args...)
+			copied = true
+		}
+		k, ka := tr.I18n()
+		out[i] = b.T(lang, k, ka...)
+	}
+	return out
 }
 
 // Languages 返回配置的语言清单（语言清单唯一来源）。
@@ -199,7 +220,7 @@ func T(ctx context.Context, key string, args ...any) string {
 		runtimeMu.RUnlock()
 		if exists {
 			if len(args) > 0 {
-				return fmt.Sprintf(value, args...)
+				return fmt.Sprintf(value, b.resolveArgs(lang, args)...)
 			}
 			return value
 		}
@@ -221,3 +242,34 @@ func runtimeTenant(ctx context.Context) string {
 
 // Default 返回全局语言包（可能为 nil）。
 func Default() *Bundle { return def.Load() }
+
+// DetailError 是「只有 i18n key、没有 HTTP 语义」的细粒度错误，用于校验详情这类
+// 会被当作上层文案参数的内容：上层把它作为 error 参数传给 response.BadRequest 或
+// i18n.T（不要传 err.Error()）时，DetailError 按请求语言渲染，不会把中文详情
+// 混进英文句子。Error() 取默认语言渲染（日志用），语言包未加载时退化为 key。
+type DetailError struct {
+	Key   string
+	Args  []any
+	Cause error // 可选：底层错误，只参与 errors.Is / Unwrap，不参与文案
+}
+
+// NewDetail 构造 DetailError。
+func NewDetail(key string, args ...any) *DetailError {
+	return &DetailError{Key: key, Args: args}
+}
+
+// WithCause 附带底层错误（仍按 Key 渲染文案）。
+func (e *DetailError) WithCause(cause error) *DetailError {
+	c := *e
+	c.Cause = cause
+	return &c
+}
+
+// I18n 供 T 与 resolveArgs 识别：返回 key 与参数。
+func (e *DetailError) I18n() (string, []any) { return e.Key, e.Args }
+
+func (e *DetailError) Error() string {
+	return T(context.Background(), e.Key, e.Args...)
+}
+
+func (e *DetailError) Unwrap() error { return e.Cause }

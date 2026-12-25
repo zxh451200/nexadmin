@@ -45,7 +45,7 @@ The project-root `.nexadmin.manifest.json` is authoritative, especially `framewo
 
 | Class | Paths | On upgrade | What you may do |
 | --- | --- | --- | --- |
-| Framework area | `core/`, `modules/`, `pkg/`, `cmd/`, `web/src/framework/`, `migrations/framework/`, `docs/`, `deploy/`, `scripts/`, `config/default.yaml`, `config/license-keys.pub`, `config/license-revoked.json` | Overwritten. The vendor distributes the last two; if absent from the package, existing files are kept | **Do not edit.** Hand-edited files become `.bak` with a `WARN` |
+| Framework area | `core/`, `modules/`, `pkg/`, `cmd/`, `flowlite/`, `web/src/framework/`, `migrations/framework/`, `docs/`, `deploy/`, `scripts/`, `config/default.yaml`, `config/license-keys.pub`, `config/license-revoked.json`, `.golangci.yml` | Overwritten. The vendor distributes the last two; if absent from the package, existing files are kept | **Do not edit.** Hand-edited files become `.bak` with a `WARN` |
 | Merge area | `go.mod`, `go.sum`, `web/package.json` | Merged. Framework entries override matching ones; your additions remain | Add only exact-version dependencies; never change existing framework versions |
 | Lock files | `web/package-lock.json` | Untouched | Run `go mod tidy` and `cd web && npm install` after upgrade to regenerate |
 | User area | `internal/`, `plugins/`, `web/src/pages/`, `web/src/plugins/`, `web/src/locales/`, `web/src/theme.css`, `config/config.yaml`, `config/locales/`, `migrations/business/`, `data/` | Untouched | Business code, configuration, translations, and migrations |
@@ -225,9 +225,24 @@ The import contract lives in a neutral package, so providers do not depend back 
 Translation keys live under `imports.source.<source-name>` in `core/i18n/locales/<lang>.yaml` (`title` plus one key per column, synchronized in zh/en); missing keys fall back to `Title` / `Label`. Examples are `plugins/crm/import.go` and `modules/system/dict/importsource.go`.
 Large files run asynchronously on `context.Background()`, so **request-level tenant context is unavailable**; tenant-table persistence must establish tenant context itself. Real integration is still required before release.
 
+## Reference: code quality gates
+
+| Gate | Command | What fails it |
+| --- | --- | --- |
+| Go static analysis | `golangci-lint run ./...` (run again inside `flowlite/`; config `.golangci.yml` is a framework file) | `govet`, `ineffassign`, `staticcheck` SA checks (including SA1019 deprecated APIs), `errcheck` (unchecked error returns, excluding conventionally ignored `fmt.Fprint*` and `Close` calls), and `unused` (dead code). Style suggestions (QF/ST/S1) do not fail the gate |
+| Frontend/backend contract | `go run ./scripts/contract_check` | Non-empty A (frontend calls a route the backend does not register), E (error key missing from a locale bundle), or F (hard-coded Chinese in an HTTP response) exits with code 1; `--warn-only` downgrades temporarily |
+| Copy i18n | `go run ./cmd/nexadmin i18n check --strict` | Missing keys, placeholder mismatches, or `_untranslated` markers in frontend/backend bundles |
+| Frontend rules | `cd web && npm run lint` | `error` level rules: semantic color tokens, framework component imports, `no-explicit-any` |
+
+**Backend i18n boundary**:
+
+- **Text that reaches an HTTP response** must use an i18n key: `response.BadRequest("module.reason")`, with the key present in both `core/i18n/locales/{zh-CN,en-US}.yaml`. F-class checks catch `response.*("Chinese text")`, `.WithMsg("...")`, and `i18n.NewDetail("...")` with literal Chinese.
+- **Validation details embedded into a parent message** (for example, a rule expression compile error) should be returned by the lower layer as `i18n.NewDetail("key", args...)` (`core/i18n.DetailError`), and passed by the caller as the error value itself — `response.BadRequest("role.scope_rule_invalid", err)`, **not** `err.Error()`. Passing `err.Error()` renders the detail in the default language (Chinese) inside an English sentence. `i18n.T` resolves arguments that implement `I18n()` recursively in the request language. Reference implementation: `core/datascope/expr.go` (keeps `ErrBadExpr` for `errors.Is`).
+- **Chinese in CLI output, startup logs, and internal diagnostic logs is intentional** (developer/operator console output), as is data text (pinyin tables, administrative region names, `mock:` debug hints of the mock payment channel). Do not force keys onto these.
+
 ## Reference: frontend rules and dashboard cards
 
-`web/eslint.config.js` ships with the project. `npx eslint src` applies to `src/pages/**`: direct imports from `@/framework/ui/table|dialog|sheet|drawer`, hex colors, or classes such as `bg-blue-500` produce warnings. All are `warn` and do not fail the build; `web/src/plugins/**` is outside the direct-primitive rule. To gate on warnings, run `npx eslint src --max-warnings 0`.
+`web/eslint.config.js` ships with the project. `npx eslint src` applies to `src/pages/**` and `src/framework/modules/**`: direct imports from `@/framework/ui/table|dialog|sheet|drawer`, hex colors, classes such as `bg-blue-500`, and `no-explicit-any` are all `error` and fail `npm run lint`; `web/src/plugins/**` is outside the direct-primitive rule.
 
 Put `cards.tsx` in a module directory exporting `cards: DashboardCard[]`; the dashboard discovers it automatically, **without editing the framework dashboard**. Discovery covers `web/src/framework/modules/*/cards.tsx`, `web/src/plugins/*/cards.tsx`, and `web/src/pages/**/cards.tsx`; missing or empty directories are fine. Derived projects use `web/src/pages/<module>/cards.tsx`.
 
@@ -265,7 +280,7 @@ export const cards: DashboardCard[] = [
 Fixed prefix (identical to `AGENTS.md` §9):
 
 ```text
-You are working in a NexAdmin derived project. Directory ownership: framework area (core/ modules/ pkg/ cmd/ web/src/framework/ migrations/framework/ docs/ deploy/ config/default.yaml) must never be modified;
+You are working in a NexAdmin derived project. Directory ownership: framework area (core/ modules/ pkg/ cmd/ flowlite/ web/src/framework/ migrations/framework/ docs/ deploy/ config/default.yaml) must never be modified;
 go.mod, go.sum, web/package.json may only gain your own dependencies (exact versions), never change existing entries; all other code goes only into internal/, web/src/pages/, web/src/locales/, web/src/theme.css, config/config.yaml, migrations/business/.
 When the framework lacks a capability, stop and report the gap — do not hand-edit the framework area. Backend modules run core.RegisterBuiltin in their package init(), never touch main.go; business tables are prefixed biz_, migrations are append-only; only use the nexadmin commands listed in AGENTS.md.
 Frontend: build on the framework page shells (AppLayout/DataTable/FormLayout/ResponsiveDialog), mobile first; use semantic color tokens only; use logical classes (ms-/me-/ps-/pe-/text-start) for direction; copy goes into both web/src/locales zh-CN and en-US; multilingual business content uses web/src/framework/components/i18n (table-wide language switching + per-language publishing), never cloned per-language fields; mocks are optional, but API integration must be verified with mocks disabled against the real backend and the scope/results documented at handoff. Dialogs: entity create/edit and configuration forms use `ResponsiveDialog side="right"` with single-column `FormGrid` (default cols=1; never explicit 2/3 or bare `grid-cols-2`); confirmations, read-only details, selectors and short login/account-security flows stay centered by default; all become bottom drawers on mobile.

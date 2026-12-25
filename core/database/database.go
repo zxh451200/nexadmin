@@ -138,7 +138,7 @@ func EnsureDatabase(ctx context.Context, cfg config.Database) error {
 	if err != nil {
 		return err
 	}
-	defer Close(db)
+	defer func() { _ = Close(db) }()
 	db = db.WithContext(ctx)
 	if kind == "mysql" {
 		return db.Exec("CREATE DATABASE IF NOT EXISTS `" + cfg.Name + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").Error
@@ -167,7 +167,7 @@ func DatabaseExists(ctx context.Context, cfg config.Database) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer Close(db)
+	defer func() { _ = Close(db) }()
 	var n int64
 	q := "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?"
 	if kind != "mysql" {
@@ -189,7 +189,7 @@ func Probe(ctx context.Context, cfg config.Database, serverLevel bool) (string, 
 	if err != nil {
 		return "", err
 	}
-	defer Close(db)
+	defer func() { _ = Close(db) }()
 	kind, _ := Normalize(cfg.Type)
 	q := "SELECT VERSION()"
 	if kind == "postgres" {

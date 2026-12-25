@@ -139,25 +139,6 @@ func shiftWindowFilters(filters []Filter, col string, win *timeWindow, mode stri
 	return out
 }
 
-// metricValue 取指标卡结果里的第一个度量值（m0），转成 float64；无行/无值算 0。
-func metricValue(res *Result) float64 {
-	if res == nil {
-		return 0
-	}
-	for _, row := range res.Rows {
-		if v, ok := row["m0"]; ok && v != nil {
-			switch x := v.(type) {
-			case int64:
-				return float64(x)
-			case float64:
-				return x
-			}
-		}
-		break // 指标卡只有一行
-	}
-	return 0
-}
-
 // compareInfo 组装对比结果；上期行缺失 → Previous 缺省；上期为 0 → DeltaPct 缺省。
 func compareInfo(mode string, cur, prev float64, hasPrev bool) *CompareInfo {
 	info := &CompareInfo{Mode: mode, Current: cur}

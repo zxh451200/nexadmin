@@ -109,7 +109,7 @@ func TestReplaceLanguageRowsWritesDisabledFlag(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sql.Open: %v", err)
 	}
-	defer sqlDB.Close()
+	defer func() { _ = sqlDB.Close() }()
 
 	rec := &sqlRecorder{}
 	gdb, err := gorm.Open(mysql.New(mysql.Config{

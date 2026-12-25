@@ -196,13 +196,6 @@ func Types() []string {
 	return out
 }
 
-// unregister 仅测试使用。
-func unregister(typ string) {
-	regMu.Lock()
-	delete(registry, typ)
-	regMu.Unlock()
-}
-
 // ---- 默认管理器 ----
 
 var def atomic.Pointer[Manager]

@@ -1,7 +1,6 @@
 package user
 
 import (
-	"context"
 	"errors"
 	"regexp"
 	"strings"
@@ -92,9 +91,4 @@ type loginOutcome struct {
 	User      *User
 	NeedBind  bool
 	BindToken string
-}
-
-// ctxErr 判断是否为 context 取消/超时，这类错误按原样上抛，不当作“登录失败”吞掉。
-func ctxErr(err error) bool {
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }

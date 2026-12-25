@@ -41,27 +41,6 @@ func (s *Service) Usage(ctx context.Context) (int64, int64, error) {
 	return used, quotaMB, nil
 }
 
-// ensureStorage 在新增 add 字节前检查套餐存储额度（0 = 不限）；没有额度限制时不做任何查询。
-// 此函数仅供用量检查；上传必须调用 reserveStorage 原子预占。
-func (s *Service) ensureStorage(ctx context.Context, add int64) error {
-	if add < 0 {
-		return fmt.Errorf("file: negative storage bytes")
-	}
-	info, err := tenant.QuotaInfo(ctx)
-	if err != nil || info == nil || info.MaxStorageMB == 0 {
-		return err
-	}
-	if info.MaxStorageMB < 0 || info.MaxStorageMB > math.MaxInt64/(1024*1024) {
-		return fmt.Errorf("file: invalid storage quota")
-	}
-	tid, _ := tenant.From(ctx)
-	used, err := s.usedBytes(ctx, tid)
-	if err != nil {
-		return err
-	}
-	return tenant.CheckStorageQuota(ctx, used, add)
-}
-
 func reservationKey(tid idgen.ID) string {
 	return cache.GlobalKey("t"+tid.String(), "upload", "reservations")
 }

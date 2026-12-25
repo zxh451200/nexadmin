@@ -130,8 +130,9 @@ func (r *redisCache) ZRem(ctx context.Context, key string, members ...string) er
 }
 
 func (r *redisCache) ZRange(ctx context.Context, key string, minScore float64) ([]string, error) {
-	return r.cli.ZRangeByScore(ctx, key, &redis.ZRangeBy{
-		Min: strconv.FormatFloat(minScore, 'f', -1, 64), Max: "+inf",
+	return r.cli.ZRangeArgs(ctx, redis.ZRangeArgs{
+		Key: key, ByScore: true,
+		Start: strconv.FormatFloat(minScore, 'f', -1, 64), Stop: "+inf",
 	}).Result()
 }
 

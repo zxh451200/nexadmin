@@ -225,7 +225,7 @@ func (in *roleInput) check() ([]idgen.ID, error) {
 		if _, err := datascope.CompileRule(in.ScopeRule, map[string]any{
 			"userId": int64(0), "deptId": int64(0), "tenantId": int64(0),
 		}); err != nil {
-			return nil, bad("role.scope_rule_invalid", err.Error())
+			return nil, bad("role.scope_rule_invalid", err)
 		}
 	} else {
 		in.ScopeRule = ""

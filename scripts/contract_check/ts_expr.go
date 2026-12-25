@@ -63,9 +63,8 @@ func (p *tsParser) operand(i int) (string, bool, int) {
 		}
 	}
 	if m := identRe.Find(p.b[i:]); m != nil {
-		id := string(m)
 		end := i + len(m)
-		if v, ok := p.consts[id]; ok {
+		if v, ok := p.consts[string(m)]; ok {
 			return v, true, end
 		}
 		// 调用（foo(...)）整体吞掉

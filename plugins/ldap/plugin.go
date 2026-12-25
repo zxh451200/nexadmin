@@ -28,10 +28,6 @@ func (z zapLog) Error(msg string, kv ...any) { z.l.Sugar().Errorw(msg, kv...) }
 
 type module struct{}
 
-func (m *module) service(d *core.Deps) *Service {
-	return NewService(d.DB, zapLog{orDefault(d)})
-}
-
 func orDefault(d *core.Deps) *zap.Logger {
 	if d.Log == nil {
 		return zap.NewNop()

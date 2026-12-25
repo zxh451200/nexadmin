@@ -366,7 +366,7 @@ func (s pluginGoSource) allowedInitStatement(stmt ast.Stmt) bool {
 		return false
 	}
 	assign, ok := guarded.Init.(*ast.AssignStmt)
-	if assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+	if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
 		return false
 	}
 	name, ok := assign.Lhs[0].(*ast.Ident)

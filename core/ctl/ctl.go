@@ -125,7 +125,7 @@ func (c *Ctl) Start() error {
 	go func() { dead <- cmd.Wait() }()
 	if err := c.waitUntil(20*time.Second, port, true, dead); err != nil {
 		_ = cmd.Process.Kill()
-		<-dead
+		_ = <-dead
 		_ = os.Remove(c.pidPath())
 		return err
 	}

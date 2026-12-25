@@ -149,7 +149,6 @@ func (s *Defs) List(_ context.Context, q store.DefQuery) ([]*store.Definition, i
 type Insts struct {
 	mu   sync.Mutex
 	rows map[string]*store.Instance
-	seq  int64
 	now  func() time.Time
 	idf  func(string) string
 }
@@ -286,7 +285,6 @@ func (s *Insts) ListRunning(_ context.Context, limit int) ([]*store.Instance, er
 type Tasks struct {
 	mu   sync.Mutex
 	rows map[string][]*store.Task
-	seq  int64
 	now  func() time.Time
 	idf  func(string) string
 }
@@ -374,7 +372,6 @@ func (s *Tasks) ListByInstance(_ context.Context, instID string) ([]*store.Task,
 type Actions struct {
 	mu   sync.Mutex
 	rows []*store.Action
-	seq  int64
 	now  func() time.Time
 	idf  func(string) string
 }

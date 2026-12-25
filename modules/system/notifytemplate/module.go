@@ -21,5 +21,5 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 	g.POST("", core.Perm("notifytemplate:create"), d.OperLogMiddleware("notifytemplate", "create"), h.Create)
 	g.PUT("/:id", core.Perm("notifytemplate:update"), d.OperLogMiddleware("notifytemplate", "update"), h.Update)
 	g.DELETE("/:id", core.Perm("notifytemplate:delete"), d.OperLogMiddleware("notifytemplate", "delete"), h.Delete)
-	g.PATCH("/:id/status", core.Perm("notifytemplate:update"), d.OperLogMiddleware("notifytemplate", "update"), h.UpdateStatus)
+	g.PUT("/:id/status", core.Perm("notifytemplate:update"), d.OperLogMiddleware("notifytemplate", "update"), h.UpdateStatus)
 }

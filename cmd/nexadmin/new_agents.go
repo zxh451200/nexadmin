@@ -10,7 +10,7 @@ var agentsMD = strings.ReplaceAll(`# AI 开发规则（AGENTS.md）
 详细做法与例子见 ^docs/二次开发指南.md^。
 
 ## 1. 目录所有权（三分，以 ^.nexadmin.manifest.json^ 为准）
-- 框架区（升级覆盖，**禁止改**）：^core/^ ^modules/^ ^pkg/^ ^cmd/^（含 ^cmd/server/main.go^）^web/src/framework/^ ^migrations/framework/^ ^docs/^ ^deploy/^ ^scripts/^ ^config/default.yaml^；另有 ^web/^ 下的 ^src/App.tsx^ ^src/main.tsx^ ^src/index.css^ ^src/lib/^ ^public/^ ^embed.go^ ^embed_dev.go^ ^.env.production^ ^.env.development^ ^vite.config.ts^ ^postcss.config.js^ ^scripts/^ ^tsconfig.json^ ^eslint.config.js^ ^index.html^ 也不要改。
+- 框架区（升级覆盖，**禁止改**）：^core/^ ^modules/^ ^pkg/^ ^cmd/^（含 ^cmd/server/main.go^）^flowlite/^ ^web/src/framework/^ ^migrations/framework/^ ^docs/^ ^deploy/^ ^scripts/^ ^config/default.yaml^ ^.golangci.yml^；另有 ^web/^ 下的 ^src/App.tsx^ ^src/main.tsx^ ^src/index.css^ ^src/lib/^ ^public/^ ^embed.go^ ^embed_dev.go^ ^.env.production^ ^.env.development^ ^vite.config.ts^ ^postcss.config.js^ ^scripts/^ ^tsconfig.json^ ^eslint.config.js^ ^index.html^ 也不要改。
 - 合并区（只能**加**自己的依赖，不改框架已有条目）：^go.mod^ ^go.sum^ ^web/package.json^ ^web/package-lock.json^。
 - 用户区（你的地盘，升级不碰）：^internal/^ ^plugins/^ ^web/src/pages/^ ^web/src/plugins/^ ^web/src/locales/^ ^web/src/theme.css^ ^config/config.yaml^ ^config/locales/^ ^migrations/business/^ ^data/^。
 - 新文件一律放用户区；拿不准归属就读清单，别猜。
@@ -77,7 +77,7 @@ var agentsMD = strings.ReplaceAll(`# AI 开发规则（AGENTS.md）
 
 ## 9. 派发子 agent 必带的前缀（子 agent 没有本会话上下文，原样复制）
 ^^^
-你在 NexAdmin 二开项目里工作。目录所有权：框架区（core/ modules/ pkg/ cmd/ web/src/framework/ migrations/framework/ docs/ deploy/ config/default.yaml）绝不修改；
+你在 NexAdmin 二开项目里工作。目录所有权：框架区（core/ modules/ pkg/ cmd/ flowlite/ web/src/framework/ migrations/framework/ docs/ deploy/ config/default.yaml）绝不修改；
 go.mod、go.sum、web/package.json 只能新增自己的依赖（精确版本），不改已有条目；其余代码只写在 internal/、web/src/pages/、web/src/locales/、web/src/theme.css、config/config.yaml、migrations/business/。
 需要框架没有的能力时停下并汇报缺口，不要手改框架区。后端模块在自己包的 init() 里 core.RegisterBuiltin，不改 main.go；业务表前缀 biz_，迁移只增不改；只使用 AGENTS.md 里列出的 nexadmin 命令。
 前端：用 framework 页面骨架（AppLayout/DataTable/FormLayout/ResponsiveDialog），移动优先；颜色只用语义 token；方向用逻辑类（ms-/me-/ps-/pe-/text-start）；文案进 web/src/locales 的 zh-CN 与 en-US 两份；业务内容要多语言时用 web/src/framework/components/i18n（整表换语言 + 按语言发布），不要自己按语言克隆字段；先写 *.mock.ts 让页面跑通再接接口。

@@ -118,7 +118,7 @@ func runUpload(root, zipPath string, x *market.Ctx, ops installOperations) error
 }
 
 func runUploadUnlocked(root, zipPath string, x *market.Ctx, ops installOperations) error {
-	defer os.Remove(zipPath)
+	defer func() { _ = os.Remove(zipPath) }()
 	if err := requireInstallEnvironment(root, ops); err != nil {
 		return err
 	}

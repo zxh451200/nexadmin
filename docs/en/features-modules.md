@@ -30,6 +30,7 @@ Admin paths are relative to `/admin`; for example, `/system/user` opens at `/adm
 | `openapi` | Development & security → Open platform | Apps, credential quotas, webhooks, deliveries, call audits and API docs |
 | `sso` | Settings → Security & sign-in → SSO | This site acts as an OIDC (sign-in protocol) Provider for downstream apps; App portal is also at `/portal` |
 | `notice` | System → Announcements | Rich-text notices, scheduled publishing and read statistics |
+| `notifytemplate` | System → Notify Templates | Per-tenant SMS / email / WeChat templates with enable/disable and variable descriptions |
 | `message` | Top-bar bell → Message center `/message` | Personal messages, unread counts and real-time push |
 | `file` | System → Files | Folders, resumable uploads and public / signed downloads |
 | `exportcenter` | Import & export → Export center `/jobs` | Download, cancel and retry asynchronous exports |
@@ -91,6 +92,7 @@ Even with `ticket:edit`, `dict:update`, `menu:update` or `settings:update`, a te
 - `dept`: reads return the full org tree by default for department dropdowns. The management page clips it by data scope; a non-super-admin whose scope is not All sees in-scope nodes and ancestors up to the root, while out-of-scope details return 403.
 - `dict`: factory types cannot be deleted or re-coded, and factory items cannot be deleted or re-valued; violations return 409 `dict.builtin`. Names, labels, sort, style and status remain editable.
 - `notice`: supports drafts, publishing, revocation, scheduled publication and expiry, pinning, important-announcement login popups and read statistics; deletion goes to the recycle bin. A non-super-admin whose scope is not All cannot select Everyone or platform announcements; specified departments / users must be in scope, while specified roles are unrestricted.
+- `notifytemplate`: maintains SMS / email / WeChat notification templates per tenant; template codes are unique within a tenant and soft-deleted rows do not reserve the code; supports enable/disable and variable descriptions.
 - `recycle`: covers soft-deleted users, announcements, roles, dictionary types and data, posts and CRM customers, filterable by name, type and deletion date. Restores keep related rows; only permanent deletion cascades.
 - `recycle`: restore and permanent deletion are operation-logged. Batch operations roll back as a whole on unexpected errors and return per-item results. Automatic cleanup is off by default.
 - `file`: supports folders, resumable uploads, previews, public / signed links, move, rename and deletion; both local and S3 storage are limited by the tenant's storage quota.

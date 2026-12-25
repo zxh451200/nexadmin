@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"image"
 	"image/color"
-	"image/draw"
 	"image/png"
 	mrand "math/rand"
 	"math"
@@ -180,11 +179,6 @@ func paintSliderBackdrop(r *mrand.Rand) *image.NRGBA {
 	return img
 }
 
-// shade 在品牌渐变的两端之间取一个同色系的装饰色：亮度随机、色相族不变。
-func shade(deep, light color.NRGBA, r *mrand.Rand) color.NRGBA {
-	return blend(deep, light, 0.25+r.Float64()*0.6)
-}
-
 func blend(a, b color.NRGBA, t float64) color.NRGBA {
 	return color.NRGBA{
 		R: uint8(float64(a.R) + float64(int(b.R)-int(a.R))*t),
@@ -215,51 +209,6 @@ func fillCircle(img *image.NRGBA, cx, cy, rad int, c color.NRGBA) {
 			}
 		}
 	}
-}
-
-func fillRect(img *image.NRGBA, x0, y0, w, h int, c color.NRGBA) {
-	dst := img.SubImage(image.Rect(x0, y0, x0+w, y0+h)).(*image.NRGBA).Bounds()
-	draw.Draw(img, dst, image.NewUniform(c), image.Point{}, draw.Over)
-}
-
-func strokeLine(img *image.NRGBA, x0, y0, x1, y1 int, c color.NRGBA) {
-	dx, dy := abs(x1-x0), -abs(y1-y0)
-	sx, sy := sign(x1-x0), sign(y1-y0)
-	err := dx + dy
-	for step := 0; step < 4000; step++ {
-		if x0 >= 0 && y0 >= 0 && x0 < sliderBgW && y0 < sliderBgH {
-			over(img, x0, y0, c)
-		}
-		if x0 == x1 && y0 == y1 {
-			return
-		}
-		e2 := 2 * err
-		if e2 >= dy {
-			err += dy
-			x0 += sx
-		}
-		if e2 <= dx {
-			err += dx
-			y0 += sy
-		}
-	}
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
-
-func sign(v int) int {
-	switch {
-	case v > 0:
-		return 1
-	case v < 0:
-		return -1
-	}
-	return 0
 }
 
 func over(img *image.NRGBA, x, y int, c color.NRGBA) {

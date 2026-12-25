@@ -38,16 +38,15 @@ import (
 )
 
 type profile struct {
-	key             string
-	name            string
-	attrUsername    string
-	attrEmail       string
-	attrNickname    string
-	attrGroups      string
-	nameIDFormat    string
-	signResponse    bool
-	groupValue      string
-	attributeValues map[string]string
+	key          string
+	name         string
+	attrUsername string
+	attrEmail    string
+	attrNickname string
+	attrGroups   string
+	nameIDFormat string
+	signResponse bool
+	groupValue   string
 }
 
 var profiles = []profile{

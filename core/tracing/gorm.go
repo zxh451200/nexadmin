@@ -1,12 +1,13 @@
 package tracing
 
 import (
-	"gorm.io/gorm"
+	"errors"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+	"gorm.io/gorm"
 )
 
 const gormTracerName = "nexadmin/gorm"
@@ -29,23 +30,26 @@ func (p *gormPlugin) Name() string {
 }
 
 func (p *gormPlugin) Initialize(db *gorm.DB) error {
+	var errs []error
+	add := func(err error) { errs = append(errs, err) }
+
 	// Before callbacks
-	db.Callback().Create().Before("gorm:create").Register("otel:before_create", p.before("INSERT"))
-	db.Callback().Query().Before("gorm:query").Register("otel:before_query", p.before("SELECT"))
-	db.Callback().Update().Before("gorm:update").Register("otel:before_update", p.before("UPDATE"))
-	db.Callback().Delete().Before("gorm:delete").Register("otel:before_delete", p.before("DELETE"))
-	db.Callback().Row().Before("gorm:row").Register("otel:before_row", p.before("ROW"))
-	db.Callback().Raw().Before("gorm:raw").Register("otel:before_raw", p.before("RAW"))
+	add(db.Callback().Create().Before("gorm:create").Register("otel:before_create", p.before("INSERT")))
+	add(db.Callback().Query().Before("gorm:query").Register("otel:before_query", p.before("SELECT")))
+	add(db.Callback().Update().Before("gorm:update").Register("otel:before_update", p.before("UPDATE")))
+	add(db.Callback().Delete().Before("gorm:delete").Register("otel:before_delete", p.before("DELETE")))
+	add(db.Callback().Row().Before("gorm:row").Register("otel:before_row", p.before("ROW")))
+	add(db.Callback().Raw().Before("gorm:raw").Register("otel:before_raw", p.before("RAW")))
 
 	// After callbacks
-	db.Callback().Create().After("gorm:create").Register("otel:after_create", p.after())
-	db.Callback().Query().After("gorm:query").Register("otel:after_query", p.after())
-	db.Callback().Update().After("gorm:update").Register("otel:after_update", p.after())
-	db.Callback().Delete().After("gorm:delete").Register("otel:after_delete", p.after())
-	db.Callback().Row().After("gorm:row").Register("otel:after_row", p.after())
-	db.Callback().Raw().After("gorm:raw").Register("otel:after_raw", p.after())
+	add(db.Callback().Create().After("gorm:create").Register("otel:after_create", p.after()))
+	add(db.Callback().Query().After("gorm:query").Register("otel:after_query", p.after()))
+	add(db.Callback().Update().After("gorm:update").Register("otel:after_update", p.after()))
+	add(db.Callback().Delete().After("gorm:delete").Register("otel:after_delete", p.after()))
+	add(db.Callback().Row().After("gorm:row").Register("otel:after_row", p.after()))
+	add(db.Callback().Raw().After("gorm:raw").Register("otel:after_raw", p.after()))
 
-	return nil
+	return errors.Join(errs...)
 }
 
 const spanKey = "otel:span"

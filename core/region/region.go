@@ -21,7 +21,12 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"nexadmin/core/i18n"
 )
+
+// detailErr 构造带 i18n key 的校验详情：文案由上层按请求语言渲染（见 i18n.DetailError）。
+func detailErr(key string, args ...any) error { return i18n.NewDetail(key, args...) }
 
 //go:embed data/regions.json
 var rawData []byte
@@ -201,12 +206,12 @@ func Encode(roots []*Node) ([]byte, error) {
 func EnsureSpecialRegions(raw []byte) ([]byte, error) {
 	var roots []*Node
 	if err := json.Unmarshal(raw, &roots); err != nil {
-		return nil, fmt.Errorf("region: 解析失败: %w", err)
+		return nil, detailErr("region.err_parse", err)
 	}
 	present := map[string]bool{}
 	for _, n := range roots {
 		if n == nil {
-			return nil, fmt.Errorf("region: 存在空节点")
+			return nil, detailErr("region.err_empty_node")
 		}
 		if len(n.Code) >= 2 {
 			present[n.Code[:2]] = true
@@ -214,7 +219,7 @@ func EnsureSpecialRegions(raw []byte) ([]byte, error) {
 	}
 	var sar []*Node
 	if err := json.Unmarshal(rawSAR, &sar); err != nil {
-		return nil, fmt.Errorf("region: bad embedded SAR data: %w", err)
+		return nil, detailErr("region.err_bad_embedded", err)
 	}
 	missing := 0
 	for _, n := range sar {
@@ -252,7 +257,7 @@ func FromFlat(flat map[string]string) ([]byte, error) {
 		case strings.HasSuffix(code, "00"):
 			parent := index[code[:2]+"0000"]
 			if parent == nil {
-				return nil, fmt.Errorf("region: %s %s 缺少所属省级", code, name)
+				return nil, detailErr("region.err_missing_province", code, name)
 			}
 			parent.Children = append(parent.Children, node)
 		default:
@@ -261,7 +266,7 @@ func FromFlat(flat map[string]string) ([]byte, error) {
 				parent = index[code[:2]+"0000"]
 			}
 			if parent == nil {
-				return nil, fmt.Errorf("region: %s %s 缺少上级", code, name)
+				return nil, detailErr("region.err_missing_parent", code, name)
 			}
 			parent.Children = append(parent.Children, node)
 		}
@@ -276,10 +281,10 @@ const maxNodes = 20000
 func build(raw []byte, meta Info) (*snapshot, error) {
 	var roots []*Node
 	if err := json.Unmarshal(raw, &roots); err != nil {
-		return nil, fmt.Errorf("region: 解析失败: %w", err)
+		return nil, detailErr("region.err_parse", err)
 	}
 	if len(roots) == 0 {
-		return nil, fmt.Errorf("region: 数据为空")
+		return nil, detailErr("region.err_empty")
 	}
 	byCode := map[string]*Node{}
 	total := 0
@@ -288,31 +293,31 @@ func build(raw []byte, meta Info) (*snapshot, error) {
 	walk = func(list []*Node, depth int, parent string) error {
 		for _, n := range list {
 			if n == nil {
-				return fmt.Errorf("region: 存在空节点")
+				return detailErr("region.err_empty_node")
 			}
 			total++
 			if total > maxNodes {
-				return fmt.Errorf("region: 节点数超过 %d", maxNodes)
+				return detailErr("region.err_too_many_nodes", maxNodes)
 			}
 			name := strings.TrimSpace(n.Name)
 			if name == "" || name != n.Name {
-				return fmt.Errorf("region: 名称缺失或含首尾空白: %q", n.Name)
+				return detailErr("region.err_bad_name", n.Name)
 			}
 			lvl, err := codeLevel(n.Code)
 			if err != nil {
 				return err
 			}
 			if depth > 3 || lvl < depth {
-				return fmt.Errorf("region: %s %s 层级与位置不符", n.Code, n.Name)
+				return detailErr("region.err_bad_level", n.Code, n.Name)
 			}
 			if depth == 1 && lvl != 1 {
-				return fmt.Errorf("region: 省级 %s 代码不规范", n.Code)
+				return detailErr("region.err_bad_province_code", n.Code)
 			}
 			if depth > 1 && !parentMatches(parent, n.Code, lvl) {
-				return fmt.Errorf("region: %s %s 不属于上级 %s", n.Code, n.Name, parent)
+				return detailErr("region.err_parent_mismatch", n.Code, n.Name, parent)
 			}
 			if _, dup := byCode[n.Code]; dup {
-				return fmt.Errorf("region: 代码重复 %s", n.Code)
+				return detailErr("region.err_duplicate_code", n.Code)
 			}
 			byCode[n.Code] = n
 			counts[lvl-1]++
@@ -329,16 +334,15 @@ func build(raw []byte, meta Info) (*snapshot, error) {
 		return nil, err
 	}
 	if counts[0] != len(mainlandPrefixes)+len(sarPrefixes) {
-		return nil, fmt.Errorf("region: 省级应为 %d 个（大陆 31 + 港澳台），实际 %d；外部数据先用 region.EnsureSpecialRegions 补全",
-			len(mainlandPrefixes)+len(sarPrefixes), counts[0])
+		return nil, detailErr("region.err_province_count", len(mainlandPrefixes)+len(sarPrefixes), counts[0])
 	}
 	for _, n := range roots {
 		if len(n.Children) == 0 && !leafProvinces[n.Code] {
-			return nil, fmt.Errorf("region: 省级 %s %s 没有下级", n.Code, n.Name)
+			return nil, detailErr("region.err_province_no_child", n.Code, n.Name)
 		}
 	}
 	if counts[1] < 300 || counts[2] < 2000 {
-		return nil, fmt.Errorf("region: 地级/县级数据不完整（%d/%d）", counts[1], counts[2])
+		return nil, detailErr("region.err_incomplete", counts[1], counts[2])
 	}
 	meta.SHA256 = sha256Hex(raw)
 	meta.Provinces, meta.Prefectures, meta.Counties = counts[0], counts[1], counts[2]
@@ -348,15 +352,15 @@ func build(raw []byte, meta Info) (*snapshot, error) {
 
 func codeLevel(code string) (int, error) {
 	if len(code) != 6 {
-		return 0, fmt.Errorf("region: 代码 %q 不是 6 位", code)
+		return 0, detailErr("region.err_code_len", code)
 	}
 	for _, c := range code {
 		if c < '0' || c > '9' {
-			return 0, fmt.Errorf("region: 代码 %q 含非数字", code)
+			return 0, detailErr("region.err_code_digits", code)
 		}
 	}
 	if !isProvincePrefix(code[:2]) {
-		return 0, fmt.Errorf("region: 代码 %q 不在省级代码范围内", code)
+		return 0, detailErr("region.err_code_range", code)
 	}
 	switch {
 	case strings.HasSuffix(code, "0000"):
@@ -501,20 +505,20 @@ func Check(province, city, district string) error {
 	}
 	p, ok := snap.byCode[province]
 	if !ok {
-		return fmt.Errorf("region: unknown province code %q", province)
+		return detailErr("region.err_unknown_province", province)
 	}
 	if city == "" {
 		if district != "" {
-			return fmt.Errorf("region: district %q given without city", district)
+			return detailErr("region.err_district_without_city", district)
 		}
 		return nil
 	}
 	c := find(p.Children, city)
 	if c == nil {
-		return fmt.Errorf("region: city %q does not belong to province %q", city, province)
+		return detailErr("region.err_city_mismatch", city, province)
 	}
 	if district != "" && find(c.Children, district) == nil {
-		return fmt.Errorf("region: district %q does not belong to city %q", district, city)
+		return detailErr("region.err_district_mismatch", district, city)
 	}
 	return nil
 }

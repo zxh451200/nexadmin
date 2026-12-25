@@ -1353,5 +1353,3 @@ func truncate(s string, n int) string {
 	}
 	return s
 }
-
-func ptr[T any](v T) *T { return &v }

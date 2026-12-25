@@ -33,6 +33,7 @@ import (
 	_ "nexadmin/modules/system/dict"
 	_ "nexadmin/modules/system/language"
 	_ "nexadmin/modules/system/menu"
+	_ "nexadmin/modules/system/notifytemplate"
 	_ "nexadmin/modules/system/post"
 	_ "nexadmin/modules/system/role"
 	_ "nexadmin/modules/system/tenant"

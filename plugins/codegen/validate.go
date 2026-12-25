@@ -133,7 +133,7 @@ func validateGoOutput(ctx context.Context, spec *Spec, files []File, root string
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	mod := actual + "/_codegen_validate"
 	goMod := fmt.Sprintf("module %s\n\ngo 1.26.0\n\nrequire %s v0.0.0\n\nreplace %s => %s\n", mod, actual, actual, filepath.ToSlash(root))
 	if _, err := os.Stat(filepath.Join(root, "flowlite", "go.mod")); err == nil {
@@ -196,7 +196,7 @@ func validateTypeScriptOutput(ctx context.Context, files []File, root string) er
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	for _, f := range files {
 		if f.Lang != "ts" && f.Lang != "tsx" {
 			continue

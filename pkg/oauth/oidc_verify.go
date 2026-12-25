@@ -146,6 +146,16 @@ func (o *oidc) key(ctx context.Context, m *oidcMeta, kid string) (crypto.PublicK
 
 func b64(s string) []byte { b, _ := base64.RawURLEncoding.DecodeString(s); return b }
 
+// leftPadFixed 把 JWK 坐标字节补齐到曲线坐标长度；超长（非法编码）返回 nil。
+func leftPadFixed(b []byte, size int) []byte {
+	if len(b) > size {
+		return nil
+	}
+	out := make([]byte, size)
+	copy(out[size-len(b):], b)
+	return out
+}
+
 func parseJWK(kty, crv, n, e, x, y string) crypto.PublicKey {
 	switch kty {
 	case "RSA":
@@ -155,16 +165,27 @@ func parseJWK(kty, crv, n, e, x, y string) crypto.PublicKey {
 		return &rsa.PublicKey{N: new(big.Int).SetBytes(b64(n)), E: int(new(big.Int).SetBytes(b64(e)).Int64())}
 	case "EC":
 		var c elliptic.Curve
+		var size int
 		switch crv {
 		case "P-256":
-			c = elliptic.P256()
+			c, size = elliptic.P256(), 32
 		case "P-384":
-			c = elliptic.P384()
+			c, size = elliptic.P384(), 48
 		default:
 			return nil
 		}
-		pub := &ecdsa.PublicKey{Curve: c, X: new(big.Int).SetBytes(b64(x)), Y: new(big.Int).SetBytes(b64(y))}
-		if !c.IsOnCurve(pub.X, pub.Y) {
+		// 按 SEC1 非压缩点编码（0x04 || X || Y）交给标准库校验点是否在曲线上，
+		// 避免使用已弃用的 elliptic.IsOnCurve 与裸坐标运算。
+		xb, yb := leftPadFixed(b64(x), size), leftPadFixed(b64(y), size)
+		if xb == nil || yb == nil {
+			return nil
+		}
+		raw := make([]byte, 0, 1+2*size)
+		raw = append(raw, 4)
+		raw = append(raw, xb...)
+		raw = append(raw, yb...)
+		pub, err := ecdsa.ParseUncompressedPublicKey(c, raw)
+		if err != nil {
 			return nil
 		}
 		return pub

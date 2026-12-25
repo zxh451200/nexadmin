@@ -213,7 +213,3 @@ func postSAMLRequest(req interface{ Element() *etree.Element }) string {
 	}
 	return base64.StdEncoding.EncodeToString(raw)
 }
-
-func isConnectionTestFailure(c *gin.Context) bool {
-	return c.GetString("samlTestCorrelation") != ""
-}

@@ -230,7 +230,7 @@ func upTransaction(root, rootMan, pkgMan, key, value string, plan *upPlan, rec m
 		if err := f.Close(); err != nil {
 			return err
 		}
-		defer os.Remove(name)
+		defer func() { _ = os.Remove(name) }()
 		if err := upTxnHook("write", dst); err != nil {
 			return err
 		}

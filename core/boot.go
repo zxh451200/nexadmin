@@ -358,7 +358,7 @@ func (a *App) Migrate(o MigrateOptions, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	defer database.Close(db)
+	defer func() { _ = database.Close(db) }()
 	rn, err := a.migrator(db)
 	if err != nil {
 		return err

@@ -46,20 +46,6 @@ type Result struct {
 	TotalTokens      int
 }
 
-type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
-type chatRequest struct {
-	Model       string        `json:"model"`
-	Messages    []chatMessage `json:"messages"`
-	MaxTokens   int           `json:"max_tokens"`
-	Temperature float64       `json:"temperature"`
-	Stream      bool          `json:"stream"`
-	Tools       []Tool        `json:"tools,omitempty"`
-}
-
 type chatResponse struct {
 	Choices []struct {
 		Message struct {

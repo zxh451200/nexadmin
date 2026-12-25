@@ -88,6 +88,8 @@ const notice = menu(system, 'notice.menu', '/content/notice', 'notice/NoticePage
 btns(notice, 'notice', [...CRUD, 'publish', 'platform'])
 const file = menu(system, 'fileMgr.menu', '/content/file', 'file/FilePage', 'file:list', 'FolderOpen', 70)
 btns(file, 'file', ['upload', 'delete'])
+const notifyTpl = menu(system, 'notifyTemplate.menu', '/system/notify-template', 'notify-template/NotifyTemplatePage', 'notifytemplate:list', 'Mail', 65)
+btns(notifyTpl, 'notifytemplate', CRUD)
 
 // 消息中心（顶级隐藏行；权限点保留，侧栏入口已由顶栏铃铛承担）
 menu(null, 'message.menu', '/message', 'message/MessagePage', 'message:list', 'Bell', 115, { hidden: true })

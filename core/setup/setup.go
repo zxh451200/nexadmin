@@ -109,7 +109,7 @@ func IsInitialized(cfg *config.Config, checker AdminChecker, log *zap.Logger) bo
 		log.Error("setup: cannot reach database, treating system as initialized", zap.Error(err))
 		return true
 	}
-	defer database.Close(db)
+	defer func() { _ = database.Close(db) }()
 	has, err := checker.HasAdmin(database.Platform(db))
 	if err != nil {
 		// 库可连通且一张表都没有（例如 reinit 清空之后）是明确的“未初始化”；其他读不到的情况仍按已初始化处理。

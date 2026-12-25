@@ -1,8 +1,6 @@
 package scim
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"time"
 
 	"nexadmin/pkg/idgen"
@@ -57,11 +55,6 @@ type userRow struct {
 	Status     string   `gorm:"column:status"`
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
-}
-
-func etag(u userRow) string {
-	sum := sha256.Sum256([]byte(u.ID.String() + ":" + u.UpdatedAt.UTC().Format(time.RFC3339Nano)))
-	return `"` + hex.EncodeToString(sum[:]) + `"`
 }
 
 type group struct {

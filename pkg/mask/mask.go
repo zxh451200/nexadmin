@@ -87,7 +87,7 @@ func Apply(v any) any {
 
 func applyValue(v reflect.Value) any {
 	switch v.Kind() {
-	case reflect.Ptr:
+	case reflect.Pointer:
 		if v.IsNil() {
 			return v.Interface()
 		}
@@ -107,7 +107,7 @@ func applyValue(v reflect.Value) any {
 			if item.Kind() == reflect.Struct {
 				masked := applyStruct(item)
 				out.Index(i).Set(reflect.ValueOf(masked))
-			} else if item.Kind() == reflect.Ptr && !item.IsNil() {
+			} else if item.Kind() == reflect.Pointer && !item.IsNil() {
 				masked := applyStruct(item.Elem())
 				ptr := reflect.New(item.Elem().Type())
 				ptr.Elem().Set(reflect.ValueOf(masked))
@@ -142,7 +142,7 @@ func applyStruct(v reflect.Value) any {
 				switch inner.Kind() {
 				case reflect.Struct:
 					out.Field(i).Set(reflect.ValueOf(applyStruct(inner)))
-				case reflect.Ptr:
+				case reflect.Pointer:
 					if !inner.IsNil() && inner.Elem().Kind() == reflect.Struct {
 						masked := applyStruct(inner.Elem())
 						ptr := reflect.New(inner.Elem().Type())

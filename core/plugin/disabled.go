@@ -215,12 +215,3 @@ func (m *Manager) infoOf(id string) Info {
 	}
 	return Info{}
 }
-
-// disabledOverlayIDs 返回运行期叠加层里的插件 id（已排序）。只读，供同包用例与排障断点观察：
-// 配置里的 disabled_plugins 不在此列，完整停用清单 = 两者并集（对外看状态请用 Info.Status
-// 与 ReasonKey，那才是两条来源汇合后的结果）。
-func (m *Manager) disabledOverlayIDs() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return overlayIDs(m.opDisabled)
-}

@@ -227,7 +227,7 @@ func effectiveApprovers(n Node, inst *Instance) []string {
 	}
 	out = exclude(out, inst.RemovedApprovers[n.Key])
 	// 委派：被委派人在委托人表态前代行其票权，计入审批人集合。
-	for _, to := range inst.Delegated[n.Key] {
+	for to := range inst.Delegated[n.Key] {
 		if !contains(out, to) {
 			out = append(out, to)
 		}

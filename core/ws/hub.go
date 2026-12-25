@@ -53,7 +53,6 @@ type Hub struct {
 	conns   map[string]*Conn           // connID → Conn
 	topics  map[string]map[string]bool // topic → set(connID)
 	subsOf  map[string]map[string]bool // connID → set(topic)
-	onClose func(connID string, topics []string)
 	sendBuf int
 }
 

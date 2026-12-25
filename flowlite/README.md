@@ -35,7 +35,8 @@ rejected on import instead of being silently dropped.
 ## Packages
 
 ```
-engine/        pure execution core (zero imports outside the stdlib)
+engine/        pure execution core (no third-party deps; stdlib + flowlite/i18n only)
+i18n/          built-in zh-CN / en-US message catalog for user-facing engine errors
 store/         persistence ports (Definition / Instance / Task / Action)
 store/memory/  in-memory implementation for tests and demos
 runtime/       orchestration: definition snapshots, idempotent start,
@@ -51,6 +52,26 @@ runtime/       orchestration: definition snapshots, idempotent start,
   lose an update.
 - **Materialized tasks** – "my todo" is an indexed query, not a full scan.
 - **Append-only action log** – powers "handled by me" and audit.
+
+## Localizing error messages
+
+Errors raised for end users (invalid approver, countersign/delegate/reduce-sign checks,
+definition validation, BPMN import) carry an i18n key plus a sentinel `Cause`, so
+`errors.Is` / `errors.As` behave exactly as before:
+
+```go
+_, err := engine.Start(def, vars, actor, time.Now())
+errors.Is(err, engine.ErrInvalidDefinition) // still true
+
+err.Error()                         // rendered in the default language (zh-CN) for logs
+i18n.Render(ctx, err)               // rendered in the language of ctx (i18n.WithLang)
+engine.ValidateContext(ctx, def)    // []string validation issues in ctx's language
+```
+
+Hosts with their own i18n service can either call `i18n.Register(lang, kv)` to add or
+override catalog entries, or install `i18n.SetTranslator(fn)` to route lookups into the
+host's translation bundle. Audit-history default comments (e.g. `"加签 bob"`) are stored
+data and are intentionally not translated after the fact.
 
 ## Wiring it up
 

@@ -21,6 +21,7 @@ import (
 
 	"nexadmin/core/auth"
 	"nexadmin/core/cache"
+	"nexadmin/core/i18n"
 	"nexadmin/core/response"
 	"nexadmin/pkg/idgen"
 )
@@ -190,7 +191,7 @@ func (s *Service) acs(c *gin.Context) {
 	}
 	// 库从 req.PostForm 读取 SAMLResponse：必须先解析表单，否则真实 IdP 回调一律失败。
 	if err := c.Request.ParseForm(); err != nil {
-		s.failACS(c, m, response.BadRequest("saml.acs.err_response"), "SAML 回调表单解析失败")
+		s.failACS(c, m, response.BadRequest("saml.acs.err_response"), i18n.T(c.Request.Context(), "saml.acs.detail_form_parse"))
 		return
 	}
 	relayState := c.Request.PostForm.Get("RelayState")

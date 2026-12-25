@@ -323,9 +323,6 @@ func findDoc(slug string) (docItem, bool) {
 	return docItem{}, false
 }
 
-// firstDoc 文档区入口默认打开的一篇。
-func firstDoc() docItem { return docGroups[0].Items[0] }
-
 // GFM 扩展：表格/删除线/任务列表/自动链接（文档里大量使用表格）。
 // WithAutoHeadingID：为标题生成锚点 id，供“本页目录”跳转。
 // WithUnsafe：放行文档里的原始 HTML。docs/*.md 是仓库内受信任内容，权限表用 <br>

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -120,7 +119,6 @@ func (c *cloudflareStream) DownloadURL(cfg VideoConfig, videoID string) string {
 type bunnyStream struct {
 	hc      *http.Client
 	baseURL string // 默认 https://video.bunnycdn.com
-	cdnBase string // 测试里替换；实际用 pull zone
 	now     func() time.Time
 }
 
@@ -196,16 +194,6 @@ func (c *bunnyStream) DownloadURL(cfg VideoConfig, videoID string) string {
 		return ""
 	}
 	return fmt.Sprintf("%s/%s/play_720p.mp4", c.cdn(cfg), videoID)
-}
-
-// sortedKeys 仅用于测试断言头部集合的稳定性。
-func sortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // registerOnly 用于「已有 VOD 资产」的厂商：不做直传，只按播放域名 + 资产 id 推导播放地址。

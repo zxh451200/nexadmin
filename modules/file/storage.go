@@ -33,9 +33,6 @@ type store struct {
 	presignRedirect bool
 }
 
-// newStore 创建本地目录存储：<dir>/files/<租户>/<yyyymmdd>/<雪花ID><扩展名>。
-func newStore(dataDir string) (*store, error) { return newStoreWith(dataDir, storage.Config{}) }
-
 // newStoreWith 按 storage.* 配置创建存储；driver 为 s3 时对象放进 bucket，本地只留 tmp。
 func newStoreWith(dataDir string, cfg storage.Config) (*store, error) {
 	root := filepath.Join(dataDir, "uploads")

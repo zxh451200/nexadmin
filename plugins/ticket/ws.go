@@ -10,8 +10,6 @@ package ticket
 // 发布是尽力而为：hub 未装配时是空操作，任何失败不影响业务主流程。
 
 import (
-	"encoding/json"
-
 	"nexadmin/core/ws"
 )
 
@@ -64,10 +62,4 @@ func replyPreview(internal bool, content string) string {
 		return ""
 	}
 	return preview(content)
-}
-
-// marshalFrame 仅供测试断言帧形状。
-func marshalFrame(f wsFrame) string {
-	b, _ := json.Marshal(f)
-	return string(b)
 }

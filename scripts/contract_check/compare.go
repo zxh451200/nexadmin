@@ -43,6 +43,8 @@ type Summary struct {
 	Undecided      int `json:"undecided"`  // 路径含运行时拼的段，静态判不出前后端是否同一条（不阻断）
 	ErrKeys        int `json:"errKeys"`    // 扫描到的错误 key 字面量数
 	ErrMissing     int `json:"errMissing"` // 缺语言包条目的（key,语言）数
+	ZhMsgs         int `json:"zhMsgs"`     // F 类：响应里硬编码中文的处数
+	ZhScanned      int `json:"zhScanned"`  // F 类扫描的 Go 文件数
 }
 
 // Report 是完整核对结果。
@@ -56,6 +58,8 @@ type Report struct {
 	Perms      []string     `json:"perms"`
 	// E 是 response 错误 key 缺语言包条目的清单（缺 key 时原文会返给用户）；非空与 A 同级阻断。
 	E []ErrKeyIssue `json:"e,omitempty"`
+	// F 是 HTTP 响应里硬编码中文的清单（应走 i18n key）；非空与 A 同级阻断。
+	F []ZhMsgIssue `json:"f,omitempty"`
 }
 
 // Check 扫描仓库并生成报告。
@@ -71,10 +75,17 @@ func Check(root string) (*Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("核对错误文案 key 失败: %w", err)
 	}
+	zhMsgs, zhScanned, err := checkZhMsgs(root)
+	if err != nil {
+		return nil, fmt.Errorf("核对响应中文文案失败: %w", err)
+	}
 	rep := build(be, calls, mocks, append(fu, mu...), checkFields(root, files))
 	rep.E = keys
 	rep.Summary.ErrKeys = keyCount
 	rep.Summary.ErrMissing = len(keys)
+	rep.F = zhMsgs
+	rep.Summary.ZhMsgs = len(zhMsgs)
+	rep.Summary.ZhScanned = zhScanned
 	return rep, nil
 }
 

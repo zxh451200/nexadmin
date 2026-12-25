@@ -332,7 +332,7 @@ func (s *Service) apply(ctx context.Context, raw []byte, meta region.Info, apply
 	}
 	info, err := region.Validate(tree, meta)
 	if err != nil {
-		return Result{}, response.BadRequest("region.data_invalid", err.Error())
+		return Result{}, response.BadRequest("region.data_invalid", err)
 	}
 	before, err := region.Tree(3)
 	if err != nil {
@@ -667,7 +667,7 @@ func publicIP(ip net.IP) bool {
 func parseSource(raw []byte) ([]byte, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return nil, response.BadRequest("region.data_invalid", "数据源为空")
+		return nil, response.BadRequest("region.data_invalid", i18n.NewDetail("region.data_empty"))
 	}
 	var tree []byte
 	var err error
@@ -675,25 +675,25 @@ func parseSource(raw []byte) ([]byte, error) {
 	case '{':
 		var flat map[string]string
 		if err = json.Unmarshal(trimmed, &flat); err != nil || len(flat) == 0 {
-			return nil, response.BadRequest("region.data_invalid", "扁平格式应为 code→name 的对象")
+			return nil, response.BadRequest("region.data_invalid", i18n.NewDetail("region.data_flat_invalid"))
 		}
 		if tree, err = region.FromFlat(flat); err != nil {
-			return nil, response.BadRequest("region.data_invalid", err.Error())
+			return nil, response.BadRequest("region.data_invalid", err)
 		}
 	case '[':
 		var nodes []*region.Node
 		if err = json.Unmarshal(trimmed, &nodes); err != nil || len(nodes) == 0 {
-			return nil, response.BadRequest("region.data_invalid", "树格式应为节点数组")
+			return nil, response.BadRequest("region.data_invalid", i18n.NewDetail("region.data_tree_invalid"))
 		}
 		if tree, err = region.Encode(nodes); err != nil {
-			return nil, response.BadRequest("region.data_invalid", err.Error())
+			return nil, response.BadRequest("region.data_invalid", err)
 		}
 	default:
-		return nil, response.BadRequest("region.data_invalid", "数据源应是 JSON 对象或数组")
+		return nil, response.BadRequest("region.data_invalid", i18n.NewDetail("region.data_type_invalid"))
 	}
 	completed, err := region.EnsureSpecialRegions(tree)
 	if err != nil {
-		return nil, response.BadRequest("region.data_invalid", err.Error())
+		return nil, response.BadRequest("region.data_invalid", err)
 	}
 	return completed, nil
 }

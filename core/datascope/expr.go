@@ -19,15 +19,22 @@ package datascope
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"nexadmin/core/i18n"
 )
 
 // ErrBadExpr 是规则模板不合法的统一错误；宿主可据此回 400 并透出位置信息。
 var ErrBadExpr = errors.New("datascope: 规则表达式不合法")
+
+// badExpr 构造带 i18n key 的校验详情：errors.Is(err, ErrBadExpr) 仍成立，
+// 文案由上层按请求语言渲染（见 i18n.DetailError）。
+func badExpr(key string, args ...any) error {
+	return &i18n.DetailError{Key: key, Args: args, Cause: ErrBadExpr}
+}
 
 // 模板与编译产物的规模上限：模板 2KB、片段 4KB、深度 6 层、token 80 个。
 const (
@@ -40,7 +47,7 @@ const (
 // CompileRule 把模板编译成 SQL 片段与参数。placeholders 是注册的占位符取值表（键不含花括号）。
 func CompileRule(tpl string, placeholders map[string]any) (*RuleExpr, error) {
 	if len(tpl) == 0 || len(tpl) > maxRuleBytes || !utf8.ValidString(tpl) {
-		return nil, fmt.Errorf("%w: 模板为空或超出 %d 字节", ErrBadExpr, maxRuleBytes)
+		return nil, badExpr("datascope.err_empty", maxRuleBytes)
 	}
 	toks, err := tokenizeRule(tpl)
 	if err != nil {
@@ -52,10 +59,10 @@ func CompileRule(tpl string, placeholders map[string]any) (*RuleExpr, error) {
 		return nil, err
 	}
 	if p.pos != len(p.toks) {
-		return nil, fmt.Errorf("%w: 第 %d 个 token 后有多余内容", ErrBadExpr, p.pos+1)
+		return nil, badExpr("datascope.err_token_extra", p.pos+1)
 	}
 	if len(sql) > maxRuleSQLBytes || len(p.args) > 64 {
-		return nil, fmt.Errorf("%w: 编译产物超限", ErrBadExpr)
+		return nil, badExpr("datascope.err_too_large")
 	}
 	return &RuleExpr{SQL: sql, Args: p.args}, nil
 }
@@ -118,11 +125,14 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 		switch {
 		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
 			i++
-		case r == '(' || r == ')' || r == ',' || r == '=' || r == '>' || r == '<':
+		case r == '(' || r == ')' || r == ',' || r == '=' || r == '>' || r == '<' || r == '!':
 			if sym2('!', '=') || sym2('<', '>') {
 				toks = append(toks, ruleTok{tokSym, "!=", i + 1})
 				i += 2
 				break
+			}
+			if r == '!' { // 单独的 ! 不是合法符号
+				return nil, badExpr("datascope.err_char", i+1, string(r))
 			}
 			if sym2('>', '=') || sym2('<', '=') {
 				toks = append(toks, ruleTok{tokSym, string(runes[i : i+2]), i + 1})
@@ -140,11 +150,11 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 				}
 			}
 			if end < 0 {
-				return nil, fmt.Errorf("%w: 第 %d 列的花括号没有闭合", ErrBadExpr, i+1)
+				return nil, badExpr("datascope.err_brace_unclosed", i+1)
 			}
 			name := string(runes[i+1 : end])
 			if !validIdent(name) {
-				return nil, fmt.Errorf("%w: 第 %d 列的占位符名称不合法", ErrBadExpr, i+1)
+				return nil, badExpr("datascope.err_placeholder_name", i+1)
 			}
 			toks = append(toks, ruleTok{tokPH, name, i + 1})
 			i = end + 1
@@ -153,7 +163,7 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 			j := i + 1
 			for {
 				if j >= len(runes) {
-					return nil, fmt.Errorf("%w: 第 %d 列的字符串没有闭合", ErrBadExpr, i+1)
+					return nil, badExpr("datascope.err_quote_unclosed", i+1)
 				}
 				if runes[j] == '\'' {
 					if j+1 < len(runes) && runes[j+1] == '\'' {
@@ -176,7 +186,8 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 			word := string(runes[start:i])
 			switch {
 			case strings.EqualFold(word, "and"), strings.EqualFold(word, "or"), strings.EqualFold(word, "like"),
-				strings.EqualFold(word, "in"), strings.EqualFold(word, "is"), strings.EqualFold(word, "null"):
+				strings.EqualFold(word, "in"), strings.EqualFold(word, "is"), strings.EqualFold(word, "null"),
+				strings.EqualFold(word, "not"):
 				// 关键字按 ident 值存，解析器按大小写不敏感比对
 				toks = append(toks, ruleTok{tokIdent, strings.ToLower(word), start + 1})
 			default:
@@ -187,7 +198,7 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 			if r == '-' || r == '+' {
 				i++
 				if i >= len(runes) || !unicode.IsDigit(runes[i]) {
-					return nil, fmt.Errorf("%w: 第 %d 列的数字不合法", ErrBadExpr, start+1)
+					return nil, badExpr("datascope.err_number", start+1)
 				}
 			}
 			for i < len(runes) && (unicode.IsDigit(runes[i]) || runes[i] == '.') {
@@ -195,14 +206,14 @@ func tokenizeRule(tpl string) ([]ruleTok, error) {
 			}
 			num := string(runes[start:i])
 			if _, err := strconv.ParseFloat(num, 64); err != nil {
-				return nil, fmt.Errorf("%w: 第 %d 列的数字不合法", ErrBadExpr, start+1)
+				return nil, badExpr("datascope.err_number", start+1)
 			}
 			toks = append(toks, ruleTok{tokNum, num, start + 1})
 		default:
-			return nil, fmt.Errorf("%w: 第 %d 列出现不支持的字符 %q", ErrBadExpr, i+1, string(r))
+			return nil, badExpr("datascope.err_char", i+1, string(r))
 		}
 		if len(toks) > maxRuleTokens {
-			return nil, fmt.Errorf("%w: 模板超过 %d 个 token", ErrBadExpr, maxRuleTokens)
+			return nil, badExpr("datascope.err_too_many_tokens", maxRuleTokens)
 		}
 	}
 	return toks, nil
@@ -242,13 +253,13 @@ func (p *ruleParser) peek() *ruleTok {
 	return nil
 }
 
-func (p *ruleParser) err(at int, msg string) error {
-	return fmt.Errorf("%w: 第 %d 个 token %s", ErrBadExpr, at+1, msg)
+func (p *ruleParser) err(at int, key string, args ...any) error {
+	return badExpr("datascope.err_token_msg", at+1, i18n.NewDetail(key, args...))
 }
 
 func (p *ruleParser) parseExpr(depth int) (string, error) {
 	if depth > maxRuleDepth {
-		return "", fmt.Errorf("%w: 括号嵌套超过 %d 层", ErrBadExpr, maxRuleDepth)
+		return "", badExpr("datascope.err_depth", maxRuleDepth)
 	}
 	left, err := p.parseAnd(depth)
 	if err != nil {
@@ -270,7 +281,7 @@ func (p *ruleParser) parseExpr(depth int) (string, error) {
 
 func (p *ruleParser) parseAnd(depth int) (string, error) {
 	if depth > maxRuleDepth {
-		return "", fmt.Errorf("%w: 括号嵌套超过 %d 层", ErrBadExpr, maxRuleDepth)
+		return "", badExpr("datascope.err_depth", maxRuleDepth)
 	}
 	left, err := p.parseAtom(depth)
 	if err != nil {
@@ -293,7 +304,7 @@ func (p *ruleParser) parseAnd(depth int) (string, error) {
 func (p *ruleParser) parseAtom(depth int) (string, error) {
 	t := p.peek()
 	if t == nil {
-		return "", p.err(len(p.toks), "缺失：表达式不完整")
+		return "", p.err(len(p.toks), "datascope.err_incomplete")
 	}
 	if t.kind == tokSym && t.val == "(" {
 		p.pos++
@@ -302,23 +313,23 @@ func (p *ruleParser) parseAtom(depth int) (string, error) {
 			return "", err
 		}
 		if t := p.peek(); t == nil || t.kind != tokSym || t.val != ")" {
-			return "", fmt.Errorf("%w: 缺少右括号", ErrBadExpr)
+			return "", badExpr("datascope.err_rparen_missing")
 		}
 		p.pos++
 		return "(" + inner + ")", nil
 	}
 	if t.kind != tokIdent {
-		return "", p.err(p.pos, "应以列名开头")
+		return "", p.err(p.pos, "datascope.err_need_ident")
 	}
 	col := t.val
 	if !validIdent(col) {
-		return "", p.err(p.pos, "列名不合法")
+		return "", p.err(p.pos, "datascope.err_bad_ident")
 	}
 	p.pos++
 
 	nt := p.peek()
 	if nt == nil {
-		return "", p.err(p.pos, "缺少比较符")
+		return "", p.err(p.pos, "datascope.err_need_op")
 	}
 	// IS [NOT] NULL
 	if nt.kind == tokIdent && nt.val == "is" {
@@ -329,7 +340,7 @@ func (p *ruleParser) parseAtom(depth int) (string, error) {
 			p.pos++
 		}
 		if t2 := p.peek(); t2 == nil || t2.kind != tokIdent || t2.val != "null" {
-			return "", fmt.Errorf("%w: IS 后必须是 NULL", ErrBadExpr)
+			return "", badExpr("datascope.err_is_null")
 		}
 		p.pos++
 		if not {
@@ -343,7 +354,7 @@ func (p *ruleParser) parseAtom(depth int) (string, error) {
 		p.pos++
 		if not {
 			if t2 := p.peek(); t2 == nil || t2.kind != tokIdent || t2.val != "in" {
-				return "", fmt.Errorf("%w: NOT 后必须是 IN", ErrBadExpr)
+				return "", badExpr("datascope.err_not_in")
 			}
 			p.pos++
 		}
@@ -376,21 +387,21 @@ func (p *ruleParser) parseAtom(depth int) (string, error) {
 			return col + " " + nt.val + " " + v, nil
 		}
 	}
-	return "", p.err(p.pos, "不支持的比较符")
+	return "", p.err(p.pos, "datascope.err_unsupported_op")
 }
 
 // parseValue 取单个比较值：占位符（绑定）、数字、字符串（绑定）。
 func (p *ruleParser) parseValue() (string, error) {
 	t := p.peek()
 	if t == nil {
-		return "", fmt.Errorf("%w: 缺少比较值", ErrBadExpr)
+		return "", badExpr("datascope.err_need_value")
 	}
 	switch t.kind {
 	case tokPH:
 		p.pos++
 		v, ok := p.ph[t.val]
 		if !ok {
-			return "", fmt.Errorf("%w: 未注册的占位符 {%s}", ErrBadExpr, t.val)
+			return "", badExpr("datascope.err_unknown_placeholder", t.val)
 		}
 		p.args = append(p.args, v)
 		return "?", nil
@@ -402,14 +413,14 @@ func (p *ruleParser) parseValue() (string, error) {
 		p.args = append(p.args, t.val)
 		return "?", nil
 	}
-	return "", fmt.Errorf("%w: 不支持的比较值形态", ErrBadExpr)
+	return "", badExpr("datascope.err_bad_value")
 }
 
 // parseList 取 IN / NOT IN 的括号列表：'(' item [',' item]* ')'。
 func (p *ruleParser) parseList() (string, error) {
 	t := p.peek()
 	if t == nil || t.kind != tokSym || t.val != "(" {
-		return "", fmt.Errorf("%w: IN / NOT IN 后必须是括号列表", ErrBadExpr)
+		return "", badExpr("datascope.err_need_list")
 	}
 	p.pos++
 	var items []string
@@ -427,7 +438,7 @@ func (p *ruleParser) parseList() (string, error) {
 		break
 	}
 	if t := p.peek(); t == nil || t.kind != tokSym || t.val != ")" {
-		return "", fmt.Errorf("%w: 列表缺少右括号", ErrBadExpr)
+		return "", badExpr("datascope.err_list_rparen")
 	}
 	p.pos++
 	return "(" + strings.Join(items, ", ") + ")", nil

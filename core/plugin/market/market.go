@@ -147,7 +147,7 @@ func extractZip(zipPath, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	if len(zr.File) > maxZipFiles {
 		return errors.New("压缩包文件数过多")
 	}
@@ -465,7 +465,7 @@ func HasWeb(src string) bool {
 	if err != nil {
 		return true
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	for _, f := range zr.File {
 		n := strings.ReplaceAll(f.Name, "\\", "/")
 		if strings.HasPrefix(n, "web/") || strings.Contains(n, "/web/") {
@@ -554,7 +554,7 @@ func purgePluginData(root, id string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("连接数据库失败（未初始化？）: %w", err)
 	}
-	defer database.Close(db)
+	defer func() { _ = database.Close(db) }()
 
 	// 与迁移同规则：platform 插件只动平台库；tenant 插件动各租户业务库（没有业务库池则回落平台库）。
 	targets := []*gorm.DB{database.Platform(db)}

@@ -255,13 +255,6 @@ func (s *Service) stopOperQueue() (remaining int) {
 	return remaining
 }
 
-// operQueue 返回当前队列（未启动时为 nil），供同包测试与监控读取计数。
-func (s *Service) operQueue() *operRecorder {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.rec
-}
-
 // enqueue 是中间件的写入入口：队列已启动就走队列（非阻塞，关闭后只计数丢弃），
 // 从未启动过队列的手工装配 Service（单测里 NewService 直接用）沿用旧的每请求直写，行为不变。
 func (s *Service) enqueue(ctx context.Context, l *OperLog) {

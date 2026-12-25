@@ -169,7 +169,9 @@ func (x *Writer) NewSheet(name string, opts SheetOptions) (*Sheet, error) {
 			}
 			cells = append(cells, c)
 		}
-		s.addRow(cells, h2w(opts.Header))
+		if err := s.addRow(cells, h2w(opts.Header)); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }

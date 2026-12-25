@@ -145,7 +145,7 @@ func (s *Service) exportJob(login bool) job.Handler {
 			if err != nil {
 				return err
 			}
-			defer rows.Close()
+			defer func() { _ = rows.Close() }()
 			n := 0
 			for rows.Next() {
 				if err := ctx.Err(); err != nil {
@@ -171,7 +171,7 @@ func (s *Service) exportJob(login bool) job.Handler {
 					}
 				}
 				n++
-				report(n * 100 / max(int(total), 1), fmt.Sprintf("已导出 %d / %d 行", n, total))
+				report(n*100/max(int(total), 1), fmt.Sprintf("已导出 %d / %d 行", n, total))
 			}
 			if err := rows.Err(); err != nil {
 				return err

@@ -78,6 +78,9 @@ done
 step "后端 go build / go vet"
 (cd "$DEMO" && go build ./... && go vet ./...)
 
+step "flowlite go build / vet / test"
+(cd "$DEMO/flowlite" && go build ./... && go vet ./... && go test ./...)
+
 TAG=""
 if [ "${SKIP_FRONTEND:-0}" != 1 ]; then
 	step "前端 npm ci && npm run build"

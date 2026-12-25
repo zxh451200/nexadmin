@@ -174,6 +174,10 @@ func buildSeed() []seedItem {
 	openapi := b.menu(dev, "openapi.menu", "/system/openapi", "openapi/OpenApiPage", "openapi:list", "Webhook", 110)
 	b.btns(openapi, "openapi", "edit")
 
+	// 通知模板（系统管理下）：按租户维护短信 / 邮件 / 微信模板。
+	notifyTpl := b.menu(system, "notifyTemplate.menu", "/system/notify-template", "notify-template/NotifyTemplatePage", "notifytemplate:list", "Mail", 65)
+	b.btns(notifyTpl, "notifytemplate", crud...)
+
 	return b.items
 }
 

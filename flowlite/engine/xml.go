@@ -16,8 +16,8 @@ const Namespace = "urn:flowlite:engine:1.0"
 // 只导出 startEvent/endEvent/userTask/exclusiveGateway 与顺序流；不含 BPMNDiagram，
 // 由 bpmn-js 等工具导入时自动布局。
 func ExportXML(def Definition) (string, error) {
-	if errs := Validate(def); len(errs) > 0 {
-		return "", fmt.Errorf("%w: %s", ErrInvalidDefinition, strings.Join(errs, "；"))
+	if issues := validateIssues(def); len(issues) > 0 {
+		return "", invalidDefErr(issues)
 	}
 	var b strings.Builder
 	b.WriteString(xml.Header)
@@ -105,10 +105,10 @@ func xmlText(s string) string {
 func ImportXML(raw string) (Definition, error) {
 	var doc xmlDefinitions
 	if err := xml.Unmarshal([]byte(raw), &doc); err != nil {
-		return Definition{}, fmt.Errorf("%w: xml 解析失败: %v", ErrInvalidDefinition, err)
+		return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_parse", err)
 	}
 	if len(doc.Processes) == 0 {
-		return Definition{}, fmt.Errorf("%w: 未找到 bpmn:process", ErrInvalidDefinition)
+		return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_no_process")
 	}
 	p := doc.Processes[0]
 	def := Definition{Key: strings.TrimSpace(p.ID), Name: p.Name}
@@ -124,7 +124,7 @@ func ImportXML(raw string) (Definition, error) {
 			if def.Start == "" {
 				def.Start = n.ID
 			} else {
-				return Definition{}, fmt.Errorf("%w: 只支持一个开始事件", ErrInvalidDefinition)
+				return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_single_start")
 			}
 		case "endEvent":
 			def.Nodes = append(def.Nodes, Node{Key: n.ID, Name: n.Name, Kind: KindEnd})
@@ -145,7 +145,7 @@ func ImportXML(raw string) (Definition, error) {
 		case "documentation", "extensionElements", "laneSet", "textAnnotation", "association", "dataObject", "dataObjectReference":
 			// 与执行语义无关，忽略。
 		default:
-			return Definition{}, fmt.Errorf("%w: 不支持的 BPMN 元素 <%s>（本引擎只支持开始/结束/用户任务/排他网关）", ErrInvalidDefinition, n.XMLName.Local)
+			return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_unsupported_element", n.XMLName.Local)
 		}
 	}
 	for _, f := range flows {
@@ -155,8 +155,8 @@ func ImportXML(raw string) (Definition, error) {
 		}
 		def.Edges = append(def.Edges, Edge{From: f.SourceRef, To: f.TargetRef, When: when})
 	}
-	if errs := Validate(def); len(errs) > 0 {
-		return Definition{}, fmt.Errorf("%w: %s", ErrInvalidDefinition, strings.Join(errs, "；"))
+	if issues := validateIssues(def); len(issues) > 0 {
+		return Definition{}, invalidDefErr(issues)
 	}
 	return def, nil
 }
@@ -182,6 +182,7 @@ type xmlNode struct {
 	TargetRef      string
 	Default        string
 	Approvers      []string
+	assignee       string
 	Mode           string
 	EscalateTo     string
 	TimeoutMinutes int
@@ -206,7 +207,7 @@ func (n *xmlNode) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 			n.Approvers = splitApprovers(a.Value)
 		case "assignee":
 			if v := strings.TrimSpace(a.Value); v != "" {
-				n.Approvers = []string{v}
+				n.assignee = v
 			}
 		case "mode":
 			n.Mode = a.Value
@@ -217,6 +218,11 @@ func (n *xmlNode) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 				n.TimeoutMinutes = v
 			}
 		}
+	}
+	// assignee 是明确的单人指派，优先于 candidateUsers / flowlite:approvers；
+	// 与属性出现顺序无关，避免不同建模器属性顺序不同导致结果不稳定。
+	if n.assignee != "" {
+		n.Approvers = []string{n.assignee}
 	}
 	for {
 		tok, err := d.Token()

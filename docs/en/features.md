@@ -23,7 +23,7 @@ It answers “does this exist, who can use it, which endpoint serves it, and wha
 
 | Item | Baseline |
 | --- | --- |
-| Built-in modules | 30 |
+| Built-in modules | 31 |
 | Setup wizard | 6 steps |
 | Database dialects | MySQL / MariaDB / PostgreSQL, 3 in total |
 | Production delivery | 1 binary with the frontend embedded |

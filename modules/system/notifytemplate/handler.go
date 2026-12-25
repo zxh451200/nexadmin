@@ -1,9 +1,8 @@
 package notifytemplate
 
 import (
-	"strconv"
-
 	"nexadmin/core/response"
+	"nexadmin/pkg/idgen"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -17,14 +16,14 @@ func NewHandler(db *gorm.DB) *Handler {
 	return &Handler{svc: NewService(db)}
 }
 
-func (h *Handler) Register(r *gin.RouterGroup) {
-	g := r.Group("/notify-templates")
-	g.GET("", h.List)
-	g.GET("/:id", h.Get)
-	g.POST("", h.Create)
-	g.PUT("/:id", h.Update)
-	g.DELETE("/:id", h.Delete)
-	g.PATCH("/:id/status", h.UpdateStatus)
+// parseID 解析路径里的雪花 ID；非法时直接写 400 响应。
+func parseID(c *gin.Context) (idgen.ID, bool) {
+	id, err := idgen.Parse(c.Param("id"))
+	if err != nil || id == 0 {
+		response.Fail(c, response.BadRequest("error.bad_request"))
+		return 0, false
+	}
+	return id, true
 }
 
 func (h *Handler) List(c *gin.Context) {
@@ -40,8 +39,11 @@ func (h *Handler) List(c *gin.Context) {
 }
 
 func (h *Handler) Get(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	t, err := h.svc.Get(uint(id))
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
+	t, err := h.svc.Get(id)
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -78,7 +80,7 @@ func (h *Handler) Create(c *gin.Context) {
 
 type updateReq struct {
 	Name      *string `json:"name"`
-	Channel   *string `json:"channel"`
+	Channel   *string `json:"channel" binding:"omitempty,oneof=sms email wechat"`
 	Subject   *string `json:"subject"`
 	Content   *string `json:"content"`
 	Variables *string `json:"variables"`
@@ -86,7 +88,10 @@ type updateReq struct {
 }
 
 func (h *Handler) Update(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
 	var req updateReq
 	if !response.BindJSON(c, &req) {
 		return
@@ -110,7 +115,7 @@ func (h *Handler) Update(c *gin.Context) {
 	if req.Remark != nil {
 		data["remark"] = *req.Remark
 	}
-	if err := h.svc.Update(uint(id), data); err != nil {
+	if err := h.svc.Update(id, data); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -118,8 +123,11 @@ func (h *Handler) Update(c *gin.Context) {
 }
 
 func (h *Handler) Delete(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
-	if err := h.svc.Delete(uint(id)); err != nil {
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.Delete(id); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -131,12 +139,15 @@ type statusReq struct {
 }
 
 func (h *Handler) UpdateStatus(c *gin.Context) {
-	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
 	var req statusReq
 	if !response.BindJSON(c, &req) {
 		return
 	}
-	if err := h.svc.UpdateStatus(uint(id), req.Status); err != nil {
+	if err := h.svc.UpdateStatus(id, req.Status); err != nil {
 		response.Fail(c, err)
 		return
 	}

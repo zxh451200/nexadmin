@@ -96,6 +96,7 @@ notice:
   already_published: "The announcement is already published."
   revoke_only_published: "Only published announcements can be revoked."
 post:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   in_use: This post is still assigned to %d user(s) and cannot be deleted
   code_exists: "This position code already exists."
 dept:
@@ -103,6 +104,7 @@ dept:
   parent_not_found: "The parent department does not exist."
   parent_self_or_child: "The parent department cannot be the department itself or one of its descendants."
 role:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   in_use: This role is still assigned to %d user(s) and cannot be deleted
   name_invalid: "The role name is required and must be at most 64 characters."
   code_invalid: "The role code may only contain letters, digits, underscores, dots, colons and hyphens, and must be at most 64 characters."
@@ -126,6 +128,7 @@ dict:
   code_exists: "The dictionary code already exists."
   value_exists: "The dictionary value already exists."
 im:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   visitor_required: Missing visitor information
   sender_invalid: Invalid sender identity
   content_required: Message content cannot be empty
@@ -257,6 +260,7 @@ ldap:
   test_failed: Connection test failed; check the address, credentials and encryption settings
   ca_invalid: Invalid CA certificate; paste the certificate content in PEM format
 pay:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   PAY_INVALID_AMOUNT: Invalid amount or parameters
   PAY_CURRENCY_UNSUPPORTED: Unsupported currency
   PAY_FX_RATE_MISSING: Missing FX rate snapshot for a foreign-currency payment
@@ -331,6 +335,7 @@ aigateway:
   not_found: Model config not found
   plugin_inactive: AI gateway plugin is not enabled or its license has lapsed
 ticket:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   title_content_required: Ticket title and content cannot be empty
   reporter_invalid: Invalid reporter identity
   replier_invalid: Invalid replier identity
@@ -622,6 +627,30 @@ datascope:
   resource.user: "Users"
   resource.customer: "Customers"
   resource.realname: "Verification records"
+  err_empty: "The rule template is empty or exceeds %d bytes"
+  err_token_extra: "Unexpected content after token %d"
+  err_too_large: "Compiled rule is too large"
+  err_brace_unclosed: "Unclosed brace at column %d"
+  err_placeholder_name: "Invalid placeholder name at column %d"
+  err_quote_unclosed: "Unclosed string at column %d"
+  err_number: "Invalid number at column %d"
+  err_char: "At column %d: unsupported character %q"
+  err_too_many_tokens: "Template exceeds %d tokens"
+  err_depth: "Parentheses nested deeper than %d levels"
+  err_token_msg: "Token %d: %s"
+  err_incomplete: "incomplete expression"
+  err_rparen_missing: "missing closing parenthesis"
+  err_need_ident: "must start with a column name"
+  err_bad_ident: "invalid column name"
+  err_need_op: "missing comparison operator"
+  err_is_null: "IS must be followed by NULL"
+  err_not_in: "NOT must be followed by IN"
+  err_unsupported_op: "unsupported comparison operator"
+  err_need_value: "missing comparison value"
+  err_unknown_placeholder: "unknown placeholder {%s}"
+  err_bad_value: "unsupported value form"
+  err_need_list: "IN / NOT IN must be followed by a parenthesized list"
+  err_list_rparen: "missing closing parenthesis in list"
 backup:
   busy: "A backup is already running. Please try again later."
   not_ready: "This backup is not finished or has failed, so there is no file to download."
@@ -743,6 +772,7 @@ sso:
   role_invalid: "Invalid role ID."
   enabled_required: "enabled is required."
 log:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   export_too_many_rows: "%d matching log entries exceed the export limit of %d. Narrow the filters (for example the time range) and try again, or use Export Center."
   export_format_invalid: "format only supports xlsx."
 exportcenter:
@@ -763,11 +793,48 @@ region:
   auto_sync_failed: "Scheduled automatic region sync failed: %s"
   version_not_found: "No stored snapshot for version v%d. Reload the version list and try again."
   version_invalid: "%s is not a valid version: pick a positive version number from the list."
+  err_parse: "Failed to parse: %v"
+  err_empty_node: "Empty node found"
+  err_bad_embedded: "Embedded Hong Kong/Macao/Taiwan data is unavailable: %v"
+  err_missing_province: "%s %s has no parent province"
+  err_missing_parent: "%s %s has no parent"
+  err_empty: "Data is empty"
+  err_too_many_nodes: "More than %d nodes"
+  err_bad_name: "Name is missing or has leading/trailing spaces: %q"
+  err_bad_level: "%s %s does not match its level/position"
+  err_bad_province_code: "Province code %s is malformed"
+  err_parent_mismatch: "%s %s does not belong to parent %s"
+  err_duplicate_code: "Duplicate code %s"
+  err_province_count: "Expected %d provinces (31 mainland + Hong Kong/Macao/Taiwan), got %d; run region.EnsureSpecialRegions on external data first"
+  err_province_no_child: "Province %s %s has no children"
+  err_incomplete: "Prefecture/county data is incomplete (%d/%d)"
+  err_code_len: "Code %q is not 6 digits"
+  err_code_digits: "Code %q contains non-digits"
+  err_code_range: "Code %q is outside the province code range"
+  err_unknown_province: "Unknown province code %q"
+  err_district_without_city: "District %q was given without a city"
+  err_city_mismatch: "City %q does not belong to province %q"
+  err_district_mismatch: "District %q does not belong to city %q"
+  data_empty: "The data source is empty"
+  data_flat_invalid: "The flat format must be an object of code to name"
+  data_tree_invalid: "The tree format must be an array of nodes"
+  data_type_invalid: "The data source must be a JSON object or array"
 dashboard:
   too_many_items: "%s contains too many cards."
   invalid_card_id: "%s contains an invalid card ID."
   duplicate_card_id: "%s contains a duplicate card ID."
 website:
+  faq_import_status_invalid: "Invalid status value in the FAQ import."
+  file_not_found: "File not found."
+  office_coords_invalid: "Office coordinates are invalid."
+  office_name_required: "Office name is required."
+  office_too_many: "At most %d offices are allowed."
+  order_email_required: "Enter a valid email address."
+  order_qty_too_large: "Order quantity cannot exceed %d."
+  purchase_disabled: "Online purchasing is disabled on this site."
+  purchase_unavailable: "No payment channel is available, so the order cannot be placed."
+  purchase_unpriced: "This product has no price and cannot be ordered."
+  theme_no_demo: "This theme has no demo content to import."
   site_origin_invalid: "The canonical origin must start with http:// or https://"
   slug_invalid: "Slug may only contain lowercase letters, digits and hyphens, 1-64 characters."
   slug_reserved: "Slug unavailable: %s"
@@ -1025,6 +1092,7 @@ identity:
   test.failed: "The operation failed (see server log)"
   test.config_invalid: "The stored configuration is invalid"
 cron:
+  export_center_disabled: "The export center is not enabled; async export tasks are unavailable."
   name_invalid: "The name must be 1-100 characters"
   cron_expr_invalid: "Invalid cron expression"
   handler_unknown: "Unknown handler %q"
@@ -1130,6 +1198,7 @@ saml:
     err_nameid: The IdP assertion has no NameID
     err_group: This account is not in an allowed group
     err_encrypted: This identity source requires encrypted assertions, but the response contains none
+    detail_form_parse: "Failed to parse the SAML callback form"
   sso:
     sp_key_read: "Failed to read the SP private key: %s"
     source_disabled: "This SAML identity source is disabled"
@@ -1150,3 +1219,5 @@ saml:
     idp: IdP signing certificate
     content: "Identity source \"%s\": its %s expires on %s (about %d days left). Publish a new certificate using the two-step rollover and update trust at the IdP first."
     idp_content: "Identity source \"%s\": its %s expires on %s (about %d days left). Ask the IdP administrator to rotate the signing certificate and update metadata."
+notifytemplate:
+  code_exists: "This template code already exists."

@@ -1,12 +1,18 @@
 {
   "notifyTemplate": {
     "menu": "Notify Template",
+    "description": "Manage notification templates and variable placeholders for each channel",
     "code": "Template Code",
     "name": "Template Name",
     "channel": "Channel",
+    "channelSms": "SMS",
+    "channelEmail": "Email",
+    "channelWechat": "WeChat",
     "subject": "Email Subject",
     "content": "Template Content",
+    "contentPlaceholder": "Supports {{.variable}} placeholders",
     "variables": "Variables",
+    "variablesPlaceholder": "JSON format",
     "add": "Add Template",
     "edit": "Edit Template",
     "searchPlaceholder": "Code/Name"

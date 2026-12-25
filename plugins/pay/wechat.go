@@ -485,14 +485,6 @@ var wechatCertCache = struct {
 	failures: make(map[string]*wechatCertFailure),
 }
 
-// wechatCertCacheReset 清空证书缓存（测试换桩网关、或运维改凭据后强制重新下载）。
-func wechatCertCacheReset() {
-	wechatCertCache.mu.Lock()
-	defer wechatCertCache.mu.Unlock()
-	wechatCertCache.byMch = make(map[string]*wechatCertSet)
-	wechatCertCache.failures = make(map[string]*wechatCertFailure)
-}
-
 // certSetOf 取（必要时下载）商户号对应的平台证书集合；force=true 用于「序列号未命中」
 // 之后的一次性重下载。下载在锁内串行执行：这是有意的单飞（single-flight），
 // 避免轮换瞬间每个回调都去敲 /v3/certificates 被限流。
@@ -941,7 +933,6 @@ var (
 	wechatBillColRefAMT   = []string{"退款金额", "总金额（退款）"}
 	wechatBillColFee      = []string{"手续费金额", "服务费", "应结算手续费"}
 	wechatBillColState    = []string{"交易状态", "录制状态"}
-	wechatBillColRefState = []string{"退款状态"}
 )
 
 // parseWechatTradeBill 解压（微信账单是 gzip）并按表头列名解析交易行与退款行。
@@ -1059,7 +1050,7 @@ func wechatMaybeGunzip(b []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	// 解压后不再受 32MB 约束前，先按同量级设限，防 gzip 炸弹。
 	out, err := io.ReadAll(io.LimitReader(zr, wechatBillMaxBytes+1))
 	if err != nil {

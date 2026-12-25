@@ -78,6 +78,10 @@ This table is generated from source and grouped by module. Endpoints sharing a p
 | notice | `notice:create` | `POST /notices` |
 | notice | `notice:publish` | `POST /notices/:id/publish`<br>`POST /notices/:id/revoke` |
 | notice | `notice:update` | `PUT /notices/:id` |
+| notifytemplate | `notifytemplate:create` | `POST /notify-templates` |
+| notifytemplate | `notifytemplate:delete` | `DELETE /notify-templates/:id` |
+| notifytemplate | `notifytemplate:list` | `GET /notify-templates`<br>`GET /notify-templates/:id` |
+| notifytemplate | `notifytemplate:update` | `PUT /notify-templates/:id`<br>`PUT /notify-templates/:id/status` |
 | online | `online:forceLogout` | `DELETE /online-users/:id` |
 | online | `online:list` | `GET /online-users` |
 | openapi | `openapi:edit` | `DELETE /openapi/apps/:id`<br>`DELETE /openapi/webhooks/:id`<br>`POST /openapi/apps`<br>`POST /openapi/apps/:id/reset-secret`<br>`POST /openapi/deliveries/:id/retry`<br>`POST /openapi/webhooks`<br>`POST /openapi/webhooks/:id/reset-secret`<br>`POST /openapi/webhooks/:id/test`<br>`PUT /openapi/apps/:id`<br>`PUT /openapi/apps/:id/enabled`<br>`PUT /openapi/webhooks/:id`<br>`PUT /openapi/webhooks/:id/enabled` |

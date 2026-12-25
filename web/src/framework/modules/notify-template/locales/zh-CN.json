@@ -1,12 +1,18 @@
 {
   "notifyTemplate": {
     "menu": "通知模板",
+    "description": "管理各渠道的通知模板与变量占位符",
     "code": "模板编码",
     "name": "模板名称",
     "channel": "渠道",
+    "channelSms": "短信",
+    "channelEmail": "邮件",
+    "channelWechat": "微信",
     "subject": "邮件主题",
     "content": "模板内容",
+    "contentPlaceholder": "支持 {{.变量名}} 占位符",
     "variables": "变量说明",
+    "variablesPlaceholder": "JSON 格式",
     "add": "新增模板",
     "edit": "编辑模板",
     "searchPlaceholder": "编码/名称"

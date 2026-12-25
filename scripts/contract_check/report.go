@@ -37,6 +37,13 @@ func writeText(w io.Writer, rep *Report) {
 			fmt.Fprintf(w, "  [%s] %s  缺 %s 文案\n", e.Loc, e.Key, e.Lang)
 		}
 	}
+	// F 类：HTTP 响应里硬编码中文（应走 i18n key）。
+	fmt.Fprintf(w, "\nF) 响应文案硬编码中文: %d 项（扫描 Go 文件 %d 个）\n", len(rep.F), s.ZhScanned)
+	if len(rep.F) > 0 {
+		for _, f := range rep.F {
+			fmt.Fprintf(w, "  [%s] %s(\"%s\") 应改为 i18n key\n", f.Loc, f.Call, f.Text)
+		}
+	}
 	fmt.Fprintf(w, "\n无法静态解析的条目（需人工核对）: %d\n", len(rep.Unresolved))
 	us := append([]Unresolved{}, rep.Unresolved...)
 	sort.SliceStable(us, func(i, j int) bool {

@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/framework/ui/textarea'
 
 interface Template {
-  id: number
+  id: string
   code: string
   name: string
   channel: string
@@ -25,15 +25,15 @@ interface Template {
   variables: string
   status: number
   remark: string
-  created_at: string
+  createdAt: string
 }
 
-type FormValues = Omit<Template, 'id' | 'status' | 'created_at'>
+type FormValues = Omit<Template, 'id' | 'status' | 'createdAt'>
 const emptyForm: FormValues = { code: '', name: '', channel: 'sms', subject: '', content: '', variables: '', remark: '' }
 const CHANNELS = [
-  { value: 'sms', label: '短信' },
-  { value: 'email', label: '邮件' },
-  { value: 'wechat', label: '微信' },
+  { value: 'sms', labelKey: 'notifyTemplate.channelSms' },
+  { value: 'email', labelKey: 'notifyTemplate.channelEmail' },
+  { value: 'wechat', labelKey: 'notifyTemplate.channelWechat' },
 ]
 
 const QUERY_KEY = ['notify-templates'] as const
@@ -55,7 +55,7 @@ export default function NotifyTemplatePage() {
   })
 
   const save = useMutation({
-    mutationFn: ({ id, values }: { id?: number; values: FormValues }) =>
+    mutationFn: ({ id, values }: { id?: string; values: FormValues }) =>
       id ? api.put<null>(`/notify-templates/${id}`, values) : api.post<null>('/notify-templates', values),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: QUERY_KEY })
@@ -65,7 +65,7 @@ export default function NotifyTemplatePage() {
   })
 
   const remove = useMutation({
-    mutationFn: (id: number) => api.del<null>(`/notify-templates/${id}`),
+    mutationFn: (id: string) => api.del<null>(`/notify-templates/${id}`),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: QUERY_KEY })
       toast.success(t('common.deleteSuccess', { defaultValue: '删除成功' }))
@@ -73,7 +73,7 @@ export default function NotifyTemplatePage() {
   })
 
   const toggle = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: number }) => api.put<null>(`/notify-templates/${id}/status`, { status }),
+    mutationFn: ({ id, status }: { id: string; status: number }) => api.put<null>(`/notify-templates/${id}/status`, { status }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: QUERY_KEY })
     },
@@ -85,7 +85,7 @@ export default function NotifyTemplatePage() {
     {
       key: 'channel',
       title: t('notifyTemplate.channel', { defaultValue: '渠道' }),
-      render: (r) => CHANNELS.find((c) => c.value === r.channel)?.label ?? r.channel,
+      render: (r) => t(CHANNELS.find((c) => c.value === r.channel)?.labelKey ?? r.channel),
     },
     { key: 'subject', title: t('notifyTemplate.subject', { defaultValue: '主题' }), mobile: 'hidden' },
     {
@@ -97,7 +97,7 @@ export default function NotifyTemplatePage() {
         </Button>
       ),
     },
-    { key: 'created_at', title: t('common.createdAt', { defaultValue: '创建时间' }), mobile: 'hidden' },
+    { key: 'createdAt', title: t('common.createdAt', { defaultValue: '创建时间' }), mobile: 'hidden' },
     {
       key: 'actions',
       title: t('common.actions', { defaultValue: '操作' }),
@@ -158,7 +158,7 @@ export default function NotifyTemplatePage() {
           <SelectContent>
             <SelectItem value="all">{t('common.all', { defaultValue: '全部' })}</SelectItem>
             {CHANNELS.map((c) => (
-              <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+              <SelectItem key={c.value} value={c.value}>{t(c.labelKey)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -198,7 +198,7 @@ export default function NotifyTemplatePage() {
             <Select value={form.channel} onValueChange={(v) => set('channel', v)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                {CHANNELS.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                {CHANNELS.map((c) => <SelectItem key={c.value} value={c.value}>{t(c.labelKey)}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -208,11 +208,11 @@ export default function NotifyTemplatePage() {
           </div>
           <div className="space-y-1">
             <Label>{t('notifyTemplate.content', { defaultValue: '模板内容' })}</Label>
-            <Textarea rows={6} value={form.content} onChange={(e) => set('content', e.target.value)} placeholder="支持 {{.变量名}} 占位符" />
+            <Textarea rows={6} value={form.content} onChange={(e) => set('content', e.target.value)} placeholder={t('notifyTemplate.contentPlaceholder')} />
           </div>
           <div className="space-y-1">
             <Label>{t('notifyTemplate.variables', { defaultValue: '变量说明' })}</Label>
-            <Textarea rows={2} value={form.variables} onChange={(e) => set('variables', e.target.value)} placeholder="JSON 格式" />
+            <Textarea rows={2} value={form.variables} onChange={(e) => set('variables', e.target.value)} placeholder={t('notifyTemplate.variablesPlaceholder')} />
           </div>
           <div className="space-y-1">
             <Label>{t('common.remark', { defaultValue: '备注' })}</Label>
