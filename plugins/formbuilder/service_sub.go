@@ -247,4 +247,3 @@ func (s *Service) Users(ctx context.Context, keyword string) ([]UserOption, erro
 	}
 	return list, err
 }
-

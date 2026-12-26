@@ -878,4 +878,3 @@ func (h *handler) reorderProductCategories(c *gin.Context) {
 	}
 	respond(c, nil, h.svc.ReorderProductCategories(c.Request.Context(), f.Items))
 }
-

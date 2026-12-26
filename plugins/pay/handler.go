@@ -121,13 +121,13 @@ func (h *handler) createOrder(c *gin.Context) {
 func orderQueryFrom(c *gin.Context) OrderQuery {
 	sortField, desc := response.ParseSort(c)
 	return OrderQuery{
-		Keyword: c.Query("keyword"),
-		Status:  response.ParseList(c.Query("status"), response.MaxFilterValues),
-		Channel: response.ParseList(c.Query("channelCode"), response.MaxFilterValues),
-		SubjectID: c.Query("subjectId"),
-		BizType: response.ParseList(c.Query("bizType"), response.MaxFilterValues),
-		Scene:   response.ParseList(c.Query("scene"), response.MaxFilterValues),
-		FailReason: response.ParseList(c.Query("failReason"), response.MaxFilterValues),
+		Keyword:     c.Query("keyword"),
+		Status:      response.ParseList(c.Query("status"), response.MaxFilterValues),
+		Channel:     response.ParseList(c.Query("channelCode"), response.MaxFilterValues),
+		SubjectID:   c.Query("subjectId"),
+		BizType:     response.ParseList(c.Query("bizType"), response.MaxFilterValues),
+		Scene:       response.ParseList(c.Query("scene"), response.MaxFilterValues),
+		FailReason:  response.ParseList(c.Query("failReason"), response.MaxFilterValues),
 		CreatedFrom: c.Query("createdFrom"), CreatedTo: c.Query("createdTo"),
 		Sort: sortField, Desc: desc,
 	}

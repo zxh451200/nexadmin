@@ -55,10 +55,10 @@ type exportParams struct {
 func (p exportParams) query() listQuery {
 	// Status/DeptID/Gender 是逗号拼接的多值筛选串（与 query 参数同一契约）；旧在途任务的单值天然兼容。
 	return listQuery{
-		Keyword: p.Keyword,
-		Status:  response.ParseList(p.Status, response.MaxFilterValues),
-		DeptIDs: response.ParseFilterIDs(p.DeptID, response.MaxFilterValues),
-		Gender:  response.ParseList(p.Gender, response.MaxFilterValues),
+		Keyword:     p.Keyword,
+		Status:      response.ParseList(p.Status, response.MaxFilterValues),
+		DeptIDs:     response.ParseFilterIDs(p.DeptID, response.MaxFilterValues),
+		Gender:      response.ParseList(p.Gender, response.MaxFilterValues),
 		CreatedFrom: p.CreatedFrom, CreatedTo: p.CreatedTo,
 	}
 }
@@ -240,7 +240,7 @@ func (h *asyncHandler) create(c *gin.Context) {
 		Params: exportParams{
 			Keyword: q.Keyword, Status: strings.Join(q.Status, ","), DeptID: strings.Join(deptCSV, ","), Gender: strings.Join(q.Gender, ","),
 			CreatedFrom: q.CreatedFrom, CreatedTo: q.CreatedTo,
-			Format: format,
+			Format:  format,
 			ActorID: who.ID, Super: who.Super,
 		},
 	})

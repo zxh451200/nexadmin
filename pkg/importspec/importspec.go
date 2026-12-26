@@ -11,8 +11,8 @@ import (
 
 // Column 是导入模板的一列。json 标签必须小写：前端 ImportColumn 按 key/label/required/example 取值。
 type Column struct {
-	Key      string `json:"key"`      // 列标识(表头用 Label,数据行按 Key 映射)
-	Label    string `json:"label"`    // 模板表头(给用户看的名字)
+	Key      string   `json:"key"`      // 列标识(表头用 Label,数据行按 Key 映射)
+	Label    string   `json:"label"`    // 模板表头(给用户看的名字)
 	LabelKey string   `json:"-"`        // 可选 i18n key:有值时按请求语言取文案,Label 作兜底
 	Aliases  []string `json:"aliases"`  // 表头别名:外部系统导出的文件列名与本列不同也认(去空白后精确匹配)
 	Required bool     `json:"required"` // 缺失/空白即该行失败

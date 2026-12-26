@@ -1239,7 +1239,7 @@ func (s *Service) AssignNext(ctx context.Context, agentID, agentName string) (st
 }
 
 // Handoff 访客主动转人工：置「人工接管」标记（AI 停答）、发系统提示帧，并尝试按自动分配落人
-//（没有在线坐席或未开自动分配时排队，等坐席心跳领走或手动认领）。重复调用幂等。
+// （没有在线坐席或未开自动分配时排队，等坐席心跳领走或手动认领）。重复调用幂等。
 func (s *Service) Handoff(ctx context.Context, convNo string) (*Conversation, error) {
 	convNo = strings.TrimSpace(convNo)
 	var (

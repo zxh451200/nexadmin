@@ -255,11 +255,11 @@ func (s *Service) ListSiteOrders(ctx context.Context, q SiteOrderQuery) ([]SiteO
 	}
 	var rows []SiteOrder
 	if err := tx.Order(contentOrder(q.Sort, q.Desc, map[string]string{
-		"order_no":    "order_no",
+		"order_no":      "order_no",
 		"product_title": "product_title",
-		"status":      "status",
-		"amount_minor": "amount_minor",
-		"created_at":  "created_at",
+		"status":        "status",
+		"amount_minor":  "amount_minor",
+		"created_at":    "created_at",
 	}, "id DESC")).Offset((q.Page - 1) * q.PageSize).Limit(q.PageSize).Find(&rows).Error; err != nil {
 		return nil, 0, err
 	}

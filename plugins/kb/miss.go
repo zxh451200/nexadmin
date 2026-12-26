@@ -109,12 +109,12 @@ func (s *Service) ListMisses(ctx context.Context, q MissQuery) ([]Miss, int64, e
 	}
 	var rows []Miss
 	if err := db.Order(core.OrderBy(sortField, q.Desc, map[string]string{
-		"question":   "question",
-		"status":     "status",
-		"askCount":   "ask_count",
-		"ask_count":  "ask_count",
-		"lastAt":     "last_at",
-		"last_at":    "last_at",
+		"question":  "question",
+		"status":    "status",
+		"askCount":  "ask_count",
+		"ask_count": "ask_count",
+		"lastAt":    "last_at",
+		"last_at":   "last_at",
 	}, "ask_count")).Order("id DESC").
 		Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error; err != nil {
 		return nil, 0, err

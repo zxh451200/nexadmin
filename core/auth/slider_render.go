@@ -7,8 +7,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	mrand "math/rand"
 	"math"
+	mrand "math/rand"
 )
 
 // 滑块拼图的几何与出图。尺寸一律以“图片像素”为准：前端把落点换算回同一口径后才

@@ -24,14 +24,19 @@ import (
 	mrand "math/rand"
 	"sync"
 
-	"github.com/wenlng/go-captcha/v2/base/option"
-	"github.com/wenlng/go-captcha/v2/slide"
 	assets_v1_1 "github.com/wenlng/go-captcha-assets/bindata/images/image_1"
 	assets_v1_2 "github.com/wenlng/go-captcha-assets/bindata/images/image_2"
 	assets_v1_3 "github.com/wenlng/go-captcha-assets/bindata/images/image_3"
 	assets_v1_4 "github.com/wenlng/go-captcha-assets/bindata/images/image_4"
 	assets_v1_5 "github.com/wenlng/go-captcha-assets/bindata/images/image_5"
 	assets_v2_1 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_1"
+	assets_v2_10 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_10"
+	assets_v2_11 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_11"
+	assets_v2_12 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_12"
+	assets_v2_13 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_13"
+	assets_v2_14 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_14"
+	assets_v2_15 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_15"
+	assets_v2_16 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_16"
 	assets_v2_2 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_2"
 	assets_v2_3 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_3"
 	assets_v2_4 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_4"
@@ -40,18 +45,13 @@ import (
 	assets_v2_7 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_7"
 	assets_v2_8 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_8"
 	assets_v2_9 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_9"
-	assets_v2_10 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_10"
-	assets_v2_11 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_11"
-	assets_v2_12 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_12"
-	assets_v2_13 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_13"
-	assets_v2_14 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_14"
-	assets_v2_15 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_15"
-	assets_v2_16 "github.com/wenlng/go-captcha-assets/bindata/images/image_v2_16"
 	assets_tile_1 "github.com/wenlng/go-captcha-assets/bindata/tiles/tile_1"
 	assets_tile_2 "github.com/wenlng/go-captcha-assets/bindata/tiles/tile_2"
 	assets_tile_3 "github.com/wenlng/go-captcha-assets/bindata/tiles/tile_3"
 	assets_tile_4 "github.com/wenlng/go-captcha-assets/bindata/tiles/tile_4"
 	"github.com/wenlng/go-captcha-assets/helper"
+	"github.com/wenlng/go-captcha/v2/base/option"
+	"github.com/wenlng/go-captcha/v2/slide"
 )
 
 var (
@@ -195,7 +195,7 @@ func randPhotoTone() photoTone {
 		return photoTone{1, 1, 1, 0, 0, 0} // 熵源挂了就放弃扰动，出图不能因此失败
 	}
 	r := mrand.New(mrand.NewSource(int64(binary.BigEndian.Uint64(seed[:]))))
-	gain := func() float64 { return 0.88 + r.Float64()*0.24 }  // 0.88~1.12：肉眼几乎无感
+	gain := func() float64 { return 0.88 + r.Float64()*0.24 }    // 0.88~1.12：肉眼几乎无感
 	offset := func() float64 { return float64(r.Intn(25) - 12) } // ±12：同上
 	return photoTone{gain(), gain(), gain(), offset(), offset(), offset()}
 }

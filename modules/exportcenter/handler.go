@@ -148,7 +148,7 @@ func (h *handler) list(c *gin.Context) {
 		Types:    response.ParseList(c.Query("type"), response.MaxFilterValues),
 		Statuses: response.ParseList(c.Query("status"), response.MaxFilterValues),
 		Sort:     sortField, Desc: desc,
-		Page:     page, PageSize: size,
+		Page: page, PageSize: size,
 	}, all)
 	if err != nil {
 		h.fail(c, err)

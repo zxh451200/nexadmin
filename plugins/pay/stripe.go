@@ -144,14 +144,14 @@ func (p stripeProvider) Create(ctx context.Context, req PayRequest, cfg map[stri
 
 // stripeSession 是 Checkout Session 的最小应答。
 type stripeSession struct {
-	ID             string `json:"id"`
-	URL            string `json:"url"`
-	PaymentStatus  string `json:"payment_status"` // paid / unpaid / no_payment_required
-	Status         string `json:"status"`         // complete / open / expired
-	AmountTotal    int64  `json:"amount_total"`
-	PaymentIntent  string `json:"payment_intent"`
-	ClientReferenceID string `json:"client_reference_id"`
-	Metadata       map[string]string `json:"metadata"`
+	ID                string            `json:"id"`
+	URL               string            `json:"url"`
+	PaymentStatus     string            `json:"payment_status"` // paid / unpaid / no_payment_required
+	Status            string            `json:"status"`         // complete / open / expired
+	AmountTotal       int64             `json:"amount_total"`
+	PaymentIntent     string            `json:"payment_intent"`
+	ClientReferenceID string            `json:"client_reference_id"`
+	Metadata          map[string]string `json:"metadata"`
 }
 
 // sessionStatus 把会话状态折算成渠道结论：paid=已支付，expired=已关，其余未定。
@@ -232,8 +232,8 @@ func (p stripeProvider) Refund(ctx context.Context, req RefundRequest, cfg map[s
 // RefundQuery 主动查退款结果（回调丢失兜底）：按退款单 Stripe id 查状态。
 func (p stripeProvider) RefundQuery(ctx context.Context, req RefundQueryRequest, cfg map[string]string) (*ChannelStatus, error) {
 	var out struct {
-		Status     string `json:"status"`
-		Charge     string `json:"charge"`
+		Status        string `json:"status"`
+		Charge        string `json:"charge"`
 		FailureReason string `json:"failure_reason"`
 	}
 	if err := p.call(ctx, cfg, http.MethodGet, "/v1/refunds/"+url.PathEscape(req.RefundNo), nil, &out); err != nil {
@@ -331,9 +331,9 @@ func (p stripeProvider) VerifyCallback(in CallbackInput, cfg map[string]string) 
 		res.Paid = true
 	case "payment_intent.payment_failed":
 		var pi struct {
-			ID                string            `json:"id"`
-			Metadata          map[string]string `json:"metadata"`
-			LastPaymentError  struct {
+			ID               string            `json:"id"`
+			Metadata         map[string]string `json:"metadata"`
+			LastPaymentError struct {
 				Message string `json:"message"`
 			} `json:"last_payment_error"`
 		}
@@ -346,10 +346,10 @@ func (p stripeProvider) VerifyCallback(in CallbackInput, cfg map[string]string) 
 		res.Reason = pi.LastPaymentError.Message
 	case "charge.refunded", "charge.refund.updated":
 		var rf struct {
-			ID        string            `json:"id"`
-			Status    string            `json:"status"`
-			Amount    int64             `json:"amount"`
-			Metadata  map[string]string `json:"metadata"`
+			ID       string            `json:"id"`
+			Status   string            `json:"status"`
+			Amount   int64             `json:"amount"`
+			Metadata map[string]string `json:"metadata"`
 		}
 		if err := json.Unmarshal(ev.Data.Obj, &rf); err != nil {
 			return nil, response.BadRequest(errSignInvalid)

@@ -32,6 +32,7 @@ NexAdmin 框架母版：后端 Gin + GORM、前端 React + shadcn/ui，生产构
 go build ./... && go vet ./...
 go test ./...
 cd flowlite && go build ./... && go vet ./...
+gofmt -l core modules plugins pkg cmd internal flowlite   # 应无输出
 go run ./cmd/nexadmin i18n check --strict
 go run ./scripts/contract_check
 golangci-lint run ./... && (cd flowlite && golangci-lint run ./...)   # 配置 .golangci.yml
@@ -56,6 +57,8 @@ cd web && npm run typecheck && npm run lint
 | `go run ./cmd/nexadmin new/add module/upgrade/...` | 派生项目与脚手架 |
 | `go run ./cmd/nexadmin plugin list/install/pack/lint` | 插件管理 |
 | `sh scripts/build.sh` | 生产构建（嵌入前端） |
+| `sh scripts/start-dev.sh` | 一键构建并启动前后端（8080 + 5173） |
+| `sh scripts/check.sh` | 本地完整门禁（与 CI 对齐；`--skip-lint` 跳过 golangci-lint） |
 | `bin/nexadmin-server start/stop/status` | 后台启停 |
 
 ## 5. 文档索引

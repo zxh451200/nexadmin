@@ -8,8 +8,8 @@ import (
 
 	"gorm.io/gorm"
 
-	pkgrecbin "nexadmin/pkg/recbin"
 	"nexadmin/pkg/idgen"
+	pkgrecbin "nexadmin/pkg/recbin"
 )
 
 // 类型常量与映射全部别名到 pkg/recbin 的同一实例：这里改不了内容，改了也不会被 recycle 看到。

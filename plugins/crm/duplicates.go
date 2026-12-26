@@ -17,9 +17,9 @@ const maxDuplicateGroups = 50
 
 // DuplicateGroup 是一组疑似重复：同一身份证据下挂着多个客户。
 type DuplicateGroup struct {
-	Key       string     `json:"key"`   // phone | id_no | tax_no
-	Value     string     `json:"value"` // 命中的值（证件号原样，前端按权限脱敏展示）
-	Rows      []Customer `json:"customers"`
+	Key   string     `json:"key"`   // phone | id_no | tax_no
+	Value string     `json:"value"` // 命中的值（证件号原样，前端按权限脱敏展示）
+	Rows  []Customer `json:"customers"`
 }
 
 // ListDuplicates 找出疑似重复的分组。数据范围生效：受限账号只看到自己范围内的客户
@@ -30,8 +30,8 @@ func (s *Service) ListDuplicates(ctx context.Context, sc *datascope.Scope) ([]Du
 		// 先取「同值多客户」的键，再回查每组的成员行；两步都带数据范围
 		groupDB := func() *gorm.DB {
 			db := s.db.WithContext(ctx).Model(&Customer{}).
-				Select(spec.col+" AS k, COUNT(*) AS n").
-				Where(spec.col+" <> ''").
+				Select(spec.col + " AS k, COUNT(*) AS n").
+				Where(spec.col + " <> ''").
 				Group(spec.col).Having("COUNT(*) > 1")
 			if cond, args, limited := sc.UsernameCond("owner"); limited {
 				db = db.Where(cond, args...)

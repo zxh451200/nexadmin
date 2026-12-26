@@ -401,7 +401,7 @@ func trim(list []*Node, depth int) []*Node {
 }
 
 // Tree 返回前 level（1-4）级的完整树；level >= 4 时把街道/乡镇层挂到县级节点下
-//（见 streets.go：街道不进存储契约，只供选择与展示）。
+// （见 streets.go：街道不进存储契约，只供选择与展示）。
 func Tree(level int) ([]*Node, error) {
 	snap := current()
 	if snap == nil {

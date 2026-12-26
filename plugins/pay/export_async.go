@@ -55,13 +55,13 @@ type orderExportParams struct {
 // query 把任务参数还原成列表查询：多值按 CSV 解析，与 orderQueryFrom 同一契约。
 func (p orderExportParams) query() OrderQuery {
 	return OrderQuery{
-		Keyword:    p.Keyword,
-		Status:     response.ParseList(p.Status, response.MaxFilterValues),
-		Channel:    response.ParseList(p.Channel, response.MaxFilterValues),
-		SubjectID:  p.SubjectID,
-		BizType:    response.ParseList(p.BizType, response.MaxFilterValues),
-		Scene:      response.ParseList(p.Scene, response.MaxFilterValues),
-		FailReason: response.ParseList(p.FailReason, response.MaxFilterValues),
+		Keyword:     p.Keyword,
+		Status:      response.ParseList(p.Status, response.MaxFilterValues),
+		Channel:     response.ParseList(p.Channel, response.MaxFilterValues),
+		SubjectID:   p.SubjectID,
+		BizType:     response.ParseList(p.BizType, response.MaxFilterValues),
+		Scene:       response.ParseList(p.Scene, response.MaxFilterValues),
+		FailReason:  response.ParseList(p.FailReason, response.MaxFilterValues),
 		CreatedFrom: p.CreatedFrom, CreatedTo: p.CreatedTo,
 		Sort: p.Sort, Desc: p.Desc,
 	}
@@ -134,7 +134,7 @@ func (h *handler) exportOrdersAsync(c *gin.Context) {
 		Params: orderExportParams{
 			Keyword: q.Keyword, Status: strings.Join(q.Status, ","), Channel: strings.Join(q.Channel, ","),
 			SubjectID: q.SubjectID, BizType: strings.Join(q.BizType, ","), Scene: strings.Join(q.Scene, ","),
-			FailReason: strings.Join(q.FailReason, ","),
+			FailReason:  strings.Join(q.FailReason, ","),
 			CreatedFrom: q.CreatedFrom, CreatedTo: q.CreatedTo,
 			Sort: q.Sort, Desc: q.Desc,
 			ActorID: owner,

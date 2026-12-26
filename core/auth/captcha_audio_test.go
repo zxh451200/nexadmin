@@ -111,14 +111,14 @@ func TestCaptchaAudioDeterminismAndJitter(t *testing.T) {
 // 语言映射：前缀归一（zh-CN→zh）；未打包语言回落英文且不报错。
 func TestCaptchaAudioLanguageFallback(t *testing.T) {
 	for lang, want := range map[string]string{
-		"zh":     "zh",
-		"zh-CN":  "zh",
-		"EN-us":  "en",
-		"pt-BR":  "en", // 未打包语言 → 回落英文（打包口径只有 zh/en）
-		"ja-JP":  "en",
-		"fr":     "en",
-		"":       "en",
-		"ko-KR":  "en",
+		"zh":    "zh",
+		"zh-CN": "zh",
+		"EN-us": "en",
+		"pt-BR": "en", // 未打包语言 → 回落英文（打包口径只有 zh/en）
+		"ja-JP": "en",
+		"fr":    "en",
+		"":      "en",
+		"ko-KR": "en",
 	} {
 		if got := audioLang(lang); got != want {
 			t.Errorf("audioLang(%q) = %q，要 %q", lang, got, want)

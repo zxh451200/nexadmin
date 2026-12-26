@@ -112,7 +112,7 @@ func (c Config) EmbedEndpointKey() string {
 }
 
 // EmbedReady 表示向量化可用：已启用、EmbedModel 非空，且生效地址合法、密钥可满足
-//（独立地址必须有它自己的 Key，或地址在本机 / 内网允许无 Key——与对话的 Ready 同一规则）。
+// （独立地址必须有它自己的 Key，或地址在本机 / 内网允许无 Key——与对话的 Ready 同一规则）。
 func (c Config) EmbedReady() bool {
 	if !c.Enabled || strings.TrimSpace(c.EmbedModel) == "" {
 		return false

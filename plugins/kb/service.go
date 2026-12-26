@@ -274,9 +274,9 @@ func stripOverlap(prev, cur string, overlap int) string {
 
 // Hit 是一条检索命中。
 type Hit struct {
-	DocumentID string  `json:"documentId"`
-	Title      string  `json:"title"`
-	Excerpt    string  `json:"excerpt"`
+	DocumentID string `json:"documentId"`
+	Title      string `json:"title"`
+	Excerpt    string `json:"excerpt"`
 	// Score 是向量余弦相似度（阈值调参看的就是它）。
 	Score float64 `json:"score"`
 	// Match 说明这一条凭什么命中：keyword = 字面关键词兜底（向量分低于阈值，但查询词
@@ -657,7 +657,7 @@ func roundScore(v float64) float64 { return math.Round(v*1000) / 1000 }
 // StaleModel 非空时按「需要重新向量化」筛选（status=failed，或向量模型与当前配置不一致）——
 // 这个派生态原先由前端在整表上过滤，分页后必须落到 SQL，否则只在当前页里筛。
 type DocumentQuery struct {
-	Status     string
+	Status string
 	// Queued 筛选排队+处理中的文档（异步入库中间态，不是一个真实 status 值）。
 	Queued     bool
 	StaleModel string

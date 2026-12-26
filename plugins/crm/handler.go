@@ -146,12 +146,12 @@ func (h *handler) listCustomers(c *gin.Context) {
 func customerQueryFrom(c *gin.Context, sc *datascope.Scope) CustomerQuery {
 	sortField, desc := response.ParseSort(c)
 	return CustomerQuery{
-		Keyword: c.Query("keyword"),
-		Type:    response.ParseList(c.Query("type"), response.MaxFilterValues),
-		Status:  response.ParseList(c.Query("status"), response.MaxFilterValues),
-		Source:  response.ParseList(c.Query("source"), response.MaxFilterValues),
-		Level:   response.ParseList(c.Query("level"), response.MaxFilterValues),
-		Tag:     response.ParseList(c.Query("tag"), response.MaxFilterValues),
+		Keyword:     c.Query("keyword"),
+		Type:        response.ParseList(c.Query("type"), response.MaxFilterValues),
+		Status:      response.ParseList(c.Query("status"), response.MaxFilterValues),
+		Source:      response.ParseList(c.Query("source"), response.MaxFilterValues),
+		Level:       response.ParseList(c.Query("level"), response.MaxFilterValues),
+		Tag:         response.ParseList(c.Query("tag"), response.MaxFilterValues),
 		CreatedFrom: c.Query("createdFrom"), CreatedTo: c.Query("createdTo"),
 		// 排序参数与全站同一套约定（response.ParseSort）：?sort=<字段>&desc=true|false
 		Sort: sortField, Desc: desc,

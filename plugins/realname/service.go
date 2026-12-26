@@ -248,8 +248,8 @@ func (s *Service) record(ctx context.Context, row *Verification) error {
 type ListQuery struct {
 	Keyword string
 	// Status 逗号拼接多值（?status=valid,invalid），空 = 不限；取值仍按 StatusSet 校验。
-	Status  []string
-	Scope   *datascope.Scope
+	Status []string
+	Scope  *datascope.Scope
 	// Latest 为真时同一号码只展示最近一次结论（默认），重复提交折叠成一行。
 	Latest bool
 	// From/To 是核验时间窗（created_at，左闭右开）；零值 = 不限。

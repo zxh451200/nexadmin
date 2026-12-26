@@ -81,7 +81,7 @@ func (s *Service) ListFaqs(ctx context.Context, q FaqQuery) ([]Faq, int64, error
 }
 
 // PublicFaqs 公开页只取启用的，渲染 FAQ 板块。按分类、sort 排序：
-// 未分类（category=''）排在最前，其余按分类名排序，同组内按 sort——模板据此插入分组标题。
+// 未分类（category=”）排在最前，其余按分类名排序，同组内按 sort——模板据此插入分组标题。
 // 非默认语言只返回真正录过译文的条目：FAQ 是营销内容，宁可少几条也不要把中文问答
 // 摆到英文站上；默认语言仍展示全部（含未翻译的原文）。
 func (s *Service) PublicFaqs(ctx context.Context, lang string) []Faq {

@@ -24,16 +24,16 @@ import (
 )
 
 const (
-	ingestWorkers       = 2
-	ingestPollInterval  = 2 * time.Second
-	staleIngestAfter    = 10 * time.Minute
-	errTextNoEmbed      = "Embedding 模型未配置"
-	errTextEmbedFailed  = "向量化服务调用失败，可点重试"
-	errTextWriteFailed  = "写入知识库失败，可点重试"
-	errTextInactive     = "知识库插件未启用"
-	errTextGeneric      = "入库失败，可点重试"
-	errTextEmptySource  = "文档没有可用内容"
-	errTextEmptyChunks  = "切分后没有可用知识块"
+	ingestWorkers      = 2
+	ingestPollInterval = 2 * time.Second
+	staleIngestAfter   = 10 * time.Minute
+	errTextNoEmbed     = "Embedding 模型未配置"
+	errTextEmbedFailed = "向量化服务调用失败，可点重试"
+	errTextWriteFailed = "写入知识库失败，可点重试"
+	errTextInactive    = "知识库插件未启用"
+	errTextGeneric     = "入库失败，可点重试"
+	errTextEmptySource = "文档没有可用内容"
+	errTextEmptyChunks = "切分后没有可用知识块"
 )
 
 type ingestQueue struct {
@@ -286,7 +286,7 @@ func (s *Service) Enqueue(ctx context.Context, in IngestInput) (*Document, error
 		Status: StatusPending, Stage: "排队中", ChunkCount: 0,
 		Model: model, Fingerprint: fp,
 		SourceText: sql.NullString{String: text, Valid: true},
-		CreatedAt: now, UpdatedAt: now,
+		CreatedAt:  now, UpdatedAt: now,
 	}
 	doc.ID = id
 	if err := s.db.WithContext(ctx).Create(&doc).Error; err != nil {

@@ -102,7 +102,7 @@ func (s *service) ExportJob(ctx context.Context, j *job.Job, report job.Report) 
 			if err := sh.WriteRow(r.Name, r.Code, scopeText[r.DataScope], r.Sort, status, builtin, r.Remark, r.CreatedAt); err != nil {
 				return err
 			}
-			report((i + 1) * 100 / max(len(rows), 1), fmt.Sprintf("已导出 %d / %d 行", i+1, len(rows)))
+			report((i+1)*100/max(len(rows), 1), fmt.Sprintf("已导出 %d / %d 行", i+1, len(rows)))
 		}
 		return closeFn()
 	})

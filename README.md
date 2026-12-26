@@ -61,6 +61,15 @@ npm --prefix web run dev                   # 前端（默认连真后端）
 
 打开 `http://localhost:5173/admin/`。默认 `.env.development` 为 `VITE_MOCK=false` 直连真实后端与数据库；纯前端页面开发可用 `npm --prefix web run dev:mock` 开启假数据，生产构建强制关闭 mock。`nexadmin new` 默认带 `totp` 安全基线，不需要时加 `--without-totp`；其他插件按需安装。
 
+也可以不手动分两个终端，直接一键构建并启动前后端（8080 + 5173，`Ctrl-C` 一起停）：
+
+```bash
+sh scripts/start-dev.sh            # Linux / macOS；macOS 也可双击 scripts/start-dev.command
+scripts\start-dev.bat              # Windows
+```
+
+提交前可在项目根目录运行完整本地门禁（与 CI 对齐）：`sh scripts/check.sh`（Windows 用 `scripts\check.bat`）。
+
 ## 文档索引
 
 | 文档 | 内容 |

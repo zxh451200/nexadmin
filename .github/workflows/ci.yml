@@ -53,6 +53,14 @@ jobs:
           go-version: 1.27.3
       - name: Guard private issuer tooling out of repo
         run: test ! -e nexadmin-vendor
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l core modules plugins pkg cmd internal flowlite)
+          if [ -n "$unformatted" ]; then
+            echo "以下 Go 文件未格式化："
+            echo "$unformatted"
+            exit 1
+          fi
       - name: Build and vet selected packages
         env:
           SELECTED_PACKAGES: ${{ needs.changes.outputs.packages }}

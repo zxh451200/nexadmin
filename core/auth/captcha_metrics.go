@@ -28,9 +28,9 @@ var (
 	captchaEscalations [2]atomic.Uint64                // 升级触发：0=滑块（软阈值） 1=点选（硬阈值）
 )
 
-func captchaIssue(kind int)    { captchaIssued[kind].Add(1) }
-func captchaPass(kind int)     { captchaVerifyPass[kind].Add(1) }
-func captchaFail(kind int)     { captchaVerifyFail[kind].Add(1) }
+func captchaIssue(kind int) { captchaIssued[kind].Add(1) }
+func captchaPass(kind int)  { captchaVerifyPass[kind].Add(1) }
+func captchaFail(kind int)  { captchaVerifyFail[kind].Add(1) }
 func captchaEscalate(hard bool) {
 	if hard {
 		captchaEscalations[1].Add(1)
