@@ -19,7 +19,7 @@ NexAdmin 框架母版：后端 Gin + GORM、前端 React + shadcn/ui，生产构
 2. 新能力优先做成扩展点而不是硬编码：能通过 `core.Deps`、Option、注册接口暴露的，不要让调用方改核心文件。
 3. **迁移只增不改**：`migrations/framework/` 已执行的 SQL 永不修改，结构变更写新编号文件（mysql/mariadb/postgres 三份同步）。
 4. 内置表前缀 `sys_`，插件表 `plg_<id>_`，业务表 `biz_`；权限码 `模块:动作`。
-5. 文案一律走 i18n：前端 `web/src/locales/{zh-CN,en-US}.json` 双份同步；后端错误 key 写 `core/i18n/locales/<lang>.yaml`（项目自定义覆盖才写 `config/locales/<lang>.yaml`）。进 HTTP 响应的文案必须用 key，校验详情作为参数时用 `i18n.NewDetail(key, args...)` 传 error 本身（不要传 `err.Error()`）；CLI/日志中文允许保留。`go run ./scripts/contract_check` 的 F 类会拦截响应里的中文字面量。
+5. 文案一律走 i18n：前端文案写在页面自己目录下的 `locales/{zh-CN,en-US}.json`（框架公共包在 `web/src/framework/locales/`；`web/src/locales/` 是派生项目放业务页面文案的用户区，母版里没有这个目录），两种语言同步；后端错误 key 写 `core/i18n/locales/<lang>.yaml`（项目自定义覆盖才写 `config/locales/<lang>.yaml`）。进 HTTP 响应的文案必须用 key，校验详情作为参数时用 `i18n.NewDetail(key, args...)` 传 error 本身（不要传 `err.Error()`）；CLI/日志中文允许保留。`go run ./scripts/contract_check` 的 F 类会拦截响应里的中文字面量。
 6. 前端只用语义 token 与 framework 组件（DataTable/FormLayout/ResponsiveDialog 等），移动优先，逻辑方向类（ms-/me-/ps-/pe-）。弹窗统一走 `ResponsiveDialog`：实体新建/编辑/配置表单一律 `side="right"` 且字段用 `FormGrid` 单列纵向（默认 `cols={1}`，不要显式写 2/3 或裸 `grid-cols-2`）；确认框、只读详情、选择器、登录/账号安全短流程保持默认居中。手机端两种形态都走底部抽屉。
 7. `plugins/website`（官网）与 `plugins/` 其他插件同样受以上约束；官网文档区渲染 `docs/*.md`（含 `docs/en/` 译文），改文档重新构建即更新。
 8. 临时验证代码写到仓库外（如 `D:\tmp`），不要在仓库根建 `scratch_*` 包：Go 把仓库里每个目录都当包编译，一条在途的 scratch 会让所有会话的 `go build ./...` / `go test ./...` 一起红（2026-10-31 实见过 `scratch_ticketcheck/`）。

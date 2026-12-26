@@ -54,7 +54,7 @@
 | `job` | 异步任务（导出中心等）：注册 handler、提交、进度 | `job.Register("x.y", h)`；`job.Default().Submit(ctx, ...)` | `job/` |
 | `notify` | 统一通知（站内/邮件/短信/机器人），nil 安全 | `d.Notify.Send(...)`（`d.Notify` 可能为 nil） | `notify/` |
 | `storage` | 本地 / S3 存储、tus 断点续传 | 文件模块已封装；直接用较少 | `storage/` |
-| `i18n` | 后端文案（config/locales/*.yaml，key 缺失原样返回） | `response.BadRequest("biz.key")` 的 key 写在这里 | `i18n/` |
+| `i18n` | 后端文案（`core/i18n/locales/*.yaml`；项目自己的覆盖才写 `config/locales/*.yaml`。key 缺失原样返回） | `response.BadRequest("biz.key")` 的 key 写在这里 | `i18n/` |
 | `response` | 统一响应体 `OK/Page/Fail` 与业务错误 | `response.OK(c, data)`、`response.BadRequest("biz.title_empty")` | `response/` |
 | `seed` | 出厂数据：按业务键"不存在才插入"，升级不覆盖 | 模块实现 `setup.Seeder`，写菜单/字典/参数种子 | `seed/seed.go` |
 | `ai` | OpenAI 兼容网关：filter/translate/write + 租户配额 | `POST /ai/*`（前端入口在公告表单） | `ai/` |

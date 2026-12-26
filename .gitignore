@@ -44,6 +44,7 @@ playwright-report/
 
 # 本地 AI 会话产物（记忆日志、截图对照图），不入库
 .workbuddy/
+.workbuddy-ai/
 
 # JetBrains IDE 配置
 .idea/
