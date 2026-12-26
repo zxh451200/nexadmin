@@ -27,7 +27,7 @@ import {
   type CrmOpportunityForm,
   type OpportunityQuery,
 } from './api'
-import { TypeBadge } from './CustomersTab'
+import { TypeBadge } from './TypeBadge'
 import { formatMoney, formatTime, stageVariant } from './format'
 
 const MINE = '__mine'
