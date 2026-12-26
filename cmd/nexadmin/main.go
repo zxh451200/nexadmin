@@ -69,7 +69,24 @@ const usage = `用法:
   nexadmin release check [--strict]
   nexadmin release pack [--out <路径.zip>] [--force]`
 
+// run 是命令行入口。-h / --help / help 是求助不是错误：用法打到 out 并返回 nil。
 func run(args []string, out io.Writer) error {
+	if isHelp(args) {
+		_, err := fmt.Fprintln(out, usage)
+		return err
+	}
+	err := dispatch(args, out)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil // 子命令的 -h：参数说明已由 newFlags 打到标准输出
+	}
+	return err
+}
+
+func isHelp(args []string) bool {
+	return len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help")
+}
+
+func dispatch(args []string, out io.Writer) error {
 	if len(args) >= 1 && args[0] == "release" {
 		return cmdRelease(args[1:], out)
 	}
@@ -87,6 +104,10 @@ func run(args []string, out io.Writer) error {
 	}
 	if len(args) < 2 || args[0] != "plugin" {
 		return errors.New(usage)
+	}
+	if isHelp(args[1:]) { // nexadmin plugin -h：子命令没有单独的说明，还是这一份用法
+		_, err := fmt.Fprintln(out, usage)
+		return err
 	}
 	cmd, rest := args[1], args[2:]
 	switch cmd {
@@ -116,9 +137,16 @@ func run(args []string, out io.Writer) error {
 	return errors.New(usage)
 }
 
+// newFlags 建子命令的参数集。解析错误不在这里打印，统一由 main 报"错误:"；
+// 唯独 -h / --help 要把参数说明打到标准输出（run 把 flag.ErrHelp 当作正常返回）。
 func newFlags(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stdout, "nexadmin %s 接受的参数：\n", name)
+		fs.SetOutput(os.Stdout)
+		fs.PrintDefaults()
+	}
 	return fs
 }
 
