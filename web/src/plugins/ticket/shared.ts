@@ -3,6 +3,7 @@ import {
   type SLASetting,
   type TicketActivity,
   type TicketFieldType,
+  type TicketGroup,
   type TicketPriority,
   type TicketReply,
 } from './api'
@@ -78,6 +79,10 @@ export const emptyGroupForm = {
   slaCode: '',
   userIds: [] as string[],
 }
+
+// 停用组里可能还有存量工单：筛选保留并标注；转组只列启用的，当前所在的停用组除外。
+export const groupLabel = (g: TicketGroup, t: (k: string) => string) =>
+  g.enabled ? g.name : `${g.name} · ${t('plugin_ticket.groups.disabled')}`
 
 export const ANY = '__any'
 

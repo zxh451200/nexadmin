@@ -4,13 +4,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  GitMerge,
-  Link2,
   ListChecks,
   Plus,
   Settings2,
   SlidersHorizontal,
-  Trash2,
   Timer,
   Users,
   X,
@@ -20,24 +17,17 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
-import { PlatformNotice } from '@/framework/components/PlatformNotice'
-import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { BatchBar } from '@/framework/components/table/BatchBar'
 import { useIsMobile } from '@/framework/hooks/use-mobile'
 import { usePageActive } from '@/framework/hooks/use-page-active'
 import { useAsyncJob } from '@/framework/hooks/use-async-job'
 import { useWs } from '@/framework/hooks/useWs'
-import { DatePicker } from '@/framework/components/DatePicker'
 import { EmptyState } from '@/framework/components/EmptyState'
 import { ListErrorBanner } from '@/framework/components/ListErrorBanner'
 import { useInvalidateMenuBadges } from '@/framework/layout/menuBadge'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
-import { BusinessHoursFields } from '@/framework/components/BusinessHoursFields'
-import { RequiredMark } from '@/framework/components/RequiredMark'
-import { RemoteSelect } from '@/framework/components/RemoteSelect'
 import { LiveStatusBadge } from '@/framework/components/LiveStatusBadge'
-import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { Badge } from '@/framework/ui/badge'
 import { Skeleton } from '@/framework/ui/skeleton'
@@ -53,87 +43,43 @@ import {
 import { Input } from '@/framework/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/framework/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/framework/ui/tabs'
-import { Textarea } from '@/framework/ui/textarea'
 import { cn } from '@/lib/utils'
 import {
   createTicketExportJob,
-  useAddLink,
-  useAssignGroup,
   useAssignTicket,
-  useBizTypes,
   useBulkTickets,
   useCannedReplies,
-  useCreateCanned,
-  useCreateGroup,
-  useCreateRule,
-  useCreateTicket,
   useDeleteAttachment,
-  useDeleteCanned,
-  useDeleteField,
-  useDeleteGroup,
-  useDeleteRule,
-  useDeleteSLAPolicy,
   useDeleteTicket,
   useGroups,
-  useLinkCandidates,
-  useMergeCandidates,
-  useMergeTicket,
   useRemoveLink,
   useReplies,
   useReplyTicket,
-  useRules,
-  useSLA,
-  useSLAPolicies,
-  useSaveField,
-  useSaveSLA,
-  useSaveSLAPolicy,
-  useSetCustomValues,
-  useSetGroupMembers,
   useSetTicketStatus,
-  useSetTicketTags,
   useTicketFeed,
   useTicketFields,
   useTicketLinks,
   useTicketStream,
   useTicketTags,
   useTickets,
-  useUpdateCanned,
-  useUpdateGroup,
-  useUpdateRule,
   useUploadAttachment,
-  type CannedReply,
-  type SLASetting,
   type Ticket,
   type TicketAttachment,
-  type TicketField,
-  type TicketFieldType,
-  type TicketGroup,
-  type TicketPriority,
   type TicketQueryParams,
-  type TicketRule,
 } from './api'
-import { statusVariant } from './format'
-import {
-  ALL,
-  PAGE_SIZE,
-  STATUSES,
-  PRIORITIES,
-  SORT_KEYS,
-  type AssigneeFilter,
-  emptyCreateForm,
-  defaultSLA,
-  cloneSLA,
-  minutesToHours,
-  hoursToMinutes,
-  emptyGroupForm,
-  ANY,
-  NONE,
-  FIELD_TYPES,
-  emptyFieldForm,
-  emptyRuleForm,
-} from './shared'
-import { TagMultiSelect } from './TagMultiSelect'
-import { FieldInputs, Field } from './TicketFormFields'
+import { ALL, PAGE_SIZE, STATUSES, PRIORITIES, SORT_KEYS, type AssigneeFilter, groupLabel } from './shared'
+import { AssignDialog } from './AssignDialog'
+import { CannedRepliesDialog } from './CannedRepliesDialog'
+import { CreateTicketDialog } from './CreateTicketDialog'
+import { CustomValuesDialog } from './CustomValuesDialog'
+import { FieldsDialog } from './FieldsDialog'
+import { GroupsDialog } from './GroupsDialog'
+import { LinkDialog } from './LinkDialog'
+import { MergeDialog } from './MergeDialog'
+import { MoveGroupDialog } from './MoveGroupDialog'
+import { RulesDialog } from './RulesDialog'
+import { SlaDialog } from './SlaDialog'
+import { TagDialog } from './TagDialog'
 import { TicketListItem } from './TicketListItem'
 import { TicketSettingsDialog } from './TicketSettingsDialog'
 import { TicketStatsPanel } from './TicketStatsPanel'
@@ -141,9 +87,6 @@ import { TicketThread } from './TicketThread'
 
 export default function TicketPage() {
   const { t } = useTranslation()
-  // 字段/分组/规则/SLA/快捷回复这几张表没有 tenant_id，后端写入口只认平台调用方；
-  // 这里把写按钮置灰并给一行说明，读与队列操作照常。
-  const { isPlatform } = usePermission()
   const confirm = useConfirm()
   const { start: startExportJob } = useAsyncJob()
   const [params, setParams] = useSearchParams()
@@ -174,41 +117,22 @@ export default function TicketPage() {
   const [selectedNo, setSelectedNo] = useState<string | undefined>()
   const [checked, setChecked] = useState<string[]>([])
 
+  // 各弹窗的表单状态跟着弹窗组件走（同目录的 *Dialog.tsx）；页面只记哪个弹窗开着、对哪张工单开。
   const [createOpen, setCreateOpen] = useState(false)
-  const [createForm, setCreateForm] = useState(emptyCreateForm)
   const [cannedOpen, setCannedOpen] = useState(false)
-  const [cannedForm, setCannedForm] = useState<{ id?: string; title: string; content: string }>({ title: '', content: '' })
   const [assignTarget, setAssignTarget] = useState<Ticket | null>(null)
-  const [assignUserId, setAssignUserId] = useState('')
   const [slaOpen, setSlaOpen] = useState(false)
-  const [slaForm, setSlaForm] = useState<SLASetting>(defaultSLA)
   const [groupOpen, setGroupOpen] = useState(false)
-  const [groupForm, setGroupForm] = useState(emptyGroupForm)
-  const [groupMemberOptions, setGroupMemberOptions] = useState<{ value: string; label: string }[]>([])
   const [moveTarget, setMoveTarget] = useState<Ticket | null>(null)
-  const [moveGroupId, setMoveGroupId] = useState('0')
   const [ruleOpen, setRuleOpen] = useState(false)
-  const [ruleForm, setRuleForm] = useState(emptyRuleForm)
-  const [tagOpen, setTagOpen] = useState(false)
   const [tagTarget, setTagTarget] = useState<Ticket | null>(null)
-  const [tagDraft, setTagDraft] = useState('')
   const [exporting, setExporting] = useState(false)
   // 合并：只选未完结的主单；关联：可选任何状态的单。两个入口都在详情头部按钮组里。
   const [mergeOpen, setMergeOpen] = useState(false)
-  const [mergeKeyword, setMergeKeyword] = useState('')
-  const [mergeChoice, setMergeChoice] = useState('')
   const [linkOpen, setLinkOpen] = useState(false)
-  const [linkKeyword, setLinkKeyword] = useState('')
-  const [linkChoice, setLinkChoice] = useState('')
   // 自定义字段：定义管理 + 建单时填值 + 详情里改值。
   const [fieldsOpen, setFieldsOpen] = useState(false)
-  const [fieldForm, setFieldForm] = useState(emptyFieldForm)
-  const [createCustom, setCreateCustom] = useState<Record<string, unknown>>({})
   const [valuesTarget, setValuesTarget] = useState<Ticket | null>(null)
-  const [valuesDraft, setValuesDraft] = useState<Record<string, unknown>>({})
-  // SLA 对话框当前是在「新建一套策略」还是「改已有的一套」：编码只在新建时可填，
-  // 改已有策略的编码等于另起一套、留下孤儿。
-  const [policyNew, setPolicyNew] = useState(false)
   // 通知设置（客户邮件开关 / 门户地址）。
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -279,43 +203,16 @@ export default function TicketPage() {
   const reply = useReplyTicket()
   const setStatusMut = useSetTicketStatus()
   const assign = useAssignTicket()
-  const createTicket = useCreateTicket()
   const bulk = useBulkTickets()
   const canned = useCannedReplies()
-  const createCanned = useCreateCanned()
-  const updateCanned = useUpdateCanned()
-  const deleteCanned = useDeleteCanned()
-  const slaQuery = useSLA()
-  const saveSLA = useSaveSLA()
   const groups = useGroups()
-  const createGroup = useCreateGroup()
-  const updateGroup = useUpdateGroup()
-  const deleteGroup = useDeleteGroup()
-  const setGroupMembers = useSetGroupMembers()
-  const assignGroupMut = useAssignGroup()
-  const rules = useRules()
-  const bizTypes = useBizTypes()
-  const createRule = useCreateRule()
-  const updateRule = useUpdateRule()
-  const deleteRule = useDeleteRule()
   const uploadAttachmentMut = useUploadAttachment()
   const deleteAttachmentMut = useDeleteAttachment()
   const allTags = useTicketTags()
-  const setTagsMut = useSetTicketTags()
   const fields = useTicketFields()
-  const saveFieldMut = useSaveField()
-  const deleteFieldMut = useDeleteField()
-  const setValuesMut = useSetCustomValues()
-  const slaPolicies = useSLAPolicies()
-  const savePolicyMut = useSaveSLAPolicy()
-  const deletePolicyMut = useDeleteSLAPolicy()
   const links = useTicketLinks(selectedNo)
-  const mergeMut = useMergeTicket()
-  const addLinkMut = useAddLink()
   const removeLinkMut = useRemoveLink()
   const deleteTicketMut = useDeleteTicket()
-  const mergeCandidates = useMergeCandidates(mergeKeyword.trim(), mergeOpen)
-  const linkCandidates = useLinkCandidates(linkKeyword.trim(), linkOpen)
 
   // 实时推送（WS）与菜单徽标：命中帧即刷对应查询，8s/3s 轮询保留作 WS 不可用时的兜底。
   const queryClient = useQueryClient()
@@ -397,25 +294,6 @@ export default function TicketPage() {
     }
   }
 
-  const openAssign = (ticket: Ticket) => {
-    setAssignTarget(ticket)
-    setAssignUserId('')
-  }
-
-  const submitAssign = async () => {
-    if (!assignTarget || !assignUserId) return
-    try {
-      // assigneeId 保持字符串：雪花 ID 过 Number() 会丢精度（改派给错误的人）
-      await assign.mutateAsync({ ticketNo: assignTarget.ticketNo, assigneeId: assignUserId, assigneeName: '' })
-      toast.success(t('common.operateSuccess'))
-      invalidateBadges()
-      setAssignTarget(null)
-      setAssignUserId('')
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
   const runBulk = async (input: { action: 'assign' | 'status' | 'priority'; status?: string; priority?: string }) => {
     if (!checked.length) return
     try {
@@ -433,183 +311,9 @@ export default function TicketPage() {
     await runBulk({ action: 'status', status: 'closed' })
   }
 
-  const openCreate = () => {
-    setCreateForm(emptyCreateForm)
-    setCreateCustom({})
-    setCreateOpen(true)
-  }
-
-  const submitCreate = async () => {
-    if (!createForm.title.trim() || !createForm.content.trim()) {
-      toast.error(t('plugin_ticket.create.required'))
-      return
-    }
-    // 空着的字段不提交：后端把「没填」和「填了空串」当成两件事（必填项会因此报错）。
-    const customValues = Object.fromEntries(
-      Object.entries(createCustom).filter(([, v]) => v !== '' && v !== undefined && v !== null),
-    )
-    try {
-      const created = await createTicket.mutateAsync({
-        title: createForm.title.trim(),
-        content: createForm.content.trim(),
-        priority: createForm.priority,
-        reporterName: createForm.reporterName.trim() || undefined,
-        reporterId: createForm.reporterId.trim() || undefined,
-        reporterEmail: createForm.reporterEmail.trim() || undefined,
-        bizType: createForm.bizType.trim() || undefined,
-        bizNo: createForm.bizNo.trim() || undefined,
-        customValues: Object.keys(customValues).length ? customValues : undefined,
-      })
-      toast.success(t('common.operateSuccess'))
-      invalidateBadges()
-      setCreateOpen(false)
-      selectTicket(created.ticketNo)
-    } catch (e) {
-      // 必填缺失、类型不符都由后端按请求语言给句子，前端不重造措辞。
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
   const enabledFields = (fields.data ?? []).filter((f) => f.enabled)
 
-  const openFields = () => {
-    setFieldForm(emptyFieldForm)
-    setFieldsOpen(true)
-  }
-
-  const editField = (row: TicketField) => {
-    setFieldForm({
-      id: row.id,
-      code: row.code,
-      label: row.label,
-      type: row.type,
-      optionsText: row.options.join(', '),
-      required: row.required,
-      enabled: row.enabled,
-      sort: row.sort,
-    })
-  }
-
-  const submitField = async () => {
-    if (!fieldForm.code.trim() || !fieldForm.label.trim()) {
-      toast.error(t('plugin_ticket.fields.requiredError'))
-      return
-    }
-    const options = [...new Set(fieldForm.optionsText.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean))]
-    if (fieldForm.type === 'select' && options.length === 0) {
-      toast.error(t('plugin_ticket.fields.optionsRequired'))
-      return
-    }
-    try {
-      await saveFieldMut.mutateAsync({
-        id: fieldForm.id,
-        code: fieldForm.code.trim(),
-        label: fieldForm.label.trim(),
-        type: fieldForm.type,
-        options: fieldForm.type === 'select' ? options : [],
-        required: fieldForm.required,
-        enabled: fieldForm.enabled,
-        sort: fieldForm.sort,
-      })
-      setFieldForm(emptyFieldForm)
-      toast.success(t('common.operateSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const removeField = async (row: TicketField) => {
-    if (!row.id) return
-    if (!(await confirm({ description: t('plugin_ticket.fields.deleteConfirm', { label: row.label }) }))) return
-    try {
-      await deleteFieldMut.mutateAsync(row.id)
-      if (fieldForm.id === row.id) setFieldForm(emptyFieldForm)
-      toast.success(t('common.operateSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const openValues = (tk: Ticket) => {
-    setValuesDraft({ ...(tk.customValues ?? {}) })
-    setValuesTarget(tk)
-  }
-
-  const submitValues = async () => {
-    if (!valuesTarget) return
-    // 清空的项发 null：后端的合并语义里 null 才是「删掉这个字段」。
-    const patch = Object.fromEntries(
-      Object.entries(valuesDraft).map(([code, v]) => [code, v === '' || v === undefined ? null : v]),
-    )
-    try {
-      await setValuesMut.mutateAsync({ ticketNo: valuesTarget.ticketNo, values: patch })
-      setValuesTarget(null)
-      toast.success(t('common.operateSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const editCanned = (row: CannedReply) => {
-    setCannedForm({ id: row.id, title: row.title, content: row.content })
-  }
-
-  const saveCanned = async () => {
-    if (!cannedForm.title.trim() || !cannedForm.content.trim()) return
-    try {
-      if (cannedForm.id) {
-        await updateCanned.mutateAsync({ id: cannedForm.id, title: cannedForm.title.trim(), content: cannedForm.content.trim() })
-      } else {
-        await createCanned.mutateAsync({ title: cannedForm.title.trim(), content: cannedForm.content.trim() })
-      }
-      setCannedForm({ title: '', content: '' })
-      toast.success(t('common.operateSuccess'))
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
-  const removeCanned = async (row: CannedReply) => {
-    if (!(await confirm({ description: t('plugin_ticket.canned.deleteConfirm', { title: row.title }) }))) return
-    try {
-      await deleteCanned.mutateAsync(row.id)
-      if (cannedForm.id === row.id) setCannedForm({ title: '', content: '' })
-      toast.success(t('common.operateSuccess'))
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
   const filtered = Boolean(statusFilter || priorityFilter || appliedKeyword || overdueOnly || assigneeFilter !== 'all' || groupFilter !== '0' || tagFilter !== '0')
-
-  const openTags = (tk: Ticket) => {
-    setTagTarget(tk)
-    setTagDraft((tk.tags ?? []).join(', '))
-    setTagOpen(true)
-  }
-
-  const toggleTagSuggestion = (tag: string) => {
-    const current = tagDraft.split(/[,，]/).map((x) => x.trim()).filter(Boolean)
-    setTagDraft(
-      current.includes(tag) ? current.filter((x) => x !== tag).join(', ') : [...current, tag].join(', '),
-    )
-  }
-
-  const submitTags = async () => {
-    if (!tagTarget) return
-    const tags = [...new Set(tagDraft.split(/[,，]/).map((x) => x.trim()).filter(Boolean))]
-    if (tags.length > 10 || tags.some((x) => [...x].length > 20)) {
-      toast.error(t('plugin_ticket.tags.invalid'))
-      return
-    }
-    try {
-      await setTagsMut.mutateAsync({ ticketNo: tagTarget.ticketNo, tags })
-      toast.success(t('common.operateSuccess'))
-      setTagOpen(false)
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
 
   const uploadAtt = async (file: File, internal: boolean) => {
     if (!selectedNo) return
@@ -630,52 +334,6 @@ export default function TicketPage() {
     } catch (e) {
       // 配额与删除失败都由后端按请求语言给句子（含「当前 N / 上限 M」），前端不重造措辞。
       toast.error(e instanceof Error && e.message ? e.message : t('plugin_ticket.attachments.deleteFailed'))
-    }
-  }
-
-  // ---- 合并与关联 ----
-  // 失败原因（自合并、已合并、目标已结束、成环、重复/超上限/不存在）后端已按请求语言给整句，
-  // 这里只显示 e.message，不再拼一套自己的措辞。
-  const openMerge = () => {
-    setMergeKeyword('')
-    setMergeChoice('')
-    setMergeOpen(true)
-  }
-
-  const submitMerge = async () => {
-    if (!selectedNo || !mergeChoice) return
-    const ok = await confirm({
-      title: t('plugin_ticket.merge.confirmTitle'),
-      description: t('plugin_ticket.merge.confirm', { source: selectedNo, target: mergeChoice }),
-      confirmText: t('plugin_ticket.merge.confirmButton'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      const res = await mergeMut.mutateAsync({ ticketNo: selectedNo, intoNo: mergeChoice })
-      toast.success(t('plugin_ticket.merge.done', { no: res.target, count: res.mergedCount }))
-      setMergeOpen(false)
-      // 合并痕迹要看的是主单：直接切过去，省得人去列表里找
-      selectTicket(res.target)
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('plugin_ticket.merge.failed'))
-    }
-  }
-
-  const openLink = () => {
-    setLinkKeyword('')
-    setLinkChoice('')
-    setLinkOpen(true)
-  }
-
-  const submitLink = async () => {
-    if (!selectedNo || !linkChoice) return
-    try {
-      await addLinkMut.mutateAsync({ ticketNo: selectedNo, otherNo: linkChoice })
-      toast.success(t('plugin_ticket.link.done', { no: linkChoice }))
-      setLinkOpen(false)
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('plugin_ticket.link.failed'))
     }
   }
 
@@ -704,256 +362,6 @@ export default function TicketPage() {
     }
   }
 
-  const openSLA = () => {
-    setSlaForm(cloneSLA(slaQuery.data ?? defaultSLA))
-    setPolicyNew(false)
-    setSlaOpen(true)
-  }
-
-  // 切到哪一套策略就把哪一套装进表单；列表里没有的那套（刚删掉）回落默认。
-  const pickPolicy = (code: string) => {
-    const row = (slaPolicies.data ?? []).find((p) => (p.code ?? '') === code)
-    setSlaForm(cloneSLA(row ?? slaQuery.data ?? defaultSLA))
-    setPolicyNew(false)
-  }
-
-  const newPolicy = () => {
-    setSlaForm({ ...cloneSLA(slaQuery.data ?? defaultSLA), code: '', label: '', holidays: [] })
-    setPolicyNew(true)
-  }
-
-  const removePolicy = async (code: string) => {
-    if (!(await confirm({ description: t('plugin_ticket.sla.deletePolicyConfirm', { code }) }))) return
-    try {
-      await deletePolicyMut.mutateAsync(code)
-      pickPolicy('')
-      toast.success(t('common.operateSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const addHoliday = () => setSlaForm((f) => ({ ...f, holidays: [...(f.holidays ?? []), ''] }))
-  const setHoliday = (i: number, v: string) =>
-    setSlaForm((f) => ({ ...f, holidays: (f.holidays ?? []).map((h, k) => (k === i ? v : h)) }))
-  const removeHoliday = (i: number) =>
-    setSlaForm((f) => ({ ...f, holidays: (f.holidays ?? []).filter((_, k) => k !== i) }))
-
-  const setTarget = (p: TicketPriority, field: 'firstMinutes' | 'resolutionMinutes', minutes: number) => {
-    setSlaForm((f) => ({
-      ...f,
-      targets: { ...f.targets, [p]: { ...(f.targets[p] ?? defaultSLA.targets[p]), [field]: minutes } },
-    }))
-  }
-
-  const submitSLA = async () => {
-    if (!slaForm.workdays.length || slaForm.endMinute <= slaForm.startMinute) {
-      toast.error(t('plugin_ticket.sla.invalid'))
-      return
-    }
-    const code = (slaForm.code ?? '').trim()
-    if (code && !/^[a-z0-9_-]{1,32}$/.test(code)) {
-      toast.error(t('plugin_ticket.sla.codeInvalid'))
-      return
-    }
-    const days = (slaForm.holidays ?? []).map((h) => h.trim()).filter(Boolean)
-    if (days.some((h) => !/^\d{4}-\d{2}-\d{2}$/.test(h))) {
-      toast.error(t('plugin_ticket.sla.holidayInvalid'))
-      return
-    }
-    const payload: SLASetting = { ...slaForm, code, label: (slaForm.label ?? '').trim(), holidays: [...new Set(days)].sort() }
-    try {
-      // 有编码就是命名策略（POST /sla/policy）；空编码仍是整份默认策略（PUT /sla）。
-      if (payload.code) await savePolicyMut.mutateAsync(payload)
-      else await saveSLA.mutateAsync(payload)
-      toast.success(t('common.operateSuccess'))
-      setSlaOpen(false)
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const openGroups = () => {
-    setGroupForm(emptyGroupForm)
-    setGroupMemberOptions([])
-    setGroupOpen(true)
-  }
-
-  const editGroup = (g: TicketGroup) => {
-    setGroupForm({
-      id: g.id,
-      name: g.name,
-      description: g.description,
-      autoAssign: g.autoAssign,
-      enabled: g.enabled,
-      sort: g.sort,
-      slaCode: g.slaCode ?? '',
-      userIds: (g.members ?? []).map((m) => m.userId),
-    })
-    // 组员回显用接口返回的姓名，避免不在用户列表首页的成员显示成数字 ID
-    setGroupMemberOptions((g.members ?? []).map((m) => ({ value: m.userId, label: m.userName || m.userId })))
-  }
-
-  const submitGroup = async () => {
-    if (!groupForm.name.trim()) {
-      toast.error(t('plugin_ticket.groups.invalid'))
-      return
-    }
-    try {
-      const input = {
-        name: groupForm.name.trim(),
-        description: groupForm.description.trim(),
-        autoAssign: groupForm.autoAssign,
-        enabled: groupForm.enabled,
-        sort: groupForm.sort,
-        slaCode: groupForm.slaCode,
-      }
-      const saved = groupForm.id
-        ? await updateGroup.mutateAsync({ id: groupForm.id, ...input })
-        : await createGroup.mutateAsync(input)
-      await setGroupMembers.mutateAsync({ id: saved.id, userIds: groupForm.userIds })
-      setGroupForm(emptyGroupForm)
-      setGroupMemberOptions([])
-      toast.success(t('common.operateSuccess'))
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
-  const removeGroup = async (g: TicketGroup) => {
-    if (!(await confirm({ description: t('plugin_ticket.groups.deleteConfirm', { name: g.name }) }))) return
-    try {
-      await deleteGroup.mutateAsync(g.id)
-      if (groupForm.id === g.id) {
-        setGroupForm(emptyGroupForm)
-        setGroupMemberOptions([])
-      }
-      toast.success(t('common.operateSuccess'))
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
-  const openMove = (tk: Ticket) => {
-    setMoveTarget(tk)
-    setMoveGroupId(tk.groupId && tk.groupId !== '0' ? tk.groupId : '0')
-  }
-
-  const submitMove = async () => {
-    if (!moveTarget) return
-    // 没换组就直接关窗：所在组已停用时下拉会保留该组，避免提交后被后端拒绝
-    if (moveGroupId === (moveTarget.groupId && moveTarget.groupId !== '0' ? moveTarget.groupId : '0')) {
-      setMoveTarget(null)
-      return
-    }
-    try {
-      await assignGroupMut.mutateAsync({ ticketNo: moveTarget.ticketNo, groupId: moveGroupId })
-      toast.success(t('common.operateSuccess'))
-      setMoveTarget(null)
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
-  const openRules = () => {
-    setRuleForm(emptyRuleForm)
-    setRuleOpen(true)
-  }
-
-  const editRule = (r: TicketRule) => {
-    setRuleForm({
-      id: r.id,
-      name: r.name,
-      enabled: r.enabled,
-      sort: r.sort,
-      matchPriority: r.matchPriority,
-      matchBizType: r.matchBizType,
-      matchKeyword: r.matchKeyword,
-      matchTags: [...(r.matchTags ?? [])],
-      setPriority: r.setPriority,
-      setGroupId: r.setGroupId && r.setGroupId !== '0' ? r.setGroupId : '0',
-      note: r.note,
-      addTags: [...(r.addTags ?? [])],
-    })
-  }
-
-  /** 与后端 normalizeTags 同一口径：不含逗号、每个 ≤20 字、总量 ≤10；不合规则当场拦住 */
-  const tagsValid = (tags: string[]) =>
-    tags.length <= 10 && tags.every((tag) => tag.trim() && !tag.includes(',') && [...tag.trim()].length <= 20)
-
-  const submitRule = async () => {
-    // addTags 也是动作：只打标的规则同样合法（与后端 normalize 一致）
-    const hasAction =
-      Boolean(ruleForm.setPriority || (ruleForm.setGroupId && ruleForm.setGroupId !== '0') || ruleForm.note.trim()) ||
-      ruleForm.addTags.length > 0
-    if (!ruleForm.name.trim() || !hasAction) {
-      toast.error(t('plugin_ticket.rules.invalid'))
-      return
-    }
-    if (!tagsValid(ruleForm.matchTags) || !tagsValid(ruleForm.addTags)) {
-      toast.error(t('plugin_ticket.tags.invalid'))
-      return
-    }
-    try {
-      const input = {
-        name: ruleForm.name.trim(),
-        enabled: ruleForm.enabled,
-        sort: ruleForm.sort,
-        matchPriority: ruleForm.matchPriority,
-        matchBizType: ruleForm.matchBizType.trim(),
-        matchKeyword: ruleForm.matchKeyword.trim(),
-        matchTags: ruleForm.matchTags,
-        setPriority: ruleForm.setPriority,
-        // 群组 ID 是雪花，保持字符串；空串 = 不改派分组
-        setGroupId: ruleForm.setGroupId ? String(ruleForm.setGroupId) : '',
-        note: ruleForm.note.trim(),
-        addTags: ruleForm.addTags,
-      }
-      if (ruleForm.id) await updateRule.mutateAsync({ id: ruleForm.id, ...input })
-      else await createRule.mutateAsync(input)
-      setRuleForm(emptyRuleForm)
-      toast.success(t('common.operateSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('common.operateFailed'))
-    }
-  }
-
-  const removeRule = async (r: TicketRule) => {
-    if (!(await confirm({ description: t('plugin_ticket.rules.deleteConfirm', { name: r.name }) }))) return
-    try {
-      await deleteRule.mutateAsync(r.id)
-      if (ruleForm.id === r.id) setRuleForm(emptyRuleForm)
-      toast.success(t('common.operateSuccess'))
-    } catch {
-      toast.error(t('common.operateFailed'))
-    }
-  }
-
-  const ruleSummary = (r: TicketRule): string => {
-    const condition = [
-      r.matchPriority ? t(`plugin_ticket.priority.${r.matchPriority}`) : t('plugin_ticket.rules.any'),
-      r.matchBizType || '-',
-      r.matchKeyword || '-',
-      // 标签条件是 AND，摘要里把「全部命中」写出来，别让人猜
-      r.matchTags?.length ? `${t('plugin_ticket.rules.matchTags')}: ${r.matchTags.map((x) => `#${x}`).join(' + ')}` : '-',
-    ].join(' · ')
-    const action = [
-      r.setPriority ? t(`plugin_ticket.priority.${r.setPriority}`) : '',
-      r.setGroupId && r.setGroupId !== '0'
-        ? (groups.data?.find((g) => g.id === r.setGroupId)?.name ?? `#${r.setGroupId}`)
-        : '',
-      r.note,
-      r.addTags?.length ? `${t('plugin_ticket.rules.addTags')}: ${r.addTags.map((x) => `#${x}`).join(' ')}` : '',
-    ]
-      .filter(Boolean)
-      .join(' / ')
-    return `${condition} → ${action}`
-  }
-
-  // 停用组里可能还有存量工单：筛选保留并标注；转组只列启用的，当前所在的停用组除外。
-  const groupLabel = (g: TicketGroup) =>
-    g.enabled ? g.name : `${g.name} · ${t('plugin_ticket.groups.disabled')}`
-
   // 下拉收进弹出面板后，屏上要仍看得出「筛了什么、怎么取消」：生效条件一枚 chip，点一下就撤掉该条件。
   // 状态不列 chip：状态段选页签常驻可见，再挂一枚「状态 xx」是同一个信号说两遍。
   const activeFilters: { key: string; label: string; value?: string; clear: () => void }[] = []
@@ -978,7 +386,7 @@ export default function TicketPage() {
     activeFilters.push({
       key: 'group',
       label: t('plugin_ticket.groups.label'),
-      value: g ? groupLabel(g) : groupFilter,
+      value: g ? groupLabel(g, t) : groupFilter,
       clear: () => setGroupFilter('0'),
     })
   }
@@ -1003,10 +411,6 @@ export default function TicketPage() {
     setOverdueOnly(false)
   }
 
-  // 业务类型填错只会静默不命中，所以把已有值摆出来点选；仍允许输入新的类型
-  const ruleBizTypeHints = (bizTypes.data ?? []).filter((v) => v && v !== ruleForm.matchBizType).slice(0, 6)
-  const ruleBizTypePlaceholder = ruleBizTypeHints[0] ?? ''
-
   return (
     <PageContainer>
       <PageHeader
@@ -1015,7 +419,7 @@ export default function TicketPage() {
         actions={
           <>
             <Can perm="ticket:create">
-              <Button onClick={openCreate}>
+              <Button onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
                 {t('plugin_ticket.create.title')}
               </Button>
@@ -1034,19 +438,19 @@ export default function TicketPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-40">
-                  <DropdownMenuItem onSelect={openRules}>
+                  <DropdownMenuItem onSelect={() => setRuleOpen(true)}>
                     <Zap aria-hidden="true" />
                     {t('plugin_ticket.rules.title')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={openGroups}>
+                  <DropdownMenuItem onSelect={() => setGroupOpen(true)}>
                     <Users aria-hidden="true" />
                     {t('plugin_ticket.groups.title')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={openFields}>
+                  <DropdownMenuItem onSelect={() => setFieldsOpen(true)}>
                     <ListChecks aria-hidden="true" />
                     {t('plugin_ticket.fields.title')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={openSLA}>
+                  <DropdownMenuItem onSelect={() => setSlaOpen(true)}>
                     <Timer aria-hidden="true" />
                     {t('plugin_ticket.sla.title')}
                   </DropdownMenuItem>
@@ -1168,7 +572,7 @@ export default function TicketPage() {
                       onChange={setGroupFilter}
                       options={[
                         { value: '0', label: t('plugin_ticket.all') },
-                        ...(groups.data ?? []).map((g) => ({ value: g.id, label: groupLabel(g) })),
+                        ...(groups.data ?? []).map((g) => ({ value: g.id, label: groupLabel(g, t) })),
                       ]}
                     />
                     <SimpleSelect
@@ -1360,11 +764,11 @@ export default function TicketPage() {
               onSend={onSend}
               onSetStatus={onChangeStatus}
               onClaim={claim}
-              onOpenAssign={openAssign}
-              onOpenMove={openMove}
-              onEditTags={openTags}
+              onOpenAssign={(tk) => setAssignTarget(tk)}
+              onOpenMove={(tk) => setMoveTarget(tk)}
+              onEditTags={(tk) => setTagTarget(tk)}
               fields={enabledFields}
-              onEditValues={openValues}
+              onEditValues={(tk) => setValuesTarget(tk)}
               canned={canned.data ?? []}
               onManageCanned={() => setCannedOpen(true)}
               attachments={replies.data?.attachments ?? []}
@@ -1374,8 +778,8 @@ export default function TicketPage() {
               onDeleteAttachment={removeAtt}
               uploading={uploadAttachmentMut.isPending}
               links={links.data}
-              onOpenMerge={openMerge}
-              onOpenLink={openLink}
+              onOpenMerge={() => setMergeOpen(true)}
+              onOpenLink={() => setLinkOpen(true)}
               onUnlink={(otherNo) => void removeLink(otherNo)}
               onOpenTicket={(no) => selectTicket(no)}
               onDelete={(tk) => removeTicket(tk)}
@@ -1388,1060 +792,33 @@ export default function TicketPage() {
         </TabsContent>
       </Tabs>
 
-      {/* 转派：候选人来自用户列表接口（需要 user:list），负责人姓名由后端补全 */}
-      <ResponsiveDialog
-        open={Boolean(assignTarget)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAssignTarget(null)
-            setAssignUserId('')
-          }
-        }}
-        title={t('plugin_ticket.transfer.title')}
-        description={t('plugin_ticket.transfer.description')}
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setAssignTarget(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={!assignUserId || assign.isPending} onClick={() => void submitAssign()}>
-              {t('plugin_ticket.transfer.confirm')}
-            </Button>
-          </>
-        }
-      >
-        <RemoteSelect
-          url="/users"
-          labelKey="nickname"
-          value={assignUserId}
-          onChange={(v) => setAssignUserId(Array.isArray(v) ? (v[0] ?? '') : v)}
-          placeholder={t('plugin_ticket.transfer.placeholder')}
-          initialOptions={
-            assignTarget && assignTarget.assigneeName
-              ? [{ value: assignTarget.assigneeId, label: assignTarget.assigneeName }]
-              : undefined
-          }
-        />
-      </ResponsiveDialog>
+      <AssignDialog ticket={assignTarget} onClose={() => setAssignTarget(null)} />
 
-      {/* 代客建单 */}
-      <ResponsiveDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        title={t('plugin_ticket.create.title')}
-        description={t('plugin_ticket.create.description')}
-        size="md"
-        side="right"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={createTicket.isPending} onClick={() => void submitCreate()}>
-              {t('plugin_ticket.create.submit')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Field label={t('plugin_ticket.create.titleField')} required>
-            <Input
-              value={createForm.title}
-              onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))}
-              maxLength={200}
-            />
-          </Field>
-          <Field label={t('plugin_ticket.create.contentField')} required>
-            <Textarea
-              rows={4}
-              value={createForm.content}
-              onChange={(e) => setCreateForm((f) => ({ ...f, content: e.target.value }))}
-              maxLength={2000}
-            />
-          </Field>
-          <div className="grid grid-cols-1 gap-3">
-            <Field label={t('plugin_ticket.fields.priority')}>
-              <SimpleSelect
-                value={createForm.priority}
-                onChange={(v) => setCreateForm((f) => ({ ...f, priority: v as TicketPriority }))}
-                options={PRIORITIES.map((p) => ({ value: p, label: t(`plugin_ticket.priority.${p}`) }))}
-                aria-label={t('plugin_ticket.fields.priority')}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.create.reporterName')}>
-              <Input
-                value={createForm.reporterName}
-                placeholder={t('plugin_ticket.create.reporterNamePlaceholder')}
-                onChange={(e) => setCreateForm((f) => ({ ...f, reporterName: e.target.value }))}
-                maxLength={64}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.create.reporterId')}>
-              <Input
-                value={createForm.reporterId}
-                placeholder={t('plugin_ticket.create.reporterIdPlaceholder')}
-                onChange={(e) => setCreateForm((f) => ({ ...f, reporterId: e.target.value }))}
-                maxLength={64}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.create.reporterEmail')}>
-              <Input
-                type="email"
-                value={createForm.reporterEmail}
-                placeholder="name@example.com"
-                onChange={(e) => setCreateForm((f) => ({ ...f, reporterEmail: e.target.value }))}
-                maxLength={128}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.create.bizType')}>
-              <Input
-                value={createForm.bizType}
-                onChange={(e) => setCreateForm((f) => ({ ...f, bizType: e.target.value }))}
-                maxLength={32}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.create.bizNo')}>
-              <Input
-                value={createForm.bizNo}
-                onChange={(e) => setCreateForm((f) => ({ ...f, bizNo: e.target.value }))}
-                maxLength={64}
-              />
-            </Field>
-          </div>
-          {/* 自定义字段：管理员定义的附加信息，建单时一并填；必填与类型由后端把关。 */}
-          {enabledFields.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3">
-              <FieldInputs
-                defs={enabledFields}
-                values={createCustom}
-                onChange={(code, v) => setCreateCustom((c) => ({ ...c, [code]: v }))}
-              />
-            </div>
-          ) : null}
-        </div>
-      </ResponsiveDialog>
+      <CreateTicketDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={selectTicket} />
 
       {/* 通知设置：客户邮件开关 + 客服门户地址（邮件里「查看工单」的链接前缀）。 */}
       {settingsOpen ? <TicketSettingsDialog onOpenChange={setSettingsOpen} /> : null}
 
-      {/* 自定义字段定义：加字段不动表结构，值统一存在工单的 custom_values 里。 */}
-      <ResponsiveDialog side="right"
-        open={fieldsOpen}
-        onOpenChange={setFieldsOpen}
-        title={t('plugin_ticket.fields.title')}
-        description={t('plugin_ticket.fields.description')}
-        size="lg"
-        footer={
-          <Button variant="outline" onClick={() => setFieldsOpen(false)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          <PlatformNotice />
-          {(fields.data ?? []).length === 0 ? (
-            <EmptyState title={t('plugin_ticket.fields.empty')} className="py-6" />
-          ) : (
-            <div className="divide-y">
-              {(fields.data ?? []).map((f) => (
-                <div key={f.id ?? f.code} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className={cn('font-medium', !f.enabled && 'text-muted-foreground')}>{f.label}</span>
-                  <span className="font-mono text-xs text-muted-foreground">{f.code}</span>
-                  <Badge variant="secondary">{t(`plugin_ticket.fields.types.${f.type}`)}</Badge>
-                  {f.required ? <Badge variant="outline">{t('plugin_ticket.fields.required')}</Badge> : null}
-                  {!f.enabled ? <Badge variant="outline">{t('plugin_ticket.fields.disabled')}</Badge> : null}
-                  {f.options.length > 0 ? (
-                    <span className="text-xs text-muted-foreground">{f.options.join(' / ')}</span>
-                  ) : null}
-                  <span className="ms-auto flex items-center gap-1">
-                    <Button variant="ghost" size="sm" disabled={!isPlatform} onClick={() => editField(f)}>
-                      {t('common.edit')}
-                    </Button>
-                    <Button variant="ghost" size="sm" disabled={!isPlatform} onClick={() => void removeField(f)} aria-label={t('common.delete')}>
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+      <FieldsDialog open={fieldsOpen} onOpenChange={setFieldsOpen} />
 
-          <div className="grid grid-cols-1 gap-3">
-            <Field label={t('plugin_ticket.fields.code')} required>
-              <Input
-                value={fieldForm.code}
-                onChange={(e) => setFieldForm((f) => ({ ...f, code: e.target.value }))}
-                maxLength={32}
-                disabled={!!fieldForm.id}
-                placeholder="order_channel"
-              />
-            </Field>
-            <Field label={t('plugin_ticket.fields.label')} required>
-              <Input value={fieldForm.label} onChange={(e) => setFieldForm((f) => ({ ...f, label: e.target.value }))} maxLength={64} />
-            </Field>
-            <Field label={t('plugin_ticket.fields.type')}>
-              <SimpleSelect
-                aria-label={t('plugin_ticket.fields.type')}
-                value={fieldForm.type}
-                onChange={(v) => setFieldForm((f) => ({ ...f, type: v as TicketFieldType }))}
-                options={FIELD_TYPES.map((tp) => ({ value: tp, label: t(`plugin_ticket.fields.types.${tp}`) }))}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.fields.sort')}>
-              <Input
-                type="number"
-                min={0}
-                value={String(fieldForm.sort)}
-                onChange={(e) => setFieldForm((f) => ({ ...f, sort: Math.max(0, Number(e.target.value) || 0) }))}
-              />
-            </Field>
-          </div>
-          {fieldForm.type === 'select' ? (
-            <Field label={t('plugin_ticket.fields.options')} required>
-              <Input
-                value={fieldForm.optionsText}
-                onChange={(e) => setFieldForm((f) => ({ ...f, optionsText: e.target.value }))}
-                placeholder={t('plugin_ticket.fields.optionsPlaceholder')}
-              />
-            </Field>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-1.5 text-sm">
-              <Checkbox
-                checked={fieldForm.required}
-                onCheckedChange={(v) => setFieldForm((f) => ({ ...f, required: v === true }))}
-              />
-              {t('plugin_ticket.fields.required')}
-            </label>
-            <label className="flex items-center gap-1.5 text-sm">
-              <Checkbox
-                checked={fieldForm.enabled}
-                onCheckedChange={(v) => setFieldForm((f) => ({ ...f, enabled: v === true }))}
-              />
-              {t('plugin_ticket.fields.enabled')}
-            </label>
-            <Button size="sm" disabled={!isPlatform || saveFieldMut.isPending} onClick={() => void submitField()}>
-              {fieldForm.id ? t('common.save') : t('plugin_ticket.fields.add')}
-            </Button>
-            {fieldForm.id ? (
-              <Button size="sm" variant="ghost" onClick={() => setFieldForm(emptyFieldForm)}>
-                {t('common.cancel')}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </ResponsiveDialog>
+      <CustomValuesDialog ticket={valuesTarget} onClose={() => setValuesTarget(null)} />
 
-      {/* 改附加字段：清空某项再保存就是删掉它（后端的合并语义里 null 才是删除）。 */}
-      <ResponsiveDialog side="right"
-        open={!!valuesTarget}
-        onOpenChange={(o) => {
-          if (!o) setValuesTarget(null)
-        }}
-        title={t('plugin_ticket.fields.editValues')}
-        description={t('plugin_ticket.fields.editValuesFor', { no: valuesTarget?.ticketNo ?? '' })}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setValuesTarget(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={setValuesMut.isPending} onClick={() => void submitValues()}>
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid grid-cols-1 gap-3">
-          <FieldInputs
-            defs={enabledFields}
-            values={valuesDraft}
-            onChange={(code, v) => setValuesDraft((d) => ({ ...d, [code]: v }))}
-          />
-        </div>
-      </ResponsiveDialog>
+      <CannedRepliesDialog open={cannedOpen} onOpenChange={setCannedOpen} />
 
-      {/* 快捷回复管理 */}
-      <ResponsiveDialog side="right"
-        open={cannedOpen}
-        onOpenChange={setCannedOpen}
-        title={t('plugin_ticket.canned.manage')}
-        size="lg"
-        footer={
-          <Button variant="outline" onClick={() => setCannedOpen(false)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          <PlatformNotice />
-          <div className="space-y-2">
-            {canned.data?.length ? (
-              canned.data.map((row) => (
-                <div key={row.id} className="flex items-start gap-2 rounded-md border p-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{row.title}</p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{row.content}</p>
-                  </div>
-                  <Button variant="ghost" size="sm" disabled={!isPlatform} onClick={() => editCanned(row)}>
-                    {t('common.edit')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('common.delete')}
-                    className="text-destructive"
-                    disabled={!isPlatform}
-                    onClick={() => void removeCanned(row)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('plugin_ticket.canned.empty')}</p>
-            )}
-          </div>
-          <div className="space-y-2 rounded-md bg-muted/50 p-3">
-            <Field label={t('plugin_ticket.canned.title')} required>
-              <Input
-                value={cannedForm.title}
-                placeholder={t('plugin_ticket.canned.titlePlaceholder')}
-                onChange={(e) => setCannedForm((f) => ({ ...f, title: e.target.value }))}
-                maxLength={100}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.canned.content')} required>
-              <Textarea
-                rows={3}
-                value={cannedForm.content}
-                placeholder={t('plugin_ticket.canned.contentPlaceholder')}
-                onChange={(e) => setCannedForm((f) => ({ ...f, content: e.target.value }))}
-                maxLength={2000}
-              />
-            </Field>
-            <div className="flex justify-end gap-2">
-              {cannedForm.id ? (
-                <Button variant="ghost" onClick={() => setCannedForm({ title: '', content: '' })}>
-                  {t('plugin_ticket.canned.cancelEdit')}
-                </Button>
-              ) : null}
-              <Button
-                disabled={!isPlatform || !cannedForm.title.trim() || !cannedForm.content.trim() || createCanned.isPending || updateCanned.isPending}
-                onClick={() => void saveCanned()}
-              >
-                {cannedForm.id ? t('plugin_ticket.canned.save') : t('plugin_ticket.canned.add')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </ResponsiveDialog>
+      <SlaDialog open={slaOpen} onOpenChange={setSlaOpen} />
 
-      {/* SLA 策略：营业时间 + 按优先级的首响/解决时限 */}
-      <ResponsiveDialog side="right"
-        open={slaOpen}
-        onOpenChange={setSlaOpen}
-        title={t('plugin_ticket.sla.title')}
-        description={t('plugin_ticket.sla.description')}
-        size="lg"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setSlaOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={!isPlatform || saveSLA.isPending} onClick={() => void submitSLA()}>
-              {t('plugin_ticket.sla.save')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-5">
-          <PlatformNotice />
-          {/* 多套策略：默认策略就是原来那一份；命名策略绑给队列，各队列时限与节假日可以不同。 */}
-          <div className="flex flex-wrap items-center gap-2">
-            <SimpleSelect
-              aria-label={t('plugin_ticket.sla.policy')}
-              label={t('plugin_ticket.sla.policy')}
-              value={slaForm.code ? slaForm.code : NONE}
-              onChange={(v) => pickPolicy(v === NONE ? '' : v)}
-              options={[
-                { value: NONE, label: t('plugin_ticket.sla.policyDefault') },
-                ...(slaPolicies.data ?? [])
-                  .filter((p) => p.code)
-                  .map((p) => ({ value: p.code ?? '', label: p.label || (p.code ?? '') })),
-              ]}
-            />
-            <Button variant="outline" size="sm" disabled={!isPlatform} onClick={newPolicy}>
-              <Plus aria-hidden="true" />
-              {t('plugin_ticket.sla.newPolicy')}
-            </Button>
-            {slaForm.code ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!isPlatform || deletePolicyMut.isPending}
-                onClick={() => void removePolicy(slaForm.code ?? '')}
-              >
-                <Trash2 aria-hidden="true" />
-                {t('plugin_ticket.sla.deletePolicy')}
-              </Button>
-            ) : null}
-            {/* 新建态给显式反馈：否则「点了没反应」——表单本来就在默认策略上，唯一的可见变化只有编码框解锁 */}
-            {policyNew ? <Badge variant="secondary">{t('plugin_ticket.sla.creating')}</Badge> : null}
-          </div>
-          <div className="grid grid-cols-1 gap-3">
-            {policyNew ? (
-              <Field label={t('plugin_ticket.sla.code')} required>
-                <Input
-                  autoFocus
-                  value={slaForm.code ?? ''}
-                  onChange={(e) => setSlaForm((f) => ({ ...f, code: e.target.value }))}
-                  maxLength={32}
-                  placeholder="vip-desk"
-                />
-              </Field>
-            ) : slaForm.code ? (
-              <Field label={t('plugin_ticket.sla.code')}>
-                <Input value={slaForm.code ?? ''} disabled />
-              </Field>
-            ) : (
-              <div className="flex items-end pb-2 text-xs text-muted-foreground">
-                {t('plugin_ticket.sla.codeDefaultHint')}
-              </div>
-            )}
-            <Field label={t('plugin_ticket.sla.label')}>
-              <Input
-                value={slaForm.label ?? ''}
-                onChange={(e) => setSlaForm((f) => ({ ...f, label: e.target.value }))}
-                maxLength={64}
-              />
-            </Field>
-          </div>
-          {policyNew || slaForm.code ? (
-            <p className="-mt-3 text-xs text-muted-foreground">{t('plugin_ticket.sla.codeHint')}</p>
-          ) : null}
+      <GroupsDialog open={groupOpen} onOpenChange={setGroupOpen} />
 
-          {/* 营业时间：与客服设置复用同一组工作日/时间控件，口径同为 1=周一…7=周日 */}
-          <div className="space-y-3 border-t pt-4">
-            <p className="text-xs font-medium text-foreground">{t('plugin_ticket.sla.sectionBusiness')}</p>
-            <BusinessHoursFields
-              required
-              allowEndOfDay
-              value={{
-                workdays: slaForm.workdays,
-                startMinute: slaForm.startMinute,
-                endMinute: slaForm.endMinute,
-              }}
-              onChange={({ workdays, startMinute, endMinute }) =>
-                setSlaForm((f) => ({ ...f, workdays, startMinute, endMinute }))
-              }
-            />
-          </div>
+      <MoveGroupDialog ticket={moveTarget} onClose={() => setMoveTarget(null)} />
 
-          {/* 节假日：营业时间的例外清单 */}
-          <div className="space-y-3 border-t pt-4">
-            <p className="text-xs font-medium text-foreground">{t('plugin_ticket.sla.sectionHolidays')}</p>
-            <div className="space-y-2">
-              {(slaForm.holidays ?? []).map((h, i) => (
-                <div key={`holiday-${i}`} className="flex items-center gap-2">
-                  <DatePicker
-                    value={h}
-                    onChange={(v) => setHoliday(i, v)}
-                    ariaLabel={`${t('plugin_ticket.sla.holidays')} ${i + 1}`}
-                    className="w-44"
-                  />
-                  <Button variant="ghost" size="icon" onClick={() => removeHoliday(i)} aria-label={t('common.delete')}>
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))}
-              <Button variant="outline" size="sm" onClick={addHoliday}>
-                <Plus aria-hidden="true" />
-                {t('plugin_ticket.sla.addHoliday')}
-              </Button>
-              <p className="text-xs text-muted-foreground">{t('plugin_ticket.sla.holidaysHint')}</p>
-            </div>
-          </div>
+      <RulesDialog open={ruleOpen} onOpenChange={setRuleOpen} />
 
-          {/* 时限矩阵：输入框可直接打字，datalist 给常用值下拉，不用对着 spinner 一下下点 */}
-          <div className="space-y-3 border-t pt-4">
-            <p className="text-xs font-medium text-foreground">{t('plugin_ticket.sla.sectionHours')}</p>
-            <div className="space-y-2">
-              <div className="grid grid-cols-[5rem_1fr_1fr] gap-2 text-xs text-muted-foreground">
-                <span />
-                <span>{t('plugin_ticket.sla.first')}</span>
-                <span>{t('plugin_ticket.sla.resolution')}</span>
-              </div>
-              {PRIORITIES.map((p) => {
-                const target = slaForm.targets[p] ?? defaultSLA.targets[p]
-                return (
-                  <div key={p} className="grid grid-cols-[5rem_1fr_1fr] items-center gap-2">
-                    <span className="text-sm">{t(`plugin_ticket.priority.${p}`)}</span>
-                    <Input
-                      type="number"
-                      min={0.5}
-                      step={0.5}
-                      list="sla-hours"
-                      value={minutesToHours(target.firstMinutes)}
-                      aria-label={`${t(`plugin_ticket.priority.${p}`)} ${t('plugin_ticket.sla.first')}`}
-                      onChange={(e) => setTarget(p, 'firstMinutes', hoursToMinutes(e.target.value))}
-                    />
-                    <Input
-                      type="number"
-                      min={0.5}
-                      step={0.5}
-                      list="sla-hours"
-                      value={minutesToHours(target.resolutionMinutes)}
-                      aria-label={`${t(`plugin_ticket.priority.${p}`)} ${t('plugin_ticket.sla.resolution')}`}
-                      onChange={(e) => setTarget(p, 'resolutionMinutes', hoursToMinutes(e.target.value))}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('plugin_ticket.sla.hint')}</p>
-          {/* datalist 挂在弹窗根部：时限输入框共用一组常用值 */}
-          <datalist id="sla-hours">
-            {[0.5, 1, 2, 4, 8, 12, 24, 48, 72, 168].map((h) => (
-              <option key={h} value={h} />
-            ))}
-          </datalist>
-        </div>
-      </ResponsiveDialog>
+      <MergeDialog open={mergeOpen} onOpenChange={setMergeOpen} ticketNo={selectedNo} onMerged={selectTicket} />
 
-      {/* 分组管理：组队列 + 组员 + 自动分派开关 */}
-      <ResponsiveDialog side="right"
-        open={groupOpen}
-        onOpenChange={setGroupOpen}
-        title={t('plugin_ticket.groups.manage')}
-        size="lg"
-        footer={
-          <Button variant="outline" onClick={() => setGroupOpen(false)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          <PlatformNotice />
-          <div className="space-y-2">
-            {groups.data?.length ? (
-              groups.data.map((g) => (
-                <div key={g.id} className="flex items-start gap-2 rounded-md border p-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-                      {g.name}
-                      {g.autoAssign ? <Badge variant="info">{t('plugin_ticket.groups.autoShort')}</Badge> : null}
-                      {!g.enabled ? <Badge variant="secondary">{t('plugin_ticket.groups.disabled')}</Badge> : null}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {g.description || '-'} · {t('plugin_ticket.groups.memberCount', { count: g.members?.length ?? 0 })}
-                    </p>
-                  </div>
-                  <Button variant="ghost" size="sm" disabled={!isPlatform} onClick={() => editGroup(g)}>
-                    {t('common.edit')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('common.delete')}
-                    className="text-destructive"
-                    disabled={!isPlatform}
-                    onClick={() => void removeGroup(g)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('plugin_ticket.groups.empty')}</p>
-            )}
-          </div>
-          <div className="space-y-2 rounded-md bg-muted/50 p-3">
-            <p className="text-xs font-medium">
-              {groupForm.id ? t('plugin_ticket.groups.edit') : t('plugin_ticket.groups.add')}
-            </p>
-            <Field label={t('plugin_ticket.groups.name')} required>
-              <Input
-                value={groupForm.name}
-                maxLength={64}
-                onChange={(e) => setGroupForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </Field>
-            <Field label={t('plugin_ticket.groups.description')}>
-              <Input
-                value={groupForm.description}
-                maxLength={200}
-                onChange={(e) => setGroupForm((f) => ({ ...f, description: e.target.value }))}
-              />
-            </Field>
-            <div className="grid grid-cols-1 gap-3">
-              <Field label={t('plugin_ticket.groups.sort')}>
-                <Input
-                  type="number"
-                  min={0}
-                  value={String(groupForm.sort)}
-                  onChange={(e) => setGroupForm((f) => ({ ...f, sort: Math.max(0, Number(e.target.value) || 0) }))}
-                />
-              </Field>
-              <Field label={t('plugin_ticket.groups.members')}>
-                <RemoteSelect
-                  url="/users"
-                  labelKey="nickname"
-                  multiple
-                  value={groupForm.userIds}
-                  onChange={(v) => setGroupForm((f) => ({ ...f, userIds: Array.isArray(v) ? v : [] }))}
-                  initialOptions={groupMemberOptions}
-                  placeholder={t('plugin_ticket.groups.membersPlaceholder')}
-                />
-              </Field>
-            </div>
-            <Field label={t('plugin_ticket.groups.slaPolicy')}>
-              <SimpleSelect
-                aria-label={t('plugin_ticket.groups.slaPolicy')}
-                value={groupForm.slaCode || NONE}
-                onChange={(v) => setGroupForm((f) => ({ ...f, slaCode: v === NONE ? '' : v }))}
-                options={[
-                  { value: NONE, label: t('plugin_ticket.sla.policyDefault') },
-                  ...(slaPolicies.data ?? [])
-                    .filter((p) => p.code)
-                    .map((p) => ({ value: p.code ?? '', label: p.label || (p.code ?? '') })),
-                ]}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">{t('plugin_ticket.groups.slaPolicyHint')}</p>
-            </Field>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-1.5 text-sm">
-                <Checkbox
-                  checked={groupForm.autoAssign}
-                  onCheckedChange={(v) => setGroupForm((f) => ({ ...f, autoAssign: v === true }))}
-                />
-                {t('plugin_ticket.groups.autoAssign')}
-              </label>
-              <label className="flex items-center gap-1.5 text-sm">
-                <Checkbox
-                  checked={groupForm.enabled}
-                  onCheckedChange={(v) => setGroupForm((f) => ({ ...f, enabled: v === true }))}
-                />
-                {t('plugin_ticket.groups.enabled')}
-              </label>
-            </div>
-            <div className="flex justify-end gap-2">
-              {groupForm.id ? (
-                <Button variant="ghost" onClick={() => setGroupForm(emptyGroupForm)}>
-                  {t('common.cancel')}
-                </Button>
-              ) : null}
-              <Button
-                disabled={
-                  !isPlatform ||
-                  !groupForm.name.trim() ||
-                  createGroup.isPending ||
-                  updateGroup.isPending ||
-                  setGroupMembers.isPending
-                }
-                onClick={() => void submitGroup()}
-              >
-                {t('plugin_ticket.groups.save')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </ResponsiveDialog>
+      <LinkDialog open={linkOpen} onOpenChange={setLinkOpen} ticketNo={selectedNo} />
 
-      {/* 转组：工单移到另一个队列 */}
-      <ResponsiveDialog
-        open={Boolean(moveTarget)}
-        onOpenChange={(open) => {
-          if (!open) setMoveTarget(null)
-        }}
-        title={t('plugin_ticket.groups.move')}
-        description={t('plugin_ticket.groups.moveDesc')}
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setMoveTarget(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={assignGroupMut.isPending} onClick={() => void submitMove()}>
-              {t('plugin_ticket.groups.move')}
-            </Button>
-          </>
-        }
-      >
-        <SimpleSelect
-          aria-label={t('plugin_ticket.groups.label')}
-          value={moveGroupId}
-          onChange={setMoveGroupId}
-          options={[
-            { value: '0', label: t('plugin_ticket.groups.none') },
-            ...(groups.data ?? [])
-              .filter((g) => g.enabled || g.id === moveTarget?.groupId)
-              .map((g) => ({ value: g.id, label: groupLabel(g) })),
-          ]}
-        />
-      </ResponsiveDialog>
-
-      {/* 自动化规则：新建工单时按条件改优先级/转组/加内部备注 */}
-      <ResponsiveDialog side="right"
-        open={ruleOpen}
-        onOpenChange={setRuleOpen}
-        title={t('plugin_ticket.rules.manage')}
-        size="lg"
-        footer={
-          <Button variant="outline" onClick={() => setRuleOpen(false)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          <PlatformNotice />
-          <div className="space-y-2">
-            {rules.data?.length ? (
-              rules.data.map((r) => (
-                <div key={r.id} className="flex items-start gap-2 rounded-md border p-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-                      {r.name}
-                      {!r.enabled ? <Badge variant="secondary">{t('plugin_ticket.rules.disabled')}</Badge> : null}
-                    </p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{ruleSummary(r)}</p>
-                  </div>
-                  <Button variant="ghost" size="sm" disabled={!isPlatform} onClick={() => editRule(r)}>
-                    {t('common.edit')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('common.delete')}
-                    className="text-destructive"
-                    disabled={!isPlatform}
-                    onClick={() => void removeRule(r)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('plugin_ticket.rules.empty')}</p>
-            )}
-          </div>
-          <div className="space-y-3 rounded-md bg-muted/50 p-3">
-            <p className="text-sm font-medium">
-              {ruleForm.id ? t('plugin_ticket.rules.edit') : t('plugin_ticket.rules.add')}
-            </p>
-            <Field label={t('plugin_ticket.rules.name')} required>
-              <Input
-                value={ruleForm.name}
-                maxLength={64}
-                onChange={(e) => setRuleForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </Field>
-            <p className="border-t pt-3 text-sm font-medium text-foreground">{t('plugin_ticket.rules.match')}</p>
-            <div className="grid grid-cols-1 gap-3">
-              <Field label={t('plugin_ticket.rules.matchPriority')}>
-                <SimpleSelect
-                  aria-label={t('plugin_ticket.rules.matchPriority')}
-                  value={ruleForm.matchPriority || ANY}
-                  onChange={(v) => setRuleForm((f) => ({ ...f, matchPriority: v === ANY ? '' : v }))}
-                  options={[
-                    { value: ANY, label: t('plugin_ticket.rules.any') },
-                    ...PRIORITIES.map((p) => ({ value: p, label: t(`plugin_ticket.priority.${p}`) })),
-                  ]}
-                />
-              </Field>
-              <Field label={t('plugin_ticket.rules.matchBizType')}>
-                <div className="space-y-1.5">
-                  <Input
-                    value={ruleForm.matchBizType}
-                    maxLength={32}
-                    placeholder={ruleBizTypePlaceholder}
-                    onChange={(e) => setRuleForm((f) => ({ ...f, matchBizType: e.target.value }))}
-                  />
-                  {ruleBizTypeHints.length ? (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-[11px] text-muted-foreground">{t('plugin_ticket.rules.bizTypesHint')}</span>
-                      {ruleBizTypeHints.map((v) => (
-                        <Button
-                          key={v}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-6 px-2 text-xs"
-                          onClick={() => setRuleForm((f) => ({ ...f, matchBizType: v }))}
-                        >
-                          {v}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </Field>
-              <Field label={t('plugin_ticket.rules.matchKeyword')}>
-                <Input
-                  value={ruleForm.matchKeyword}
-                  maxLength={64}
-                  onChange={(e) => setRuleForm((f) => ({ ...f, matchKeyword: e.target.value }))}
-                />
-              </Field>
-            </div>
-            {/* 标签条件：用 div 而不是 Field，避免 label 里套可点击控件 */}
-            <div className="space-y-1">
-              <span className="text-xs font-medium text-foreground">{t('plugin_ticket.rules.matchTags')}</span>
-              <TagMultiSelect
-                value={ruleForm.matchTags}
-                onChange={(tags) => setRuleForm((f) => ({ ...f, matchTags: tags }))}
-                options={allTags.data ?? []}
-                hint={allTags.data?.length ? t('plugin_ticket.rules.matchTagsHint') : undefined}
-              />
-            </div>
-            {/* 组必填：四个动作至少要配一个，提交前 hasAction 把关 */}
-            <p className="flex items-center gap-1 border-t pt-3 text-sm font-medium text-foreground">
-              {t('plugin_ticket.rules.action')}
-              <RequiredMark />
-            </p>
-            <div className="grid grid-cols-1 gap-3">
-              <Field label={t('plugin_ticket.rules.setPriority')}>
-                <SimpleSelect
-                  aria-label={t('plugin_ticket.rules.setPriority')}
-                  value={ruleForm.setPriority || NONE}
-                  onChange={(v) => setRuleForm((f) => ({ ...f, setPriority: v === NONE ? '' : v }))}
-                  options={[
-                    { value: NONE, label: t('plugin_ticket.rules.none') },
-                    ...PRIORITIES.map((p) => ({ value: p, label: t(`plugin_ticket.priority.${p}`) })),
-                  ]}
-                />
-              </Field>
-              <Field label={t('plugin_ticket.rules.setGroup')}>
-                <SimpleSelect
-                  aria-label={t('plugin_ticket.rules.setGroup')}
-                  value={ruleForm.setGroupId}
-                  onChange={(v) => setRuleForm((f) => ({ ...f, setGroupId: v }))}
-                  options={[
-                    { value: '0', label: t('plugin_ticket.rules.none') },
-                    // 后端已拒绝指向停用组，这里只列启用的（当前值例外，避免编辑时被迫改）
-                    ...(groups.data ?? [])
-                      .filter((g) => g.enabled || g.id === ruleForm.setGroupId)
-                      .map((g) => ({ value: g.id, label: groupLabel(g) })),
-                  ]}
-                />
-              </Field>
-            </div>
-            <Field label={t('plugin_ticket.rules.note')}>
-              <Textarea
-                rows={2}
-                maxLength={500}
-                value={ruleForm.note}
-                onChange={(e) => setRuleForm((f) => ({ ...f, note: e.target.value }))}
-              />
-            </Field>
-            <div className="space-y-1">
-              <span className="text-xs font-medium text-foreground">{t('plugin_ticket.rules.addTags')}</span>
-              <TagMultiSelect
-                value={ruleForm.addTags}
-                onChange={(tags) => setRuleForm((f) => ({ ...f, addTags: tags }))}
-                options={allTags.data ?? []}
-                allowCreate
-                hint={allTags.data?.length ? t('plugin_ticket.rules.addTagsHint') : undefined}
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-1.5 text-sm">
-                  <Checkbox
-                    checked={ruleForm.enabled}
-                    onCheckedChange={(v) => setRuleForm((f) => ({ ...f, enabled: v === true }))}
-                  />
-                  {t('plugin_ticket.rules.enabled')}
-                </label>
-                <label className="flex items-center gap-1.5 text-sm">
-                  {t('plugin_ticket.rules.sort')}
-                  <Input
-                    type="number"
-                    min={0}
-                    className="w-20"
-                    value={String(ruleForm.sort)}
-                    onChange={(e) => setRuleForm((f) => ({ ...f, sort: Math.max(0, Number(e.target.value) || 0) }))}
-                  />
-                </label>
-              </div>
-              <div className="flex justify-end gap-2">
-                {ruleForm.id ? (
-                  <Button variant="ghost" onClick={() => setRuleForm(emptyRuleForm)}>
-                    {t('common.cancel')}
-                  </Button>
-                ) : null}
-                <Button
-                  disabled={!isPlatform || !ruleForm.name.trim() || createRule.isPending || updateRule.isPending}
-                  onClick={() => void submitRule()}
-                >
-                  {t('plugin_ticket.rules.save')}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </ResponsiveDialog>
-
-      {/* 合并重复工单：只列未完结的主单，提交前二次确认，且不可撤销 */}
-      <ResponsiveDialog
-        open={mergeOpen}
-        onOpenChange={setMergeOpen}
-        title={t('plugin_ticket.merge.dialogTitle')}
-        description={t('plugin_ticket.merge.description', { no: selectedNo ?? '' })}
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setMergeOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={!mergeChoice || mergeMut.isPending} onClick={() => void submitMerge()}>
-              <GitMerge aria-hidden="true" />
-              {t('plugin_ticket.merge.confirmButton')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <p className="rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">{t('plugin_ticket.merge.warning')}</p>
-          <Input
-            value={mergeKeyword}
-            onChange={(e) => setMergeKeyword(e.target.value)}
-            placeholder={t('plugin_ticket.merge.searchPlaceholder')}
-            aria-label={t('plugin_ticket.merge.searchPlaceholder')}
-          />
-          <p className="text-xs font-medium text-muted-foreground">{t('plugin_ticket.merge.candidates')}</p>
-          <div className="max-h-72 divide-y divide-border/60 overflow-y-auto">
-            {mergeCandidates.list
-              .filter((tk) => tk.ticketNo !== selectedNo && !tk.mergedIntoNo)
-              .map((tk) => (
-                <button
-                  key={tk.id}
-                  type="button"
-                  onClick={() => setMergeChoice(tk.ticketNo)}
-                  className={cn(
-                    'flex w-full min-w-0 flex-wrap items-center gap-2 px-2 py-2 text-start text-xs hover:bg-accent',
-                    mergeChoice === tk.ticketNo && 'bg-accent',
-                  )}
-                >
-                  <span className="font-mono">{tk.ticketNo}</span>
-                  <span className="min-w-24 max-w-full flex-1 truncate">{tk.title}</span>
-                  <Badge variant={statusVariant(tk.status)}>{t(`plugin_ticket.status.${tk.status}`)}</Badge>
-                </button>
-              ))}
-            {!mergeCandidates.isLoading && mergeCandidates.list.filter((tk) => tk.ticketNo !== selectedNo).length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">{t('plugin_ticket.merge.noCandidates')}</p>
-            ) : null}
-          </div>
-          {mergeChoice ? (
-            <p className="text-xs text-muted-foreground">{t('plugin_ticket.merge.picked', { no: mergeChoice })}</p>
-          ) : null}
-        </div>
-      </ResponsiveDialog>
-
-      {/* 关联工单：双向、可解除，任何状态都能关联（终态单正是最需要留痕的场景） */}
-      <ResponsiveDialog
-        open={linkOpen}
-        onOpenChange={setLinkOpen}
-        title={t('plugin_ticket.link.dialogTitle')}
-        description={t('plugin_ticket.link.description')}
-        size="md"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setLinkOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={!linkChoice || addLinkMut.isPending} onClick={() => void submitLink()}>
-              <Link2 aria-hidden="true" />
-              {t('plugin_ticket.link.confirmButton')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Input
-            value={linkKeyword}
-            onChange={(e) => setLinkKeyword(e.target.value)}
-            placeholder={t('plugin_ticket.link.searchPlaceholder')}
-            aria-label={t('plugin_ticket.link.searchPlaceholder')}
-          />
-          <p className="text-xs font-medium text-muted-foreground">{t('plugin_ticket.link.results')}</p>
-          <div className="max-h-72 divide-y divide-border/60 overflow-y-auto">
-            {(linkCandidates.data?.list ?? [])
-              .filter((tk) => tk.ticketNo !== selectedNo)
-              .map((tk) => (
-                <button
-                  key={tk.id}
-                  type="button"
-                  onClick={() => setLinkChoice(tk.ticketNo)}
-                  className={cn(
-                    'flex w-full min-w-0 flex-wrap items-center gap-2 px-2 py-2 text-start text-xs hover:bg-accent',
-                    linkChoice === tk.ticketNo && 'bg-accent',
-                  )}
-                >
-                  <span className="font-mono">{tk.ticketNo}</span>
-                  <span className="min-w-24 max-w-full flex-1 truncate">{tk.title}</span>
-                  <Badge variant={statusVariant(tk.status)}>{t(`plugin_ticket.status.${tk.status}`)}</Badge>
-                </button>
-              ))}
-            {!linkCandidates.isLoading && (linkCandidates.data?.list?.length ?? 0) === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">{t('plugin_ticket.link.none')}</p>
-            ) : null}
-          </div>
-          {linkChoice ? <p className="text-xs text-muted-foreground">{t('plugin_ticket.link.picked', { no: linkChoice })}</p> : null}
-        </div>
-      </ResponsiveDialog>
-
-      {/* 标签：逗号分隔，支持点选已有标签 */}
-      <ResponsiveDialog side="right"
-        open={tagOpen}
-        onOpenChange={setTagOpen}
-        title={t('plugin_ticket.tags.edit')}
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setTagOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button disabled={setTagsMut.isPending} onClick={() => void submitTags()}>
-              {t('common.save')}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Field label={t('plugin_ticket.tags.title')}>
-            <Input
-              value={tagDraft}
-              placeholder={t('plugin_ticket.tags.placeholder')}
-              onChange={(e) => setTagDraft(e.target.value)}
-              maxLength={220}
-            />
-          </Field>
-          {allTags.data?.length ? (
-            <div>
-              <p className="mb-1 text-xs text-muted-foreground">{t('plugin_ticket.tags.suggestions')}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {allTags.data.map((tag) => {
-                  const active = tagDraft.split(/[,，]/).map((x) => x.trim()).includes(tag)
-                  return (
-                    <Button
-                      key={tag}
-                      type="button"
-                      size="sm"
-                      variant={active ? 'default' : 'outline'}
-                      onClick={() => toggleTagSuggestion(tag)}
-                    >
-                      {tag}
-                    </Button>
-                  )
-                })}
-              </div>
-            </div>
-          ) : null}
-          <p className="text-xs text-muted-foreground">{t('plugin_ticket.tags.invalid')}</p>
-        </div>
-      </ResponsiveDialog>
+      <TagDialog ticket={tagTarget} onClose={() => setTagTarget(null)} />
     </PageContainer>
   )
 }
+
