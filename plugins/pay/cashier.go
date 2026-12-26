@@ -98,6 +98,11 @@ func (h *handler) mockCashier(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	// 只服务 mock 渠道的单：换到别的渠道的单上，确认支付同样不会被受理（见 transition）。
+	if o.ChannelCode != "mock" {
+		fail(c, response.NotFound(errNotFound))
+		return
+	}
 	ret := safeReturnURL(c.Query("return"))
 	hide := ""
 	if ret == "" {

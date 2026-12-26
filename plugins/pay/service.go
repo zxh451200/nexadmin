@@ -275,8 +275,8 @@ func (s *Service) HandleCallback(ctx context.Context, in CallbackInput) (*Order,
 		return nil, response.BadRequest(errKey)
 	}
 	if res.RefundNo != "" {
-		ctx = s.rebindCallbackTenant(ctx, "refund_no", res.RefundNo)
-		r, changed, rerr := s.transitionRefund(ctx, res)
+		ctx = s.rebindCallbackTenant(ctx, &Refund{}, "refund_no", res.RefundNo)
+		r, changed, rerr := s.transitionRefund(ctx, ch.Code, res)
 		result := ResultDuplicate
 		if changed {
 			result = ResultAccepted
@@ -296,7 +296,7 @@ func (s *Service) HandleCallback(ctx context.Context, in CallbackInput) (*Order,
 		}
 		return nil, nil
 	}
-	o, changed, err := s.transition(s.rebindCallbackTenant(ctx, "payment_no", res.PaymentNo), res)
+	o, changed, err := s.transition(s.rebindCallbackTenant(ctx, &Order{}, "payment_no", res.PaymentNo), ch.Code, res)
 	result := ResultDuplicate
 	if changed {
 		result = ResultAccepted
@@ -325,9 +325,10 @@ func (s *Service) HandleCallback(ctx context.Context, in CallbackInput) (*Order,
 // 单还没落库（回调先到）时保持原样，翻转事务里的行锁查询报 404，渠道重试后收敛。
 // With 覆盖注入的默认租户，Unskip 摘掉不可控来源上下文可能带的 skip 标记，
 // 保证翻转严格按订单租户隔离执行。
-func (s *Service) rebindCallbackTenant(ctx context.Context, noColumn, no string) context.Context {
-	var row Order
-	err := s.db.WithContext(tenant.Skip(ctx)).Select("tenant_id").
+// 查哪张表由 model 指定：refund_no 只在退款表上，拿它查订单表只会报列不存在。
+func (s *Service) rebindCallbackTenant(ctx context.Context, model any, noColumn, no string) context.Context {
+	var row struct{ TenantID idgen.ID }
+	err := s.db.WithContext(tenant.Skip(ctx)).Model(model).Select("tenant_id").
 		Where(noColumn+" = ?", no).Take(&row).Error
 	if err != nil || row.TenantID == 0 {
 		return ctx
@@ -335,8 +336,6 @@ func (s *Service) rebindCallbackTenant(ctx context.Context, noColumn, no string)
 	return tenant.Unskip(tenant.With(ctx, row.TenantID))
 }
 
-// transition 把 pending 支付单翻转为 succeeded/failed：行锁 + 状态位，任何其他
-// 当前状态原样放行（幂等）。事件（出站箱 + 进程内总线）只在翻转发生时发。
 // CallbackAck 返回渠道要求的回调应答体（支付宝/易支付要纯文本 success，微信要 JSON）。
 // 未声明应答格式的渠道返回 ok=false，走统一 JSON 响应。
 func (s *Service) CallbackAck(ctx context.Context, channelCode string) (contentType, body string, ok bool) {
@@ -355,7 +354,11 @@ func (s *Service) CallbackAck(ctx context.Context, channelCode string) (contentT
 	return "", "", false
 }
 
-func (s *Service) transition(ctx context.Context, res *CallbackResult) (*Order, bool, error) {
+// transition 把 pending 支付单翻转为 succeeded/failed：行锁 + 状态位，任何其他
+// 当前状态原样放行（幂等）。事件（出站箱 + 进程内总线）只在翻转发生时发。
+// 回调只能动本渠道的单：channelCode 对不上按查无此单处理，否则只要配了 mock 渠道，
+// 匿名的模拟收银台就能把任意渠道的待支付单翻成已支付。
+func (s *Service) transition(ctx context.Context, channelCode string, res *CallbackResult) (*Order, bool, error) {
 	var o Order
 	var ev *EventData
 	changed := false
@@ -369,6 +372,9 @@ func (s *Service) transition(ctx context.Context, res *CallbackResult) (*Order, 
 				return response.NotFound(errNotFound)
 			}
 			return err
+		}
+		if o.ChannelCode != channelCode {
+			return response.NotFound(errNotFound)
 		}
 		if o.Status != StatusPending {
 			return nil
@@ -432,7 +438,9 @@ func (s *Service) eventNameOf(status string) string {
 }
 
 // transitionRefund 处理异步退款回执（Pending 退款单由回调翻转）。
-func (s *Service) transitionRefund(ctx context.Context, res *CallbackResult) (*Refund, bool, error) {
+// 渠道同样要对得上（见 transition）：核对落在原支付单上——退款单自己的 channel_code
+// 只是列表页用的冗余副本，补这一列之前建的退款单上是空的。
+func (s *Service) transitionRefund(ctx context.Context, channelCode string, res *CallbackResult) (*Refund, bool, error) {
 	var r Refund
 	var o Order
 	var ev *EventData
@@ -456,6 +464,9 @@ func (s *Service) transitionRefund(ctx context.Context, res *CallbackResult) (*R
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("payment_no = ?", r.PaymentNo).Take(&o).Error; err != nil {
 			return err
+		}
+		if o.ChannelCode != channelCode {
+			return response.NotFound(errNotFound)
 		}
 		if res.RefundOK {
 			if err := applyRefundSuccess(tx, &o, &r, res.ChannelTxnID, now); err != nil {
@@ -535,7 +546,7 @@ func (s *Service) SyncIfPending(ctx context.Context, o *Order) (*Order, error) {
 	if !st.Paid && !st.Failed {
 		return o, nil
 	}
-	upd, _, err := s.transition(ctx, &CallbackResult{
+	upd, _, err := s.transition(ctx, o.ChannelCode, &CallbackResult{
 		PaymentNo: o.PaymentNo, Paid: st.Paid, Failed: st.Failed,
 		ChannelTxnID: st.ChannelTxnID, GatewayStatus: st.GatewayStatus, Reason: st.Reason,
 	})
@@ -1059,11 +1070,11 @@ func (s *Service) ListOrders(ctx context.Context, q OrderQuery) ([]Order, int64,
 	var rows []Order
 	// 排序白名单：状态/渠道/金额/时间，白名单外回退 created_at（与原 id DESC 的「新建在前」口径一致）
 	if err := db.Order(core.OrderBy(q.Sort, q.Desc, map[string]string{
-		"status":      "status",
-		"channel":     "channel_code",
-		"amount":      "amount_minor",
-		"created_at":  "created_at",
-		"paid_at":     "paid_at",
+		"status":     "status",
+		"channel":    "channel_code",
+		"amount":     "amount_minor",
+		"created_at": "created_at",
+		"paid_at":    "paid_at",
 	}, "created_at")).Offset((q.Page - 1) * q.PageSize).Limit(q.PageSize).Find(&rows).Error; err != nil {
 		return nil, 0, err
 	}

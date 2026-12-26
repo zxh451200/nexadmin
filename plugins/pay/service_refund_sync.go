@@ -115,7 +115,7 @@ func (s *Service) syncRefundOnce(ctx context.Context, refundNo string) (*Refund,
 	// 金额核对、行锁、退款成功结算、refunding 还原、事件与出站箱全沿用既有那一条路。
 	// AmountMinor 用本地额（渠道查询结论不带金额），让 transitionRefund 的核对成为恒等，
 	// 不凭空造一个渠道金额把这笔判成金额不符。
-	_, changed, terr := s.transitionRefund(ctx, &CallbackResult{
+	_, changed, terr := s.transitionRefund(ctx, o.ChannelCode, &CallbackResult{
 		PaymentNo:     o.PaymentNo,
 		RefundNo:      r.RefundNo,
 		RefundOK:      res.OK,
