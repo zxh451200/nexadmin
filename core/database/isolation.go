@@ -322,7 +322,7 @@ func singleTableSQL(q, table string, tables map[string]bool) bool {
 			}
 		case "union", "with", "intersect", "except", "using", "call", "copy", "load", "outfile", "dumpfile":
 			return false
-		case "join":
+		case "join", "straight_join":
 			// Only joins wholly inside the declared boundary are allowed.
 			if op != "select" || i+1 >= len(tokens) {
 				return false
@@ -335,6 +335,14 @@ func singleTableSQL(q, table string, tables map[string]bool) bool {
 			fromCount++
 			if fromCount > 1 || op != "select" && op != "delete" {
 				return false
+			}
+			if op == "delete" {
+				// MySQL 多表删除 DELETE a, b FROM a ...：FROM 前面的表清单不参与下面的目标表检查，直接拒掉。
+				for _, x := range tokens[1:i] {
+					if x == "," {
+						return false
+					}
+				}
 			}
 			target = i + 1
 		case "into":
