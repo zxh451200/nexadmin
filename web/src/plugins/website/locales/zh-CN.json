@@ -17,8 +17,15 @@
     },
     "settings": {
       "title": "站点设置",
-      "desc": "管理品牌、首页、搜索、联系与页脚；保存后官网即时生效",
+      "desc": "管理品牌、首页、搜索、联系与页脚；大部分设置保存后即时生效，个别项（如官网默认语言）需重启服务",
       "sectionNav": "站点设置分区",
+      "navGroup": {
+        "basic": "基础",
+        "pages": "页面",
+        "advanced": "技术与功能"
+      },
+      "sectionHasError": "有未通过校验的字段",
+      "restartRequired": "需重启生效",
       "tab": {
         "brand": "品牌与主题",
         "home": "首页",
@@ -55,7 +62,9 @@
       "offices": "办公地点",
       "officesHint": "展示在联系页的地点卡与地图；地图厂商按访客语言判定（zh 系→天地图，其他→谷歌），Key 在「系统设置 → 地图服务」。",
       "officeAdd": "添加地点",
-      "officeDrag": "拖动调整此地点的顺序",
+      "officeDrag": "拖动调整第 {{index}} 个地点的顺序",
+      "officeNameAria": "第 {{index}} 个办公地点名称",
+      "officeDeleteAria": "删除第 {{index}} 个办公地点",
       "officesEmpty": "还没有办公地点，点「添加地点」创建第一个。",
       "capUnsupported": "当前主题「{{theme}}」不渲染“{{what}}”，保存后官网上看不到效果。",
       "capCurrency": "币种换算",
@@ -638,10 +647,13 @@
     },
     "rates": {
       "empty": "尚未启用汇率换算：添加币种行后，公开站头部会出现「语言-币种」弹层。",
-      "codeLabel": "币种代码",
+      "codeLabel": "第 {{index}} 行币种代码",
       "codePlaceholder": "如 EUR",
-      "rateLabel": "兑美元汇率",
+      "rateLabel": "第 {{index}} 行兑美元汇率",
       "ratePlaceholder": "如 0.92",
+      "deleteAria": "删除第 {{index}} 行币种",
+      "invalidRows": "汇率表有 {{count}} 行未填完整或格式不合法（币种码 3 位字母、汇率大于 0），保存前请修正或删除这些行",
+      "needCode": "请先填写币种代码（如 EUR）再拉取最新汇率",
       "baseNote": "基准（恒为 1）",
       "add": "添加币种",
       "fetch": "拉取最新汇率",

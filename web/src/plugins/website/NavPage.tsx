@@ -113,13 +113,22 @@ function moveNavNode(nodes: NavNode[], id: string, parentId: string, afterId?: s
   return moved ? insertNavNode(rest, parentId, moved, afterId) : nodes
 }
 
-/** 按树的当前顺序重排 parentId / sort，用于整批提交 */
-function flattenNavTree(nodes: NavNode[], parentId = '0', out: { id: string; parentId: string; sort: number }[] = []) {
-  nodes.forEach((n, i) => {
-    out.push({ id: n.id, parentId, sort: (i + 1) * 10 })
-    if (n.children?.length) flattenNavTree(n.children, n.id, out)
-  })
-  return out
+/** 某父级（'0' = 顶级）在树里的直接子节点 */
+function navChildrenOf(nodes: NavNode[], parentId: string): NavNode[] {
+  if (parentId === '0') return nodes
+  return findNavNode(nodes, parentId)?.children ?? []
+}
+
+/** 节点当前的父级（'0' 为顶级）；找不到返回 null */
+function navParentOf(nodes: NavNode[], id: string, parentId = '0'): string | null {
+  for (const n of nodes) {
+    if (n.id === id) return parentId
+    if (n.children?.length) {
+      const hit = navParentOf(n.children, id, n.id)
+      if (hit !== null) return hit
+    }
+  }
+  return null
 }
 
 /** 子树层数（叶子 = 1），用于限制「上级导航」下拉里会超深的选择。 */
@@ -429,6 +438,7 @@ export default function NavPage() {
 
   const scoped = useMemo(() => navs.filter((n) => (n.position === 'footer' ? 'footer' : 'header') === slot), [navs, slot])
   const tree = useMemo(() => buildNavTree(scoped), [scoped])
+  const updatedBy = useMemo(() => new Map(navs.map((n) => [n.id, n.updatedAt])), [navs])
 
   // 行深度：已到层级上限的行不能再挂子级（后端会拒），「新增子导航」按钮按深度隐藏。
   const maxDepth = useNavMaxDepth()
@@ -552,15 +562,27 @@ export default function NavPage() {
         // 同层拖动后整组重排；失败时 TreeTable 回滚乐观数据并 toast
         onReorder={
           has('website:nav')
-            ? (pid, ids) => reorder.mutateAsync(ids.map((id, i) => ({ id, parentId: pid ?? '0', sort: (i + 1) * 10 })))
+            ? (pid, ids) =>
+                reorder.mutateAsync(
+                  ids.map((id, i) => ({ id, parentId: pid ?? '0', sort: (i + 1) * 10, updatedAt: updatedBy.get(id) })),
+                )
             : undefined
         }
-        // 跨级拖动（右移降为子级 / 左移升一级 / 拖到顶部区域回顶级）：整棵树重排后一次提交
+        // 跨级拖动（右移降为子级 / 左移升一级 / 拖到顶部区域回顶级）：只提交受影响的两组同级
         onMove={
           has('website:nav')
             ? async (id, parentId, afterId) => {
-                const next = moveNavNode(tree, id, parentId ?? '0', afterId)
-                await reorder.mutateAsync(flattenNavTree(next))
+                const nextParent = parentId ?? '0'
+                const oldParent = navParentOf(tree, id) ?? '0'
+                const next = moveNavNode(tree, id, nextParent, afterId)
+                // 不必整棵树重写：只重排原父级与新父级的子节点，别处手填的 sort 保持不动
+                const items = new Map<string, { id: string; parentId: string; sort: number; updatedAt?: string }>()
+                for (const pid of new Set([oldParent, nextParent])) {
+                  navChildrenOf(next, pid).forEach((n, i) =>
+                    items.set(n.id, { id: n.id, parentId: pid, sort: (i + 1) * 10, updatedAt: updatedBy.get(n.id) }),
+                  )
+                }
+                await reorder.mutateAsync([...items.values()])
               }
             : undefined
         }

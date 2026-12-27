@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/framework/request/http'
 import { Button } from '@/framework/ui/button'
-import { setupHeaders, useSetupToken } from '../request'
+import { setupHeaders, useSetupToken, useStepTest } from '../request'
 import { useStepBlock } from '../step-block'
 
 // 探测结果码与后端 core/setup/probe.go 的 probeResult 一一对应；未知码回落 requestFailed。
@@ -19,13 +19,18 @@ interface ProbeResult { ok: boolean; code: string; scope: string }
 export function OptionalProbe({ kind, payload }: { kind: 's3' | 'ai'; payload: unknown }) {
   const { t } = useTranslation()
   const token = useSetupToken()
+  const { register } = useStepTest()
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<{ ok: true; code: 'ok' } | { ok: false; code: FailureCode } | null>(null)
   const active = useRef<AbortController>(undefined)
+  const runRef = useRef<() => Promise<boolean>>(async () => false)
   const key = JSON.stringify(payload)
 
-  // S3 / AI 探测进行中或探测失败（含取消后的失败提示）时禁止进入下一步。
-  useStepBlock(running || (result !== null && !result.ok), t('setup.probeBlockedHint'))
+  // 启用 S3 / AI 后必须先探测通过（未探测、进行中或失败都阻塞下一步），避免假地址直接放行。
+  useStepBlock(
+    running || result?.ok !== true,
+    result === null ? t('setup.probeRequiredHint', { button: t(`setup.probe.${kind}Button`) }) : t('setup.probeBlockedHint'),
+  )
 
   useEffect(() => {
     setResult(null)
@@ -38,8 +43,10 @@ export function OptionalProbe({ kind, payload }: { kind: 's3' | 'ai'; payload: u
     }
   }, [key, token])
 
-  const run = async () => {
-    if (active.current || !token) return
+  const run = async (): Promise<boolean> => {
+    // 参数未变且已探测通过时直接放行，避免点步骤条跳转重复打探测接口触发 2 秒限流
+    if (result?.ok === true && !running) return true
+    if (active.current || !token) return false
     const controller = new AbortController()
     active.current = controller
     setRunning(true)
@@ -49,23 +56,25 @@ export function OptionalProbe({ kind, payload }: { kind: 's3' | 'ai'; payload: u
       const response = await api.post<ProbeResult>(`/setup/test-${kind}`, payload, {
         silent: true, headers: setupHeaders(token), signal: controller.signal,
       })
-      if (active.current !== controller) return
+      if (active.current !== controller) return false
       if (!response || response.scope !== kind || typeof response.ok !== 'boolean' || typeof response.code !== 'string') {
         setResult({ ok: false, code: 'requestFailed' })
-        return
+        return false
       }
       if (response.ok === true) {
         setResult({ ok: true, code: 'ok' })
-        return
+        return true
       }
       const code = FAILURE_CODES.includes(response.code as (typeof FAILURE_CODES)[number])
         ? response.code as FailureCode
         : 'requestFailed'
       setResult({ ok: false, code })
+      return false
     } catch {
       if (active.current === controller) {
         setResult({ ok: false, code: controller.signal.aborted ? 'timeout' : 'requestFailed' })
       }
+      return false
     } finally {
       window.clearTimeout(timer)
       if (active.current === controller) {
@@ -74,6 +83,11 @@ export function OptionalProbe({ kind, payload }: { kind: 's3' | 'ai'; payload: u
       }
     }
   }
+  runRef.current = run
+  useEffect(() => {
+    register(() => runRef.current())
+    return () => register(null)
+  }, [register])
 
   const cancel = () => {
     active.current?.abort()

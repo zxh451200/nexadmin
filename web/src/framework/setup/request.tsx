@@ -7,6 +7,10 @@ export const SetupTokenContext = createContext('')
 export const useSetupToken = () => useContext(SetupTokenContext)
 export const setupHeaders = (token: string): Record<string, string> => token ? { 'X-Setup-Token': token } : {}
 
+// 当前步骤若带「测试连接」，向向导注册触发函数：点步骤条往前跳时自动测一次，通过才放行。
+export const StepTestContext = createContext<{ register: (run: (() => Promise<boolean>) | null) => void }>({ register: () => {} })
+export const useStepTest = () => useContext(StepTestContext)
+
 export interface SetupStepResult {
   key: string
   status: 'pending' | 'running' | 'done' | 'failed'

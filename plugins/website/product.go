@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -677,6 +678,25 @@ func makeParentMap(rows []ProductCategory) map[uint64]uint64 {
 	return out
 }
 
+// productCategoryOrderConflict 校验类目排序指令里的 updatedAt 与库里当前值是否一致。
+// 任一携带版本号的条目已过期就整批返回 409，避免两个管理员并发拖拽静默互相覆盖。
+func productCategoryOrderConflict(rows []ProductCategory, items []ProductCategoryOrderItem) error {
+	current := make(map[uint64]time.Time, len(rows))
+	for _, r := range rows {
+		current[uint64(r.ID)] = r.UpdatedAt
+	}
+	for _, it := range items {
+		if it.UpdatedAt == nil {
+			continue
+		}
+		got, ok := current[uint64(it.ID)]
+		if !ok || !got.Equal(*it.UpdatedAt) {
+			return response.Conflict("website.product_category_conflict")
+		}
+	}
+	return nil
+}
+
 // ReorderProductCategories 在一个事务内批量写入 parentId / sort（拖拽排序与改上级共用），
 // 层级校验与导航同一套；sort 为 0 时按 items 顺序补 10、20…。
 func (s *Service) ReorderProductCategories(ctx context.Context, items []ProductCategoryOrderItem) error {
@@ -685,7 +705,10 @@ func (s *Service) ReorderProductCategories(ctx context.Context, items []ProductC
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var rows []ProductCategory
-		if err := tx.Select("id", "parent_id").Find(&rows).Error; err != nil {
+		if err := tx.Select("id", "parent_id", "updated_at").Find(&rows).Error; err != nil {
+			return err
+		}
+		if err := productCategoryOrderConflict(rows, items); err != nil {
 			return err
 		}
 		// 孤儿行（父级已被并发删除/历史脏数据）先静默洗回顶级，再继续——口径同 ReorderNavs。

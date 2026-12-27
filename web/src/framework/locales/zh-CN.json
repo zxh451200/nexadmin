@@ -245,6 +245,7 @@
   },
   "error": {
     "unknown": "未知错误",
+    "rateLimitedRetry": "请求过于频繁，请 {{seconds}} 秒后再试",
     "network": "网络异常，请检查网络连接",
     "server": "服务器开小差了，请稍后再试",
     "backHome": "返回首页",
@@ -315,6 +316,7 @@
     "testFailedHint": "连接测试未通过，请修正连接参数后重新测试通过",
     "envBlockedHint": "环境检查未通过或仍在检测中，请处理后再继续",
     "probeBlockedHint": "探测进行中或未通过，请先完成或修正探测后再继续",
+    "probeRequiredHint": "请先点击「{{button}}」并确认通过后再继续",
     "testFailed": "连接失败",
     "probe": {
       "s3Button": "检查 S3 存储桶",

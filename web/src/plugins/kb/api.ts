@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, tokenStore } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
 
@@ -106,6 +106,7 @@ export function useDocuments(status?: string, sort?: string, desc?: boolean, pag
         page,
         pageSize,
       }),
+    placeholderData: keepPreviousData,
     // 有文档在异步入库时自动轮询，全部落定后停止；避免用户对着「排队中」干等。
     refetchInterval: (query) =>
       query.state.data?.list?.some((d) => d.status === 'pending' || d.status === 'processing')
@@ -274,6 +275,7 @@ export function useMisses(status?: string, sort?: string, desc?: boolean, page =
         page,
         pageSize,
       }),
+    placeholderData: keepPreviousData,
   })
 }
 

@@ -15,12 +15,15 @@ export function SharedFieldShell({
   labelKey,
   required,
   hint,
+  badge,
   children,
   className,
 }: {
   labelKey: string
   required?: boolean
   hint?: string
+  /** 标签旁的状态徽章（如「需重启生效」）：跟着标签走，比塞进提示文案更容易被看见 */
+  badge?: ReactNode
   children: ReactNode
   className?: string
 }) {
@@ -32,19 +35,21 @@ export function SharedFieldShell({
     // 鼠标按下转发给内部 input，导致这段提示文字拖选时焦点跳进输入框、复制不到。
     // 各控件都自带 aria-label，不依赖 label 关联，改 div 不影响可访问性。
     <div className={cn('flex flex-col gap-1 text-sm', className)}>
-      {/* min-h-7：与 LocalizedField 的标签行等高，两列表单的输入框才能对齐 */}
-      <span className={cn('inline-flex min-h-7 items-center gap-1.5', !isSource && 'text-muted-foreground')}>
+      {/* min-h-7：与 LocalizedField 的标签行等高，两列表单的输入框才能对齐。
+          用 div 而非 span：badge 槽常传 Badge（div 根节点），span 里嵌 div 是无效 HTML */}
+      <div className={cn('flex min-h-7 items-center gap-1.5', !isSource && 'text-muted-foreground')}>
         <span className="inline-flex items-baseline">
           {t(labelKey)}
           {required ? (
             <span aria-hidden="true" className="ms-0.5 text-destructive">*</span>
           ) : null}
         </span>
+        {badge}
         <FieldHint text={hint} />
         {!isSource ? (
           <span className="rounded border px-1 text-[10px] font-semibold">{t('localeForm.sharedTag')}</span>
         ) : null}
-      </span>
+      </div>
       {children}
     </div>
   )

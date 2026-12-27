@@ -122,7 +122,7 @@ export interface SiteSettings {
   updatedAt: string
 }
 
-export type SiteSettingsForm = Omit<SiteSettings, 'id' | 'updatedAt'>
+export type SiteSettingsForm = Omit<SiteSettings, 'id'>
 
 export interface NavItem {
   id: string
@@ -137,6 +137,8 @@ export interface NavItem {
   sort: number
   enabled: boolean
   i18nJson: string
+  /** 乐观锁时间戳：拖拽排序时带上，避免并发修改互相覆盖 */
+  updatedAt?: string
 }
 
 export interface NavForm {
@@ -155,6 +157,7 @@ export interface NavOrderItem {
   id: string
   parentId: string
   sort: number
+  updatedAt?: string
 }
 
 export interface FeatureItem {
@@ -433,6 +436,8 @@ export interface ProductCategoryNode {
   productCount: number
   /** 非默认语言的类目名译文；空 = 各语言回退原文 */
   i18nJson: string
+  /** 乐观锁时间戳：拖拽排序时带上，避免并发修改互相覆盖 */
+  updatedAt?: string
 }
 
 export interface ProductCategoryForm {
@@ -443,11 +448,12 @@ export interface ProductCategoryForm {
   i18nJson: string
 }
 
-/** 拖拽排序：一次提交整棵树的完整顺序（与导航同款）。 */
+/** 拖拽排序：提交受影响同级的完整顺序（与导航同款）。 */
 export interface ProductCategoryOrderItem {
   id: string
   parentId: string
   sort: number
+  updatedAt?: string
 }
 
 /** 特性卡片内置图标：名称 + SVG 内部标记。路径以后端 iconPaths 为准，前端不另存一份。 */
@@ -516,7 +522,11 @@ export function useSaveSettings() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: SiteSettingsForm) => api.put<SiteSettings>(`${BASE}/settings`, data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...KEY, 'settings'] }),
+    onSuccess: (saved) => {
+      // 写回最新保存值：长驻表单「重置」依赖 data 里的 base 还原多语言字段，不能等后台重取
+      qc.setQueryData([...KEY, 'settings'], saved)
+      void qc.invalidateQueries({ queryKey: [...KEY, 'settings'] })
+    },
   })
 }
 
@@ -529,7 +539,9 @@ export interface CurrencyRatesFetchResult {
 
 export function useFetchCurrencyRates() {
   return useMutation({
-    mutationFn: (rates: string) => api.post<CurrencyRatesFetchResult>(`${BASE}/currency-rates/fetch`, { rates }),
+    // silent：错误由汇率编辑器统一弹一条具体提示，避免和全局拦截器各弹一次
+    mutationFn: (rates: string) =>
+      api.post<CurrencyRatesFetchResult>(`${BASE}/currency-rates/fetch`, { rates }, { silent: true }),
   })
 }
 

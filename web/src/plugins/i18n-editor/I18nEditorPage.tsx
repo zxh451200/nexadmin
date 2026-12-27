@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Languages, Search, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { usePermission } from '@/framework/auth/usePermission'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
@@ -108,12 +108,14 @@ export default function I18nEditorPage() {
   const baseCatalogQ = useQuery({
     queryKey: ['i18n-editor', 'compiled-catalog', baseLang],
     queryFn: () => getCompiledCatalog(baseLang),
+    placeholderData: keepPreviousData,
     enabled: !!baseLang,
     staleTime: Infinity,
   })
   const targetCatalogQ = useQuery({
     queryKey: ['i18n-editor', 'compiled-catalog', active],
     queryFn: () => getCompiledCatalog(active),
+    placeholderData: keepPreviousData,
     enabled: !!active,
     staleTime: Infinity,
   })

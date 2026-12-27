@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -52,6 +52,7 @@ export default function NotifyTemplatePage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: [...QUERY_KEY, page, pageSize, keyword, channel],
     queryFn: () => api.get<Page<Template>>('/notify-templates', { page, pageSize, keyword: keyword || undefined, channel: channel || undefined }),
+    placeholderData: keepPreviousData,
   })
 
   const save = useMutation({

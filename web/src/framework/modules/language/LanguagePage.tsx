@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
+  DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core'
 import {
   SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy,
@@ -170,6 +170,8 @@ export function LanguageSection() {
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    // 触屏长按 200ms 起拖，避免与页面滚动冲突
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
@@ -434,7 +436,7 @@ function SortableCard({ id, label, disabled, children }: { id: string; label: st
       aria-label={label}
       disabled={disabled}
       className={cn(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground',
+        'inline-flex size-7 shrink-0 touch-none items-center justify-center rounded text-muted-foreground',
         disabled ? 'cursor-default opacity-40' : 'cursor-grab hover:bg-muted hover:text-foreground active:cursor-grabbing',
       )}
       {...attributes}

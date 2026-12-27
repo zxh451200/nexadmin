@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, Download, Loader2, Pencil, Plus, Trash2, Uplo
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
+import { usePermission } from '@/framework/auth/usePermission'
 import { useAsyncJob } from '@/framework/hooks/use-async-job'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
 import { DataTable, type Column } from '@/framework/components/DataTable'
@@ -306,7 +307,8 @@ export default function FaqPage() {
 
   // 拖动排序只在「默认视图」开放：带筛选/表头排序时列表是查询结果，
   // 拖完落库的顺序语义说不清，索性不给把手。
-  const canDrag = !filters.keyword && !filters.enabled && !filters.category && sort === 'sort' && !desc
+  const { has } = usePermission()
+  const canDrag = has('website:faq') && !filters.keyword && !filters.enabled && !filters.category && sort === 'sort' && !desc
   const onReorder = (ids: string[]) => reorder.mutateAsync(ids)
 
   const openAdd = () => {

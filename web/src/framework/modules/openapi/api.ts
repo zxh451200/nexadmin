@@ -164,6 +164,7 @@ export function useWebhooks(sort?: { sort: string; desc: boolean }) {
   return useQuery({
     queryKey: [...KEY, 'webhooks', sort ?? null],
     queryFn: async () => toList(await api.get<Webhook[] | { list: Webhook[] }>('/openapi/webhooks', sort)),
+    placeholderData: keepPreviousData,
   })
 }
 

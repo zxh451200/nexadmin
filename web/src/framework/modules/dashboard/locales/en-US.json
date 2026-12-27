@@ -24,6 +24,8 @@
     "onlineNow": "online now",
     "onlineJustNow": "just now",
     "onlineEmpty": "No users online right now",
+    "onlineMore": "{{count}} more online",
+    "onlineViewAll": "View all",
     "storageValue": "{{used}} / {{total}} GB",
     "loginTrend": "Login trend",
     "requestTrend": "Request trend",

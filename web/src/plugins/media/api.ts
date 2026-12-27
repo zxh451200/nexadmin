@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 
 export interface MediaStats {
@@ -58,6 +58,7 @@ export function usePendingImages(page: number, pageSize: number, sort?: string, 
   return useQuery({
     queryKey: ['media', 'images', page, pageSize, sort ?? null, desc ?? null],
     queryFn: () => api.get<{ list: PendingImage[]; total: number }>('/plugins/media/images', { page, pageSize, sort, desc }),
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -77,6 +78,7 @@ export function useVideos(page: number, pageSize: number, sort?: string, desc?: 
   return useQuery({
     queryKey: ['media', 'video', 'assets', page, pageSize, sort ?? null, desc ?? null],
     queryFn: () => api.get<{ list: VideoItem[]; total: number }>('/plugins/media/video/assets', { page, pageSize, sort, desc }),
+    placeholderData: keepPreviousData,
   })
 }
 

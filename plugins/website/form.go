@@ -10,14 +10,16 @@ import (
 
 // SettingForm 是站点设置表单。
 type SettingForm struct {
-	SiteName     string `json:"siteName"`
-	SiteDesc     string `json:"siteDesc"`
-	LogoURL      string `json:"logoUrl"`
-	HomeTitle    string `json:"homeTitle"`
-	HomeSubtitle string `json:"homeSubtitle"`
-	HomeCTALabel string `json:"homeCtaLabel"`
-	HomeCTAHref  string `json:"homeCtaHref"`
-	SeoKeywords  string `json:"seoKeywords"`
+	// UpdatedAt 可选：管理端带上加载时看到的版本号做乐观锁，避免并发保存互相覆盖。
+	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
+	SiteName     string     `json:"siteName"`
+	SiteDesc     string     `json:"siteDesc"`
+	LogoURL      string     `json:"logoUrl"`
+	HomeTitle    string     `json:"homeTitle"`
+	HomeSubtitle string     `json:"homeSubtitle"`
+	HomeCTALabel string     `json:"homeCtaLabel"`
+	HomeCTAHref  string     `json:"homeCtaHref"`
+	SeoKeywords  string     `json:"seoKeywords"`
 	// SiteOrigin 是站点规范域名：存前剥尾部斜杠，非空必须以 http(s):// 开头（服务层校验）。
 	SiteOrigin   string `json:"siteOrigin"`
 	ContactEmail string `json:"contactEmail"`
@@ -94,10 +96,13 @@ type ItemForm struct {
 }
 
 // NavOrderItem 是一条拖拽排序指令：把 ID 挂到 ParentID 下并写入 Sort。
+// UpdatedAt 可选：管理端带上加载时看到的 updatedAt 做乐观锁，避免并发拖拽互相覆盖；
+// 老客户端/脚本不传则跳过版本校验。
 type NavOrderItem struct {
-	ID       idgen.ID    `json:"id"`
-	ParentID NavParentID `json:"parentId"`
-	Sort     int         `json:"sort"`
+	ID        idgen.ID    `json:"id"`
+	ParentID  NavParentID `json:"parentId"`
+	Sort      int         `json:"sort"`
+	UpdatedAt *time.Time  `json:"updatedAt,omitempty"`
 }
 
 // NavOrderForm 是一次批量排序请求。
@@ -282,10 +287,12 @@ type ProductCategoryForm struct {
 }
 
 // ProductCategoryOrderItem 是一条类目拖拽排序指令：把 ID 挂到 ParentID 下并写入 Sort。
+// UpdatedAt 可选：管理端带上加载时看到的 updatedAt 做乐观锁，避免并发拖拽互相覆盖。
 type ProductCategoryOrderItem struct {
-	ID       idgen.ID    `json:"id"`
-	ParentID NavParentID `json:"parentId"`
-	Sort     int         `json:"sort"`
+	ID        idgen.ID    `json:"id"`
+	ParentID  NavParentID `json:"parentId"`
+	Sort      int         `json:"sort"`
+	UpdatedAt *time.Time  `json:"updatedAt,omitempty"`
 }
 
 // ProductCategoryOrderForm 是一次批量排序请求。

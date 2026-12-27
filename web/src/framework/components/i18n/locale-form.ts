@@ -99,6 +99,16 @@ export type LocaleFormAction =
   | { type: 'review'; code: string; on: boolean }
   /** 保存成功后清脏标记：本地状态就是刚写进库的内容，别再拦一次关窗 */
   | { type: 'saved' }
+  /** 放弃未保存的修改：按最新保存值重建状态（保留当前编辑语言，语言已不存在时回默认） */
+  | {
+      type: 'reset'
+      base: Record<string, string>
+      i18nJson?: string
+      publishedJson?: string
+      sourcePublished: boolean
+      defaultLocale: string
+      locales: LocaleOption[]
+    }
 
 export function blank(target: Record<string, string> | undefined, key: string): boolean {
   return (target?.[key] ?? '').trim() === ''
@@ -158,6 +168,11 @@ export function localeFormReducer(s: LocaleFormState, a: LocaleFormAction): Loca
 
     case 'saved':
       return s.dirty ? { ...s, dirty: false } : s
+
+    case 'reset': {
+      const fresh = initialState(a)
+      return { ...fresh, active: a.locales.some((l) => l.code === s.active) ? s.active : fresh.active }
+    }
 
     case 'review': {
       if (a.on) {

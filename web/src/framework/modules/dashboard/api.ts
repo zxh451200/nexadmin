@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 import type { SavedLayout } from './types'
 
@@ -31,6 +31,7 @@ export function useDashboardStats(days?: TrendDays) {
     // days 进 key：不同窗口各自缓存，KPI 卡（默认窗口）与趋势卡（切换窗口）互不踩
     queryKey: ['dashboard', 'stats', days ?? 'default'],
     queryFn: () => api.get<DashboardStats>(`/dashboard/stats${days ? `?days=${days}` : ''}`),
+    placeholderData: keepPreviousData,
   })
 }
 

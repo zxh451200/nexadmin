@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, http } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
 
@@ -60,6 +60,7 @@ export function useBackupList(page: number, pageSize: number, sort: string | und
   return useQuery({
     queryKey: [...KEY, 'list', page, pageSize, sort, desc],
     queryFn: () => api.get<Page<BackupRecord>>('/backups', { page, pageSize, sort, desc }),
+    placeholderData: keepPreviousData,
     refetchInterval: (q) => (live && q.state.data?.list.some((r) => r.status === 'running') ? POLL_MS : false),
   })
 }

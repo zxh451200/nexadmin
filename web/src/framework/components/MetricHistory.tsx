@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChartCard } from './ChartCard'
 import { Segmented } from './Segmented'
@@ -50,6 +50,8 @@ export function MetricHistory({
   const { data, isPending } = useQuery({
     queryKey: ['monitor', kind, 'history', hours],
     queryFn: () => api.get<MetricHistoryView>(`/monitor/${kind}/history`, { hours }, { silent: true }),
+    // 切时间窗期间保留上一窗口数据，避免图表/指标下拉闪回骨架屏
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   })
 

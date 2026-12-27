@@ -273,6 +273,9 @@ func (s *Service) SaveSettings(ctx context.Context, f SettingForm) (*Setting, er
 	if err != nil {
 		return nil, err
 	}
+	if f.UpdatedAt != nil && !row.UpdatedAt.Equal(*f.UpdatedAt) {
+		return nil, response.Conflict("website.settings_conflict")
+	}
 	row.SiteName = trimLen(f.SiteName, 64)
 	row.SiteDesc = trimLen(f.SiteDesc, 300)
 	row.LogoURL = trimLen(f.LogoURL, 255)
@@ -626,7 +629,10 @@ func (s *Service) ReorderNavs(ctx context.Context, items []NavOrderItem) error {
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var rows []Nav
-		if err := tx.Select("id", "parent_id").Find(&rows).Error; err != nil {
+		if err := tx.Select("id", "parent_id", "updated_at").Find(&rows).Error; err != nil {
+			return err
+		}
+		if err := navOrderConflict(rows, items); err != nil {
 			return err
 		}
 		// 孤儿行（父级已被并发删除/历史脏数据）会卡死整树校验：任何一次拖拽都报

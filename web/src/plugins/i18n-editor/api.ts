@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 import { refreshPublished } from './published.i18n-loader'
 
@@ -21,10 +21,19 @@ const BASE = '/plugins/i18n-editor'
 const KEY = ['plugin_i18n_editor'] as const
 
 export const useEntries = (lang?: string) =>
-  useQuery({ queryKey: [...KEY, 'entries', lang], queryFn: () => api.get<{ list: Entry[]; total: number }>(`${BASE}/entries`, lang ? { lang } : undefined) })
+  useQuery({
+    queryKey: [...KEY, 'entries', lang],
+    queryFn: () => api.get<{ list: Entry[]; total: number }>(`${BASE}/entries`, lang ? { lang } : undefined),
+    placeholderData: keepPreviousData,
+  })
 
 export const useVersions = (lang: string) =>
-  useQuery({ queryKey: [...KEY, 'versions', lang], queryFn: () => api.get<Version[]>(`${BASE}/versions`, { lang }), enabled: !!lang })
+  useQuery({
+    queryKey: [...KEY, 'versions', lang],
+    queryFn: () => api.get<Version[]>(`${BASE}/versions`, { lang }),
+    placeholderData: keepPreviousData,
+    enabled: !!lang,
+  })
 
 export function useSaveEntry() {
   const qc = useQueryClient()

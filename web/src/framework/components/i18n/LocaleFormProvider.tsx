@@ -69,6 +69,8 @@ export interface LocaleFormApi {
   dirty: boolean
   /** 保存成功后清脏：长驻表单（站点设置）拿它跟共用字段的脏标记合并判断未保存状态 */
   markSaved: () => void
+  /** 放弃未保存的修改：按 props 里的已保存值重建状态（用于长驻表单的「重置」） */
+  reset: () => void
 }
 
 const LocaleFormContext = createContext<LocaleFormApi | null>(null)
@@ -155,8 +157,9 @@ export function LocaleFormProvider({
       dirty: state.dirty,
       /** 保存成功后由调用方（长驻表单，如站点设置）清脏；弹窗类实体随关闭重置，不需要 */
       markSaved: () => dispatch({ type: 'saved' }),
+      reset: () => dispatch({ type: 'reset', base, i18nJson, publishedJson, sourcePublished, defaultLocale, locales }),
     }
-  }, [active, defaultLocale, isSource, locales, schema, setActive, specs, state, t, translate])
+  }, [active, base, defaultLocale, i18nJson, isSource, locales, publishedJson, schema, setActive, sourcePublished, specs, state, t, translate])
 
   return <LocaleFormContext.Provider value={value}>{children}</LocaleFormContext.Provider>
 }

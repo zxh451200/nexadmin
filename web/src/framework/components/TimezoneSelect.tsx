@@ -59,46 +59,8 @@ function formatOffset(min: number) {
   return `UTC${min < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
 }
 
-/** 只得到偏移或缩写（GMT+8 / ET）的名字不能单独上屏，继续尝试下一种写法 */
-const OFFSET_ONLY = /^(?:GMT|UTC)(?:[+-]?\d{1,2}(?::?\d{2})?)?$/i
-const ABBR_ONLY = /^[A-Z]{2,6}$/
-const LATIN = /[A-Za-z]/
-
-const nameCache = new Map<string, string>()
-
-/**
- * 本地化时区名：按通用名 → 长名 → long 依次尝试。
- * CLDR 缺译时通用名会留下英文城市（zh-CN 的“Honolulu时间”），此时退到全译的长名
- * （“夏威夷-阿留申标准时间”）；拉丁语系语言的候选本身都带字母，取首个可用候选。
- */
-function zoneName(zone: string, locale: string, at: Date, override?: string): string {
-  if (override) return override
-  const key = `${locale}|${zone}`
-  const hit = nameCache.get(key)
-  if (hit) return hit
-  let fallback = ''
-  for (const style of ['shortGeneric', 'longGeneric', 'long'] as const) {
-    try {
-      const opts = { timeZone: zone, timeZoneName: style } as Intl.DateTimeFormatOptions
-      const name = new Intl.DateTimeFormat(locale, opts).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? ''
-      if (!name || OFFSET_ONLY.test(name) || ABBR_ONLY.test(name)) continue
-      if (!LATIN.test(name)) {
-        nameCache.set(key, name)
-        return name
-      }
-      fallback ||= name
-    } catch {
-      // 该写法不被支持，继续尝试下一种
-    }
-  }
-  const name = fallback || zone.replace(/_/g, ' ')
-  nameCache.set(key, name)
-  return name
-}
-
-/** 语言包里的时区补充：CLDR 没译到的名字、重名区的城市名、以及城市别名（只用于搜索） */
+/** 语言包里的城市名补充与城市别名（只用于搜索） */
 interface ZoneText {
-  names: Record<string, string>
   cities: Record<string, string>
   aliases: Record<string, string>
 }
@@ -107,7 +69,41 @@ type I18nInstance = ReturnType<typeof useTranslation>['i18n']
 
 function zoneText(i18n: I18nInstance, locale: string): ZoneText {
   const tz = (i18n.getDataByLanguage(locale)?.translation as { timezone?: Partial<ZoneText> } | undefined)?.timezone
-  return { names: tz?.names ?? {}, cities: tz?.cities ?? {}, aliases: tz?.aliases ?? {} }
+  return { cities: tz?.cities ?? {}, aliases: tz?.aliases ?? {} }
+}
+
+/** CLDR 的短通用名去掉「时间 / Time」后缀，得到本地化城市/地区名（如「中途岛时间」→「中途岛」） */
+function cldrCity(zone: string, locale: string): string | undefined {
+  try {
+    const name = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'shortGeneric' })
+      .formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value ?? ''
+    return name.replace(/(?:\s*Time|时间)$/, '').trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** 国际惯例：主标签用城市名而非 CLDR 通用名（如 Shanghai / 上海，而非「中国时间」），避免跨区重名 */
+function cityName(zone: string, locale: string, text: ZoneText): string {
+  if (zone === 'UTC') return 'UTC'
+  const fromPack = text.cities[zone]
+  if (fromPack) return fromPack
+  // 中文等 CLDR 有完整本地化名的语言：去后缀后全中文（418 个 IANA 时区零遗漏、零重名）
+  if (/^zh/i.test(locale)) {
+    const cldr = cldrCity(zone, locale)
+    if (cldr && !/[A-Za-z]/.test(cldr)) return cldr
+  }
+  // 渐进增强：浏览器支持 Intl.DisplayNames('city') 时直接用 CLDR 本地化城市名
+  try {
+    const dn = new (Intl as unknown as {
+      DisplayNames: new (locales: string[], opts: { type: string }) => { of: (v: string) => string | undefined }
+    }).DisplayNames([locale], { type: 'city' })
+    const name = dn.of(zone)
+    if (name) return name
+  } catch {
+    // 不支持则退回 IANA 城市段
+  }
+  return zone.split('/').pop()!.replace(/_/g, ' ')
 }
 
 interface ZoneOption {
@@ -120,7 +116,7 @@ interface ZoneOption {
 
 function zoneLabel(zone: string, locale: string, at: Date, text: ZoneText): string {
   const min = offsetMinutes(zone, at)
-  return `(${formatOffset(min)}) ${zoneName(zone, locale, at, text.names[zone])}`
+  return `(${formatOffset(min)}) ${cityName(zone, locale, text)}`
 }
 
 let cachedKey = ''
@@ -134,13 +130,13 @@ function zoneOptions(locale: string, text: ZoneText): ZoneOption[] {
   cachedKey = key
   const list = allZones().map((zone) => {
     const min = offsetMinutes(zone, at)
-    return { value: zone, label: `(${formatOffset(min)}) ${zoneName(zone, locale, at, text.names[zone])}`, search: '', min }
+    return { value: zone, label: zoneLabel(zone, locale, at, text), search: '', min }
   })
-  // CLDR 的通用名会把同一规则的多个地区并成一行（6 个阿拉斯加城市都叫“阿拉斯加时间”），重名时补城市名
+  // 极少数跨 Area 的同名城市用 IANA 全名消歧
   const counts = new Map<string, number>()
   for (const o of list) counts.set(o.label, (counts.get(o.label) ?? 0) + 1)
   for (const o of list) {
-    if ((counts.get(o.label) ?? 0) > 1) o.label += ` · ${text.cities[o.value] ?? o.value.split('/').pop()!.replace(/_/g, ' ')}`
+    if ((counts.get(o.label) ?? 0) > 1) o.label += ` · ${o.value}`
   }
   for (const o of list) o.search = `${o.label} ${o.value.replace(/_/g, ' ')} ${text.aliases[o.value] ?? ''}`.toLowerCase()
   cachedList = list.sort((a, b) => a.min - b.min || a.value.localeCompare(b.value))

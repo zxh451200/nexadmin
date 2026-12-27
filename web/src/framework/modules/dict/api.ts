@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/framework/request/http'
 import type { Page } from '@/framework/request/types'
 
@@ -40,6 +40,7 @@ export function useDictTypes(keyword: string) {
   return useQuery({
     queryKey: [...TYPES_KEY, keyword],
     queryFn: () => api.get<Page<DictTypeRow>>('/dict/types', { keyword: keyword || undefined, page: 1, pageSize: 500 }),
+    placeholderData: keepPreviousData,
     select: (p) => p.list,
   })
 }

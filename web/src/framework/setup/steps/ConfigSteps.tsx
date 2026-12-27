@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useLanguages } from '@/framework/i18n/useLanguages'
@@ -30,8 +31,15 @@ export function AdminStep() {
 
 export function OptionalStep() {
   const { t } = useTranslation()
-  const { control } = useFormContext<SetupValues>()
+  const { control, clearErrors } = useFormContext<SetupValues>()
   const optional = useWatch({ control, name: 'optional' })
+  // 关闭 AI / 切回本地存储时清掉已隐藏字段的校验错误，否则旧的「此项必填」会一直卡住下一步
+  useEffect(() => {
+    if (!optional.aiEnabled) clearErrors(['optional.aiBaseUrl', 'optional.aiModel', 'optional.aiApiKey'])
+  }, [optional.aiEnabled, clearErrors])
+  useEffect(() => {
+    if (optional.storage !== 's3') clearErrors(['optional.s3Endpoint', 'optional.s3Bucket', 'optional.s3AccessKey', 'optional.s3SecretKey', 'optional.s3Region', 'optional.s3Prefix', 'optional.s3PathStyle'])
+  }, [optional.storage, clearErrors])
   return (
     <div className="space-y-6">
       <div className="space-y-4">

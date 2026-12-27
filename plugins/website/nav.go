@@ -2,6 +2,7 @@ package website
 
 import (
 	"sort"
+	"time"
 
 	"nexadmin/core/response"
 )
@@ -38,6 +39,25 @@ func navDepth(parents map[uint64]uint64, id, parentID uint64) (int, error) {
 		cur = parent
 	}
 	return level, nil
+}
+
+// navOrderConflict 校验排序指令里的 updatedAt 与库里当前值是否一致。
+// 任一携带版本号的条目已过期就整批返回 409，让前端刷新后再拖，避免两个管理员并发拖拽静默互相覆盖。
+func navOrderConflict(rows []Nav, items []NavOrderItem) error {
+	current := make(map[uint64]time.Time, len(rows))
+	for _, r := range rows {
+		current[uint64(r.ID)] = r.UpdatedAt
+	}
+	for _, it := range items {
+		if it.UpdatedAt == nil {
+			continue
+		}
+		got, ok := current[uint64(it.ID)]
+		if !ok || !got.Equal(*it.UpdatedAt) {
+			return response.Conflict("website.nav_conflict")
+		}
+	}
+	return nil
 }
 
 // validateNavParents 校验整棵导航树：父级都存在、无环、层级不超限。

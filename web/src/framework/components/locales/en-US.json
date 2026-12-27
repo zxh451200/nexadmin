@@ -11,6 +11,8 @@
     "dragHandle": "Drag to reorder",
     "moveUp": "Move up",
     "moveDown": "Move down",
+    "indent": "Indent (make child)",
+    "outdent": "Outdent",
     "selectAllRows": "Select all rows",
     "selectRow": "Select this row",
     "selectedCount": "{{count}} selected",

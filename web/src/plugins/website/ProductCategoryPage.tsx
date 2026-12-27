@@ -105,13 +105,22 @@ function moveCatNode(nodes: CatNode[], id: string, parentId: string, afterId?: s
   return moved ? insertCatNode(rest, parentId, moved, afterId) : nodes
 }
 
-/** 按树的当前顺序重排 parentId / sort，用于整批提交 */
-function flattenCatTree(nodes: CatNode[], parentId = '0', out: { id: string; parentId: string; sort: number }[] = []) {
-  nodes.forEach((n, i) => {
-    out.push({ id: n.id, parentId, sort: (i + 1) * 10 })
-    if (n.children?.length) flattenCatTree(n.children, n.id, out)
-  })
-  return out
+/** 某父级（'0' = 顶级）在树里的直接子节点 */
+function catChildrenOf(nodes: CatNode[], parentId: string): CatNode[] {
+  if (parentId === '0') return nodes
+  return findCatNode(nodes, parentId)?.children ?? []
+}
+
+/** 节点当前的父级（'0' 为顶级）；找不到返回 null */
+function catParentOf(nodes: CatNode[], id: string, parentId = '0'): string | null {
+  for (const n of nodes) {
+    if (n.id === id) return parentId
+    if (n.children?.length) {
+      const hit = catParentOf(n.children, id, n.id)
+      if (hit !== null) return hit
+    }
+  }
+  return null
 }
 
 /** 子树层数（叶子 = 1），用于限制「上级类目」下拉里会超深的选择。 */
@@ -307,6 +316,7 @@ export default function ProductCategoryPage() {
   const [selected, setSelected] = useState<string[]>([])
 
   const tree = useMemo(() => buildCatTree(categories), [categories])
+  const updatedBy = useMemo(() => new Map(categories.map((c) => [c.id, c.updatedAt])), [categories])
   // 行深度：已到层级上限的行不能再挂子级（后端会拒），「新增子类目」按钮按深度隐藏。
   const maxDepth = useNavMaxDepth()
   const depths = useMemo(() => {
@@ -425,15 +435,26 @@ export default function ProductCategoryPage() {
         // 同层拖动后整组重排；失败时 TreeTable 回滚乐观数据并 toast
         onReorder={
           has('website:product-category')
-            ? (pid, ids) => reorder.mutateAsync(ids.map((id, i) => ({ id, parentId: pid ?? '0', sort: (i + 1) * 10 })))
+            ? (pid, ids) =>
+                reorder.mutateAsync(
+                  ids.map((id, i) => ({ id, parentId: pid ?? '0', sort: (i + 1) * 10, updatedAt: updatedBy.get(id) })),
+                )
             : undefined
         }
-        // 跨级拖动：整棵树重排后一次提交
+        // 跨级拖动：只提交受影响的两组同级，并带乐观锁版本号
         onMove={
           has('website:product-category')
             ? async (id, parentId, afterId) => {
-                const next = moveCatNode(tree, id, parentId ?? '0', afterId)
-                await reorder.mutateAsync(flattenCatTree(next))
+                const nextParent = parentId ?? '0'
+                const oldParent = catParentOf(tree, id) ?? '0'
+                const next = moveCatNode(tree, id, nextParent, afterId)
+                const items = new Map<string, { id: string; parentId: string; sort: number; updatedAt?: string }>()
+                for (const pid of new Set([oldParent, nextParent])) {
+                  catChildrenOf(next, pid).forEach((n, i) =>
+                    items.set(n.id, { id: n.id, parentId: pid, sort: (i + 1) * 10, updatedAt: updatedBy.get(n.id) }),
+                  )
+                }
+                await reorder.mutateAsync([...items.values()])
               }
             : undefined
         }

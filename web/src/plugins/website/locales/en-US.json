@@ -17,8 +17,15 @@
     },
     "settings": {
       "title": "Site settings",
-      "desc": "Manage branding, homepage, search, contact details and footer; changes go live immediately",
+      "desc": "Manage branding, homepage, search, contact details and footer; most settings apply immediately after saving, a few (such as the default site language) need a restart",
       "sectionNav": "Site settings sections",
+      "navGroup": {
+        "basic": "Basics",
+        "pages": "Pages",
+        "advanced": "Technical & features"
+      },
+      "sectionHasError": "Has fields that failed validation",
+      "restartRequired": "Restart required",
       "tab": {
         "brand": "Brand & theme",
         "home": "Homepage",
@@ -55,7 +62,9 @@
       "offices": "Office locations",
       "officesHint": "Shown as location cards and maps on the contact page. Map vendor follows the visitor language (zh → Tianditu, others → Google); keys live in System Settings → Map services.",
       "officeAdd": "Add location",
-      "officeDrag": "Drag to reorder this office",
+      "officeDrag": "Drag to reorder office {{index}}",
+      "officeNameAria": "Name of office {{index}}",
+      "officeDeleteAria": "Remove office {{index}}",
       "officesEmpty": "No offices yet — use \"Add location\" to create the first one.",
       "capUnsupported": "The current theme “{{theme}}” does not render “{{what}}”, so saving it will not show up on the site.",
       "capCurrency": "Currency conversion",
@@ -638,10 +647,13 @@
     },
     "rates": {
       "empty": "FX conversion is off: add a currency row to enable the language-currency switcher on the public site.",
-      "codeLabel": "Currency code",
+      "codeLabel": "Currency code, row {{index}}",
       "codePlaceholder": "e.g. EUR",
-      "rateLabel": "Rate per USD",
+      "rateLabel": "Rate per USD, row {{index}}",
       "ratePlaceholder": "e.g. 0.92",
+      "deleteAria": "Remove currency row {{index}}",
+      "invalidRows": "The currency table has {{count}} row(s) that are incomplete or invalid (3-letter code, rate above 0). Fix or remove them before saving.",
+      "needCode": "Enter a currency code (e.g. EUR) before fetching the latest rates.",
       "baseNote": "base (always 1)",
       "add": "Add currency",
       "fetch": "Fetch latest rates",

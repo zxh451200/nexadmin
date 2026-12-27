@@ -298,6 +298,8 @@ export function useDeviceOverview(days: number) {
   return useQuery({
     queryKey: [...KEY, 'overview', days],
     queryFn: () => api.get<DeviceOverview>(`${BASE}/overview`, { days }),
+    // 切时间窗期间保留上一窗口数据，避免整页 KPI/图表闪回骨架屏
+    placeholderData: keepPreviousData,
     refetchInterval: useHiddenPause(15000),
   })
 }

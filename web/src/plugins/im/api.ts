@@ -524,6 +524,8 @@ export function useImStats(days: number, enabled = true) {
   return useQuery({
     queryKey: [...KEY, 'stats', days],
     queryFn: () => api.get<ImStats>(`${BASE}/stats`, { days }),
+    // 切时间窗期间保留上一窗口数据，避免统计面板连时间窗下拉一起闪回骨架屏
+    placeholderData: keepPreviousData,
     enabled,
     staleTime: 30_000,
   })

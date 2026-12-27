@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Info, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useCompactLayout } from './table/use-compact-layout'
+import { ApiError } from '@/framework/request/http'
 import { useOverflowX } from './table/use-overflow-x'
 import { Button } from '@/framework/ui/button'
 import { Checkbox } from '@/framework/ui/checkbox'
@@ -147,6 +148,8 @@ export function DataTable<T>({
 
   // 拖动后的乐观顺序；数据刷新后以服务端为准
   const [override, setOverride] = useState<T[] | null>(null)
+  // 排序请求在途锁：连续快拖时忽略后一次，避免先失败的旧请求把新顺序回滚掉
+  const busyRef = useRef(false)
   useEffect(() => setOverride(null), [data])
   const rows = override ?? data
   const ids = useMemo(() => rows.map(getKey), [rows, getKey])
@@ -182,6 +185,7 @@ export function DataTable<T>({
   }, [t, ids])
 
   const onDragStart = (e: DragStartEvent) => {
+    if (busyRef.current) return
     const id = String(e.active.id)
     const row = rows.find((r) => getKey(r) === id)
     const first = visibleColumns[0] ?? columns[0]
@@ -194,17 +198,21 @@ export function DataTable<T>({
 
   const onDragEnd = async (e: DragEndEvent) => {
     setDragChip(null)
-    if (!sortEnabled || !sortable || !e.over || e.active.id === e.over.id) return
+    if (busyRef.current || !sortEnabled || !sortable || !e.over || e.active.id === e.over.id) return
     const from = ids.indexOf(String(e.active.id))
     const to = ids.indexOf(String(e.over.id))
     if (from < 0 || to < 0) return
     const next = arrayMove(rows, from, to)
+    busyRef.current = true
     setOverride(next)
     try {
       await sortable.onReorder(next.map(getKey))
-    } catch {
+    } catch (err) {
       setOverride(null)
-      toast.error(t('dataTable.reorderFailed'))
+      // ApiError 已由 http 拦截器按服务端原因弹过 toast，避免叠第二条通用提示
+      if (!(err instanceof ApiError)) toast.error(t('dataTable.reorderFailed'))
+    } finally {
+      busyRef.current = false
     }
   }
 
@@ -528,6 +536,8 @@ export function DataTable<T>({
           collisionDetection={pointerFirstCollision}
           modifiers={[restrictToVertical]}
           accessibility={a11y}
+          // 自动滚动由 useEdgeAutoScroll 接管，避免与 dnd-kit 默认 autoScroll 叠加双倍滚动
+          autoScroll={false}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
           onDragCancel={onDragCancel}

@@ -148,6 +148,13 @@ async function handleUnauthorized(config: AxiosRequestConfig | undefined, err: A
   throw err
 }
 
+// 429 响应已带 Retry-After（当前窗口剩余秒数）：把具体等待时间写进提示，别只说「稍后再试」
+function rateLimitMessage(status: number, message: string, retryAfter?: number): string {
+  return status === 429 && retryAfter && retryAfter > 0
+    ? i18n.t('error.rateLimitedRetry', { seconds: retryAfter })
+    : message
+}
+
 http.interceptors.response.use(
   (res) => {
     const body = res.data as ApiResponse | undefined
@@ -156,11 +163,13 @@ http.interceptors.response.use(
         res.data = body.data
         return res
       }
-      const err = new ApiError(body.code, body.message, res.status, body.reason, retryAfterOf(res, body))
+      const retryAfter = retryAfterOf(res, body)
+      const message = rateLimitMessage(res.status, body.message, retryAfter)
+      const err = new ApiError(body.code, message, res.status, body.reason, retryAfter)
       if (body.code === 401) return handleUnauthorized(res.config, err)
       if (body.reason === TENANT_EXPIRED) return Promise.reject(handleTenantExpired(err, res.config.silent))
       // 423 账号锁定由调用方内联展示剩余时间，不弹 toast
-      if (!res.config.silent && body.code !== 423) notify(body.message || i18n.t('error.unknown'))
+      if (!res.config.silent && body.code !== 423) notify(message || i18n.t('error.unknown'))
       return Promise.reject(err)
     }
     return res
@@ -185,8 +194,9 @@ http.interceptors.response.use(
       if (!config?.silent) notify(i18n.t('error.network'))
       return Promise.reject(new ApiError(-1, i18n.t('error.network')))
     }
-    const message = res.data?.message || error.message
-    const err = new ApiError(res.data?.code ?? res.status, message, res.status, res.data?.reason, retryAfterOf(res, res.data))
+    const retryAfter = retryAfterOf(res, res.data)
+    const message = rateLimitMessage(res.status, res.data?.message || error.message, retryAfter)
+    const err = new ApiError(res.data?.code ?? res.status, message, res.status, res.data?.reason, retryAfter)
     if (res.status === 401) return handleUnauthorized(config, err)
     if (res.status === 403 && err.reason === TENANT_EXPIRED) return Promise.reject(handleTenantExpired(err, config?.silent))
     // 503 NOT_INITIALIZED 由 SetupGate 处理；423 账号锁定由调用方内联展示剩余时间：都不弹 toast

@@ -245,6 +245,7 @@
   },
   "error": {
     "unknown": "Unknown error",
+    "rateLimitedRetry": "Too many requests. Please retry in {{seconds}} seconds.",
     "network": "Network error. Please check your connection.",
     "server": "Something went wrong on the server. Please try again later.",
     "backHome": "Back to home",
@@ -315,6 +316,7 @@
     "testFailedHint": "Connection test failed. Fix the connection settings and test again until it succeeds",
     "envBlockedHint": "Environment checks failed or are still running. Resolve them before continuing",
     "probeBlockedHint": "Probe is running or failed. Complete or fix the probe before continuing",
+    "probeRequiredHint": "Click \"{{button}}\" and verify it passes before continuing",
     "testFailed": "Connection failed",
     "probe": {
       "s3Button": "Check S3 bucket",

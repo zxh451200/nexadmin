@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 import { buildSchema, defaultValues, STEP_FIELDS, type SetupValues } from './schema'
 import { AdminStep, ConfirmSummary, OptionalStep } from './steps/ConfigSteps'
 import { CacheStep, DbStep, EnvStep } from './steps/ConnectionSteps'
-import { executeSetup, SetupTokenContext, type SetupStepResult } from './request'
+import { executeSetup, SetupTokenContext, StepTestContext, type SetupStepResult } from './request'
 import { StepBlockProvider } from './step-block'
 
 const STEPS = ['env', 'db', 'cache', 'admin', 'optional', 'confirm'] as const
@@ -74,7 +74,17 @@ export default function SetupWizard() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [step, setStep] = useState(0)
+  const [maxVisitedStep, setMaxVisitedStep] = useState(0)
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
+  const stepRef = useRef(0)
+  stepRef.current = step
   const [phase, setPhase] = useState<Phase>('idle')
+  // 步骤条可跳到任何曾到达过的步骤；退回前面的步骤后仍可点回来。
+  const goToStep = useCallback((target: number) => {
+    setPhase('idle')
+    setStep(target)
+    setMaxVisitedStep((max) => Math.max(max, target))
+  }, [])
   const [statuses, setStatuses] = useState<Record<string, ExecStatus>>({})
   const [error, setError] = useState<string>()
   const [setupToken, setSetupToken] = useState('')
@@ -102,6 +112,8 @@ export default function SetupWizard() {
   // 每个实例附带的提示文案用于告诉用户具体该做什么。
   const [stepBlocks, setStepBlocks] = useState<Record<string, string>>({})
   const reportBlock = useCallback((sourceId: string, blocked: boolean, hint?: string) => {
+    // 子步骤被阻塞（如改了连接配置后测试失效）时同步撤销该步的完成标记，避免颜色仍显示「已完成」
+    if (blocked) setCompletedSteps((prev) => prev.filter((s) => s !== stepRef.current))
     setStepBlocks((prev) => {
       if (!blocked) {
         if (!(sourceId in prev)) return prev
@@ -115,6 +127,9 @@ export default function SetupWizard() {
     })
   }, [])
   const stepBlockRegistry = useMemo(() => ({ report: reportBlock }), [reportBlock])
+  const testRunnerRef = useRef<(() => Promise<boolean>) | null>(null)
+  const registerTest = useCallback((fn: (() => Promise<boolean>) | null) => { testRunnerRef.current = fn }, [])
+  const stepTestRegistry = useMemo(() => ({ register: registerTest }), [registerTest])
 
   const locked = phase === 'running' || phase === 'done'
   // 实时值校验（不等 blur、也不提前刷行内红字）：刚清空账号还没移开光标时也必须立即禁用下一步。
@@ -136,9 +151,9 @@ export default function SetupWizard() {
   const nextBlockedByIssue = currentStepBlocked || currentFieldsInvalid
   const nextDisabled = locked || nextBlockedByIssue
 
-  const next = async () => {
+  const validateAndAdvance = async (target = Math.min(step + 1, LAST_STEP), skipBlockCheck = false) => {
     // 当前步已有可见错误或未完成的检查：按钮禁用，此处兜底拦截程序化调用。
-    if (nextDisabled) {
+    if (!skipBlockCheck && nextDisabled) {
       if (currentFieldsInvalid) setInvalidTick((n) => n + 1)
       return
     }
@@ -171,7 +186,18 @@ export default function SetupWizard() {
         return
       }
     }
-    setStep((s) => Math.min(s + 1, LAST_STEP))
+    setCompletedSteps((prev) => (prev.includes(step) ? prev : [...prev, step]))
+    goToStep(target)
+  }
+
+  // 点步骤条往前跳时，当前步若带「测试连接」就自动测一次：成功放行，失败由测试组件直接显示原因。
+  const advanceTo = async (target: number) => {
+    if (testRunnerRef.current) {
+      if (!(await testRunnerRef.current())) return
+      await validateAndAdvance(target, true)
+      return
+    }
+    await validateAndAdvance(target)
   }
 
   const execute = async () => {
@@ -181,7 +207,7 @@ export default function SetupWizard() {
       await form.trigger()
       const invalid = parsed.error.issues[0]?.path.join('.') ?? ''
       const target = STEP_FIELDS.findIndex((fields) => fields.some((field) => invalid === field || invalid.startsWith(`${field}.`)))
-      if (target >= 0) setStep(target)
+      if (target >= 0) goToStep(target)
       setInvalidTick((n) => n + 1)
       setPhase('idle')
       return
@@ -251,21 +277,42 @@ export default function SetupWizard() {
         )}
 
         <ol className="mb-6 hidden items-center gap-2 md:flex" aria-label={t('setup.steps')}>
-          {STEPS.map((k, i) => (
-            <li key={k} className="flex flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
-              <span
-                className={cn(
-                  'num flex size-7 shrink-0 items-center justify-center rounded-full border text-xs',
-                  i < step && 'border-primary bg-primary text-primary-foreground',
-                  i === step && 'border-primary text-primary',
-                  i > step && 'border-border text-muted-foreground',
+          {STEPS.map((k, i) => {
+            const done = completedSteps.includes(i) && i !== step
+            const active = i === step
+            const clickable = i <= maxVisitedStep && i !== step && !locked
+            const label = t(`setup.step.${k}`)
+            const content = (
+              <>
+                <span
+                  className={cn(
+                    'num flex size-7 shrink-0 items-center justify-center rounded-full border text-xs',
+                    done && 'border-primary bg-primary text-primary-foreground',
+                    active && 'border-primary text-primary',
+                    !done && !active && 'border-border text-muted-foreground',
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span className={cn('truncate text-xs group-hover:text-foreground', active ? 'font-medium text-foreground' : 'text-muted-foreground')}>{label}</span>
+              </>
+            )
+            return (
+              <li key={k} className="flex flex-1 items-center gap-2" aria-current={active ? 'step' : undefined}>
+                {clickable ? (
+                  <button
+                    type="button"
+                    onClick={() => { if (i < step) goToStep(i); else void advanceTo(i) }}
+                    className="group flex min-w-0 items-center gap-2 rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className="flex min-w-0 items-center gap-2">{content}</div>
                 )}
-              >
-                {i + 1}
-              </span>
-              <span className={cn('truncate text-xs', i === step ? 'font-medium text-foreground' : 'text-muted-foreground')}>{t(`setup.step.${k}`)}</span>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ol>
         <div className="mb-6 space-y-2 md:hidden">
           <p className="num text-sm text-muted-foreground">
@@ -275,6 +322,7 @@ export default function SetupWizard() {
         </div>
 
         <SetupTokenContext.Provider value={setupToken}>
+        <StepTestContext.Provider value={stepTestRegistry}>
         <StepBlockProvider value={stepBlockRegistry}>
         <Form {...form}>
           <form
@@ -282,10 +330,10 @@ export default function SetupWizard() {
             noValidate
             className="space-y-6 [&_input]:text-base md:[&_input]:text-sm"
           >
-            {phase !== 'done' && (
+            {/* 只在需要令牌的步骤展示：第 1 步（本机可留空），以及第 5 步启用 S3/AI 探测（探测必须有令牌） */}
+            {phase !== 'done' && (step === 0 || (step === 4 && (watchedValues.optional.aiEnabled || watchedValues.optional.storage === 's3'))) && (
               <div className="space-y-2">
-                {/* 安装令牌缺失时 execute 必失败（请求头 X-Setup-Token），属于事实必填 */}
-                <Label htmlFor="setup-token" required>{t('setup.tokenLabel')}</Label>
+                <Label htmlFor="setup-token">{t('setup.tokenLabel')}</Label>
                 <div className="relative">
                   <Input id="setup-token" type={showToken ? 'text' : 'password'} autoComplete="off" spellCheck={false}
                     value={setupToken} disabled={locked} onChange={(e) => setSetupToken(e.target.value.trim())}
@@ -302,10 +350,7 @@ export default function SetupWizard() {
                 <p id="setup-token-hint" className="text-xs text-muted-foreground">{t('setup.tokenHint')}</p>
               </div>
             )}
-            <section aria-labelledby="step-title">
-              <h2 id="step-title" className="mb-4 text-base font-medium">
-                {t(`setup.step.${STEPS[step]}`)}
-              </h2>
+            <section>
               {step === 0 && <EnvStep />}
               {step === 1 && <DbStep />}
               {step === 2 && <CacheStep />}
@@ -319,12 +364,12 @@ export default function SetupWizard() {
                 <p role="status" className="text-xs text-destructive sm:text-end">{nextHint}</p>
               )}
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-                <Button type="button" variant="outline" disabled={step === 0 || locked} onClick={() => { setPhase('idle'); setStep((s) => s - 1) }}>
+                <Button type="button" variant="outline" disabled={step === 0 || locked} onClick={() => goToStep(step - 1)}>
                   {t('common.prev')}
                 </Button>
                 <div className="flex flex-col-reverse gap-3 sm:flex-row">
                   {step < LAST_STEP && (
-                    <Button type="button" disabled={nextDisabled} onClick={next}>
+                    <Button type="button" disabled={nextDisabled} onClick={() => void validateAndAdvance()}>
                       {t('common.next')}
                     </Button>
                   )}
@@ -345,6 +390,7 @@ export default function SetupWizard() {
           </form>
         </Form>
         </StepBlockProvider>
+        </StepTestContext.Provider>
         </SetupTokenContext.Provider>
       </main>
     </div>

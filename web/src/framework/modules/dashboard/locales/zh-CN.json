@@ -24,6 +24,8 @@
     "onlineNow": "人在线",
     "onlineJustNow": "刚刚",
     "onlineEmpty": "当前没有在线用户",
+    "onlineMore": "另有 {{count}} 人在线",
+    "onlineViewAll": "查看全部",
     "storageValue": "{{used}} / {{total}} GB",
     "loginTrend": "登录趋势",
     "requestTrend": "请求量趋势",
