@@ -43,7 +43,7 @@ var (
 	migrationRe = regexp.MustCompile(`^[0-9]{1,4}$`)
 	defKinds    = map[Kind]bool{
 		KindString: true, KindText: true, KindInt: true, KindFloat: true,
-		KindBool: true, KindDate: true, KindDateTime: true,
+		KindBool: true, KindDate: true, KindDateTime: true, KindID: true,
 	}
 	systemFieldNames = map[string]bool{
 		"id": true, "tenant_id": true, "created_at": true, "updated_at": true, "deleted_at": true,
@@ -115,6 +115,9 @@ func (d TableDef) normalize() (*tableDef, error) {
 		if !defKinds[f.Kind] {
 			return nil, fmt.Errorf("field %q has unsupported kind %q", fn, f.Kind)
 		}
+		if f.Kind == KindID && !strings.HasSuffix(fn, "_id") {
+			return nil, fmt.Errorf("field %q: id fields must end with _id", fn)
+		}
 		length := 0
 		dict := strings.TrimSpace(f.Dict)
 		switch f.Kind {
@@ -165,6 +168,9 @@ func (d *tableDef) rawColumns() []RawColumn {
 		switch f.kind {
 		case KindString, KindText, KindDate, KindDateTime:
 			c.Nullable = !f.required
+		case KindID:
+			// 关联 ID 列（BIGINT *_id）：非空，表单里按普通 ID 输入处理。
+			c.Nullable = false
 		default:
 			c.HasDefault = true
 		}
@@ -198,6 +204,8 @@ func rawTypeName(k Kind) string {
 		return "date"
 	case KindDateTime:
 		return "datetime"
+	case KindID:
+		return "bigint"
 	}
 	return ""
 }
@@ -287,6 +295,8 @@ func (f defField) sqlType(engine string) string {
 			return ts + " NOT NULL"
 		}
 		return ts + " NULL"
+	case KindID:
+		return "BIGINT NOT NULL"
 	}
 	return ""
 }

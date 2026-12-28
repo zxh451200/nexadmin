@@ -30,7 +30,7 @@ func (h *Handler) List(c *gin.Context) {
 	page, pageSize := response.ParsePage(c)
 	channel := c.Query("channel")
 	keyword := c.Query("keyword")
-	list, total, err := h.svc.List(page, pageSize, channel, keyword)
+	list, total, err := h.svc.List(c.Request.Context(), page, pageSize, channel, keyword)
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -43,7 +43,7 @@ func (h *Handler) Get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	t, err := h.svc.Get(id)
+	t, err := h.svc.Get(c.Request.Context(), id)
 	if err != nil {
 		response.Fail(c, err)
 		return
@@ -71,7 +71,7 @@ func (h *Handler) Create(c *gin.Context) {
 		Subject: req.Subject, Content: req.Content,
 		Variables: req.Variables, Remark: req.Remark, Status: 1,
 	}
-	if err := h.svc.Create(t); err != nil {
+	if err := h.svc.Create(c.Request.Context(), t); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -115,7 +115,7 @@ func (h *Handler) Update(c *gin.Context) {
 	if req.Remark != nil {
 		data["remark"] = *req.Remark
 	}
-	if err := h.svc.Update(id, data); err != nil {
+	if err := h.svc.Update(c.Request.Context(), id, data); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -127,7 +127,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.Delete(id); err != nil {
+	if err := h.svc.Delete(c.Request.Context(), id); err != nil {
 		response.Fail(c, err)
 		return
 	}
@@ -147,7 +147,7 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	if !response.BindJSON(c, &req) {
 		return
 	}
-	if err := h.svc.UpdateStatus(id, req.Status); err != nil {
+	if err := h.svc.UpdateStatus(c.Request.Context(), id, req.Status); err != nil {
 		response.Fail(c, err)
 		return
 	}

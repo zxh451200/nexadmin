@@ -3,126 +3,39 @@ package main
 import (
 	"errors"
 	"fmt"
-	"go/format"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
-	"strconv"
-	"strings"
 
 	"nexadmin/core/plugin/market"
+	"nexadmin/pkg/scaffold"
 )
 
 const (
-	modulesBegin = "// nexadmin:modules:begin"
-	modulesEnd   = "// nexadmin:modules:end"
-	modulesFile  = "internal/modules/modules.go"
-	mainFile     = "cmd/server/main.go"
+	modulesFile = scaffold.ModulesFile
+	mainFile    = scaffold.MainFile
 )
-
-var (
-	migNumRe  = regexp.MustCompile(`^(\d+)_.+\.sql$`)
-	engineDir = []string{"mysql", "mariadb", "postgres"}
-)
-
-// modulesGoTemplate 是 internal/modules/modules.go 的初始内容（%s 为空）。
-const modulesGoTemplate = `// Package modules 汇总业务模块。每个业务模块在自己包的 init() 里调用 core.RegisterBuiltin，
-// 标记行之间的空导入由 ^nexadmin add module^ 维护，请勿手改；cmd/server/main.go 已空导入本包。
-package modules
-
-import (
-` + modulesBegin + `
-` + modulesEnd + `
-)
-`
 
 // nextMigrationNumber 返回 migrations/business 三个引擎目录里最大编号 + 1（至少 1）。
-func nextMigrationNumber(root string) (int, error) {
-	maxN := 0
-	for _, eng := range engineDir {
-		ents, err := os.ReadDir(filepath.Join(root, "migrations", "business", eng))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, err
-		}
-		for _, e := range ents {
-			if m := migNumRe.FindStringSubmatch(e.Name()); m != nil {
-				n, _ := strconv.Atoi(m[1])
-				if n > maxN {
-					maxN = n
-				}
-			}
-		}
-	}
-	return maxN + 1, nil
-}
+// 与 codegen 插件共用 pkg/scaffold 的实现，避免两处编号规则分叉。
+func nextMigrationNumber(root string) (int, error) { return scaffold.NextMigrationNumber(root) }
 
-func migrationFile(n int, name string) string { return fmt.Sprintf("%03d_%s.sql", n, name) }
+func migrationFile(n int, name string) string { return scaffold.MigrationFile(n, name) }
 
 // updateModulesFile 幂等地在标记行之间追加空导入（排序、去重）；已存在则原样返回 changed=false。
 func updateModulesFile(src []byte, importPath string) (out []byte, changed bool, err error) {
-	lines := strings.Split(string(src), "\n")
-	begin, end := -1, -1
-	for i, l := range lines {
-		switch strings.TrimSpace(l) {
-		case modulesBegin:
-			begin = i
-		case modulesEnd:
-			end = i
-		}
+	out, changed, err = scaffold.UpdateModulesFile(src, importPath)
+	if errors.Is(err, scaffold.ErrNoMarkers) {
+		return nil, false, fmt.Errorf("%s 缺少标记行 %q / %q，请手动加入: _ %q", modulesFile, scaffold.ModulesMarkBegin, scaffold.ModulesMarkEnd, importPath)
 	}
-	if begin < 0 || end <= begin {
-		return nil, false, fmt.Errorf("%s 缺少标记行 %q / %q，请手动加入: _ \"%s\"", modulesFile, modulesBegin, modulesEnd, importPath)
-	}
-	set := map[string]bool{}
-	for _, l := range lines[begin+1 : end] {
-		if m := market.ImportRe.FindStringSubmatch(l); m != nil {
-			set[m[1]] = true
-		}
-	}
-	if set[importPath] {
-		return src, false, nil
-	}
-	set[importPath] = true
-	paths := make([]string, 0, len(set))
-	for p := range set {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	res := append([]string{}, lines[:begin]...)
-	res = append(res, "\t"+modulesBegin)
-	for _, p := range paths {
-		res = append(res, "\t_ \""+p+"\"")
-	}
-	res = append(res, "\t"+modulesEnd)
-	res = append(res, lines[end+1:]...)
-	return []byte(strings.Join(res, "\n")), true, nil
+	return out, changed, err
 }
 
 // ensureMainImport 保证 cmd/server/main.go 空导入了 <mod>/internal/modules；已有则 changed=false。
 func ensureMainImport(src []byte, importPath string) ([]byte, bool, error) {
-	if strings.Contains(string(src), `"`+importPath+`"`) {
-		return src, false, nil
-	}
-	lines := strings.Split(string(src), "\n")
-	in := false
-	for i, l := range lines {
-		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "import (") {
-			in = true
-		} else if in && t == ")" {
-			ins := "\t_ \"" + importPath + "\" // 业务模块（由 nexadmin add module 维护）"
-			lines = append(lines[:i], append([]string{ins}, lines[i:]...)...)
-			out, err := format.Source([]byte(strings.Join(lines, "\n")))
-			return out, err == nil, err
-		}
-	}
-	return nil, false, fmt.Errorf("%s 里没有 import ( ... ) 块，请手动加入: _ \"%s\"", mainFile, importPath)
+	return scaffold.EnsureMainImport(src, importPath)
 }
 
 // planAdd 计算要写的新文件与要改的共享文件，不落盘（写之前先全部校验）。
@@ -163,7 +76,7 @@ func planAdd(root, mod, name string, fields []Field, sortable bool) (*addPlan, *
 	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(modulesFile)))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		src = []byte(strings.ReplaceAll(modulesGoTemplate, "^", "`"))
+		src = []byte(scaffold.ModulesGoTemplate)
 	case err != nil:
 		return nil, nil, err
 	}

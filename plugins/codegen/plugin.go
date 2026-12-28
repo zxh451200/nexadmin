@@ -21,20 +21,23 @@ type module struct{}
 func (*module) Name() string { return "codegen" }
 
 // Register 注册路由。每个接口都带 core.Perm。
+// codegen 会枚举整库业务表结构、把生成文件写进项目根目录，配置表也没有 tenant_id：
+// 全部入口只留给平台级调用方（单租户部署里所有人都算平台调用方，不改变行为）。
 func (m *module) Register(r *gin.RouterGroup, d *core.Deps) {
 	h := &handler{svc: NewService(NewGormReader(d.DB), d.DB)}
 	g := r.Group("/plugins/codegen")
-	g.GET("/tables", core.Perm("codegen:list"), h.tables)
-	g.GET("/tables/:name/columns", core.Perm("codegen:list"), h.columns)
-	g.POST("/schema", core.Perm("codegen:list"), h.schema)
-	g.POST("/preview", core.Perm("codegen:list"), h.preview)
-	g.POST("/download", core.Perm("codegen:download"), h.download)
-	// install 写进项目根目录、configs 读写落在 plg_codegen_config（PlatformModel，表里没有 tenant_id）：
-	// 这两类都不属于某个租户，入口只认平台级调用方。preview/download/schema 是无状态渲染，按权限点即可。
+	g.GET("/meta", core.Perm("codegen:list"), core.RequirePlatform(), h.meta)
+	g.GET("/tables", core.Perm("codegen:list"), core.RequirePlatform(), h.tables)
+	g.GET("/tables/:name/columns", core.Perm("codegen:list"), core.RequirePlatform(), h.columns)
+	g.POST("/schema", core.Perm("codegen:list"), core.RequirePlatform(), h.schema)
+	g.POST("/preview", core.Perm("codegen:list"), core.RequirePlatform(), h.preview)
+	g.POST("/download", core.Perm("codegen:download"), core.RequirePlatform(), h.download)
 	g.POST("/install/plan", core.Perm("codegen:install"), core.RequirePlatform(), h.installPlan)
-	g.POST("/install", core.Perm("codegen:install"), core.RequirePlatform(), h.install)
+	g.POST("/install", core.Perm("codegen:install"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "install"), h.install)
+	g.POST("/install/rollback", core.Perm("codegen:install"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "rollback"), h.rollbackInstall)
 	g.GET("/configs", core.Perm("codegen:list"), core.RequirePlatform(), h.listConfigs)
-	g.POST("/configs", core.Perm("codegen:edit"), core.RequirePlatform(), h.saveConfig)
-	g.DELETE("/configs/:id", core.Perm("codegen:edit"), core.RequirePlatform(), h.deleteConfig)
-	g.DELETE("/configs", core.Perm("codegen:edit"), core.RequirePlatform(), h.deleteConfigs)
+	g.POST("/configs", core.Perm("codegen:edit"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "save-config"), h.saveConfig)
+	g.PUT("/configs/:id", core.Perm("codegen:edit"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "rename-config"), h.renameConfig)
+	g.DELETE("/configs/:id", core.Perm("codegen:edit"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "delete-config"), h.deleteConfig)
+	g.DELETE("/configs", core.Perm("codegen:edit"), core.RequirePlatform(), d.OperLogMiddleware("codegen", "delete-config"), h.deleteConfigs)
 }

@@ -68,6 +68,10 @@ func (m *TenantModel) BeforeCreate(tx *gorm.DB) error {
 // 原生 SQL（db.Raw / db.Exec）不经过这里，需要自己带条件。
 type tenantPlugin struct{}
 
+// UseTenantScope 给 gorm 实例挂上租户隔离插件。database.Open 会自动调用；
+// 导出是为了让模块单测能用 dry-run 实例验证「查询确实带上了租户上下文」。
+func UseTenantScope(db *gorm.DB) error { return db.Use(tenantPlugin{}) }
+
 func (tenantPlugin) Name() string { return "nexadmin:tenant" }
 
 func (tenantPlugin) Initialize(db *gorm.DB) error {

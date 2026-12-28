@@ -38,7 +38,7 @@ func Open(cfg config.Database) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := db.Use(tenantPlugin{}); err != nil {
+	if err := UseTenantScope(db); err != nil {
 		_ = Close(db)
 		return nil, err
 	}

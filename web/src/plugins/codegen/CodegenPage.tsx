@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Database, Download, FolderInput, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, Database, Download, FileDown, FolderInput, Pencil, Plus, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useSearchParams } from 'react-router-dom'
+import { fmtDateTime } from '@/framework/modules/oper-log/format'
 import { Can } from '@/framework/auth/Can'
 import { usePermission } from '@/framework/auth/usePermission'
 import { PlatformNotice } from '@/framework/components/PlatformNotice'
@@ -26,10 +28,14 @@ import {
   useConfigs,
   useDeleteConfig,
   useDeleteConfigs,
+  saveBlob,
   useDownload,
   useInstall,
   useInstallPlan,
+  useMeta,
   usePreview,
+  useRenameConfig,
+  useRollbackInstall,
   useSaveConfig,
   useSchema,
   useTables,
@@ -38,6 +44,7 @@ import {
   type GenProfile,
   type GenRequest,
   type InstallResult,
+  type SaveConfigReq,
   type SavedGenConfig,
   type SubTableSpec,
   type TableDef,
@@ -52,8 +59,20 @@ import { SubStep } from './SubStep'
 type Step = 'table' | 'config' | 'preview'
 type Source = { kind: 'table'; name: string } | { kind: 'define'; def: TableDef }
 
+// 向导草稿存在 sessionStorage：刷新或切走再回来不丢配置；关标签页即清。
+const DRAFT_KEY = 'nexadmin:codegen:draft'
+interface Draft {
+  step: Step
+  source: Source
+  cfg: ColumnConfig[]
+  module: string
+  goModule: string
+  profile: GenProfile
+  sub?: SubTableSpec
+}
+
 export default function CodegenPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // 保存的配置在 plg_codegen_config（没有 tenant_id），install 写进项目根目录：都不属于某个租户。
   const { isPlatform } = usePermission()
   const confirm = useConfirm()
@@ -80,7 +99,17 @@ export default function CodegenPage() {
   const [autoRegister, setAutoRegister] = useState(true)
   const [result, setResult] = useState<InstallResult>()
   const [resultOpen, setResultOpen] = useState(false)
+  const [cfgKeyword, setCfgKeyword] = useState('')
+  const [cfgPage, setCfgPage] = useState(1)
+  const [cfgPageSize, setCfgPageSize] = useState(10)
+  const [renameTarget, setRenameTarget] = useState<SavedGenConfig>()
+  const [renameName, setRenameName] = useState('')
+  const importRef = useRef<HTMLInputElement>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const install = useInstall()
+  const rollbackInstall = useRollbackInstall()
+  const renameConfig = useRenameConfig()
+  const meta = useMeta()
 
   const tables = useTables()
   const schema = useColumns(source?.kind === 'table' ? source.name : undefined)
@@ -111,12 +140,87 @@ export default function CodegenPage() {
       setDirty(false)
       return
     }
+    // pending 对不上当前表（例如加载中途换了表）就丢弃，避免下次重选这张表时套用旧配置
+    setPending(undefined)
     setCfg(loaded.columns.map((c, i) => ({ ...c.config, sort: c.config.sort || i + 1 })))
     setModule(loaded.suggestedModule)
     setSub(undefined)
     setOutput(undefined)
     setDirty(false)
   }, [loaded, pending, sig])
+
+  // 首次进入：有草稿就恢复到「配置列」一步（预览产物不恢复，重新预览即可）。
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (restoredRef.current) return
+    restoredRef.current = true
+    const urlTable = searchParams.get('table')
+    const urlStep: Step = searchParams.get('step') === 'config' ? 'config' : 'table'
+    let d: Draft | undefined
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as Draft
+        if (parsed && parsed.source && Array.isArray(parsed.cfg) && parsed.cfg.length > 0) d = parsed
+      }
+    } catch {
+      // 草稿损坏或不可读：退回 URL 里的表名
+    }
+    if (!d) {
+      if (urlTable) {
+        setSource({ kind: 'table', name: urlTable })
+        setStep(urlStep)
+      }
+      return
+    }
+    const stepBack: Step = d.step === 'preview' ? 'config' : d.step
+    if (d.source.kind === 'table') {
+      setSource(d.source)
+      setPending({ sig: `table:${d.source.name}`, cfg: d.cfg, module: d.module, goModule: d.goModule, profile: d.profile, sub: d.sub, nonce: Date.now() })
+      setStep(stepBack)
+      return
+    }
+    const def = d.source.def
+    defineSchema
+      .mutateAsync({ define: def })
+      .then((sc) => {
+        setDefined(sc)
+        setSource({ kind: 'define', def })
+        setPending({ sig: `define:${def.name}`, cfg: d.cfg, module: d.module, goModule: d.goModule, profile: d.profile, sub: d.sub, nonce: Date.now() })
+        setStep(stepBack)
+      })
+      .catch(() => {
+        // 草稿里的表定义已失效：丢弃草稿，从第一步重新来
+        try {
+          sessionStorage.removeItem(DRAFT_KEY)
+        } catch {
+          // 忽略
+        }
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 配置一变就写回草稿；cfg 还没到手（schema 加载中）时不写，免得把旧草稿冲成空配置。
+  useEffect(() => {
+    if (!source || cfg.length === 0) return
+    const draft: Draft = { step: step === 'preview' ? 'config' : step, source, cfg, module, goModule, profile, sub }
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      // 隐私模式或配额满：不阻塞向导
+    }
+  }, [source, cfg, module, goModule, profile, sub, step])
+
+  // 当前步骤与所选表同步到 URL（刷新 / 分享链接至少回到同一张表），用 replace 避免污染历史记录。
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (source?.kind === 'table') next.set('table', source.name)
+    else next.delete('table')
+    const urlStep = step === 'preview' ? 'config' : step
+    if (urlStep === 'table') next.delete('step')
+    else next.set('step', urlStep)
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
+  }, [source, step, searchParams, setSearchParams])
 
   const moduleError = module && !MODULE_RE.test(module) ? t('plugin_codegen.errors.module') : undefined
   const goModuleError = goModule && !GO_MODULE_RE.test(goModule) ? t('plugin_codegen.errors.goModule') : undefined
@@ -146,6 +250,7 @@ export default function CodegenPage() {
   const discardChanges = async () => !dirty || confirm({ description: t('plugin_codegen.unsavedConfirm') })
   const installPlan = useInstallPlan({ ...request(), overwrite, register: profile !== 'frontend' && autoRegister }, installOpen)
   const validationOK = output?.validation?.ok !== false
+  const installAllowed = meta.data?.installEnabled !== false
 
   const onPreview = async () => {
     try {
@@ -222,6 +327,7 @@ export default function CodegenPage() {
       setStep('config')
       setDirty(false)
     } catch {
+      setPending(undefined)
       toast.error(t('common.operateFailed'))
     }
   }
@@ -229,6 +335,9 @@ export default function CodegenPage() {
   const onSave = async () => {
     const name = saveName.trim()
     if (!name) return
+    if (savedConfigs.some((c) => c.name === name)) {
+      if (!(await confirm({ description: t('plugin_codegen.saved.overwriteConfirm', { name }) }))) return
+    }
     try {
       await saveConfig.mutateAsync({
         name,
@@ -274,12 +383,89 @@ export default function CodegenPage() {
     }
   }
 
+  const onRollback = async () => {
+    if (!result?.backupDir) return
+    if (!(await confirm({ destructive: true, description: t('plugin_codegen.install.rollbackConfirm') }))) return
+    try {
+      const res = await rollbackInstall.mutateAsync(result.backupDir)
+      toast.success(t('plugin_codegen.install.rollbackDone', { restored: res.restored.length, removed: res.removed.length, skipped: res.skipped.length }))
+      setResultOpen(false)
+    } catch {
+      // 失败原因（备份目录无效等）由请求层统一弹出
+    }
+  }
+
+  const onRename = async () => {
+    if (!renameTarget) return
+    const name = renameName.trim()
+    if (!name) return
+    try {
+      await renameConfig.mutateAsync({ id: renameTarget.id, name })
+      setRenameTarget(undefined)
+      toast.success(t('plugin_codegen.saved.renameDone', { name }))
+    } catch {
+      // 重名冲突等错误由请求层统一提示
+    }
+  }
+
+  const onExportConfigs = () => {
+    const rows = savedConfigs.map(({ name, module, goModule, profile, table, define, columns, sub }) => ({
+      name, module, goModule, profile, table, define, columns, sub,
+    }))
+    saveBlob(new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }), 'codegen-configs.json')
+  }
+
+  const onImportFile = async (file: File) => {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(await file.text())
+    } catch {
+      toast.error(t('plugin_codegen.saved.importInvalid'))
+      return
+    }
+    if (!Array.isArray(parsed)) {
+      toast.error(t('plugin_codegen.saved.importInvalid'))
+      return
+    }
+    const items = parsed.filter(
+      (r): r is SaveConfigReq => !!r && typeof r === 'object' && typeof (r as SaveConfigReq).name === 'string' && typeof (r as SaveConfigReq).module === 'string',
+    )
+    if (items.length === 0) {
+      toast.error(t('plugin_codegen.saved.importInvalid'))
+      return
+    }
+    if (!(await confirm({ description: t('plugin_codegen.saved.importConfirm', { count: items.length }) }))) return
+    let done = 0
+    for (const it of items) {
+      try {
+        await saveConfig.mutateAsync({
+          name: it.name, module: it.module, goModule: it.goModule, profile: it.profile ?? 'full',
+          table: it.table, define: it.define, columns: it.columns, sub: it.sub,
+        })
+        done++
+      } catch {
+        // 单条失败不阻断其余配置，最后按实际成功数提示
+      }
+    }
+    toast.success(t('plugin_codegen.saved.importDone', { count: done }))
+  }
+
   const allTables = tables.data ?? []
   const rows = allTables.filter((x) => x.name.includes(keyword.trim().toLowerCase()))
   const tableColumns: Column<TableInfo>[] = [
     { key: 'name', title: t('plugin_codegen.tables.name'), mobile: 'title', render: (r) => <span className="font-mono text-sm">{r.name}</span> },
   ]
   const savedConfigs = configs.data ?? []
+  const cfgQuery = cfgKeyword.trim().toLowerCase()
+  const filteredConfigs = cfgQuery
+    ? savedConfigs.filter((c) => {
+        const tableName = c.define ? `biz_${c.define.name}` : c.table
+        return c.name.toLowerCase().includes(cfgQuery) || c.module.toLowerCase().includes(cfgQuery) || tableName.toLowerCase().includes(cfgQuery)
+      })
+    : savedConfigs
+  const cfgPageCount = Math.max(1, Math.ceil(filteredConfigs.length / cfgPageSize))
+  const safeCfgPage = Math.min(cfgPage, cfgPageCount)
+  const pagedConfigs = filteredConfigs.slice((safeCfgPage - 1) * cfgPageSize, safeCfgPage * cfgPageSize)
   const configColumns: Column<SavedGenConfig>[] = [
     { key: 'name', title: t('plugin_codegen.saved.name'), mobile: 'title', render: (r) => <span className="font-medium">{r.name}</span> },
     { key: 'module', title: t('plugin_codegen.config.module'), render: (r) => <Badge variant="outline">{r.module}</Badge> },
@@ -288,21 +474,30 @@ export default function CodegenPage() {
       title: t('plugin_codegen.tables.name'),
       render: (r) => <span className="font-mono text-xs text-muted-foreground">{r.define ? `biz_${r.define.name}` : r.table}</span>,
     },
+    {
+      key: 'updatedAt',
+      title: t('plugin_codegen.saved.updatedAt'),
+      mobile: 'hidden',
+      render: (r) => (r.updatedAt ? <span className="num text-xs text-muted-foreground">{fmtDateTime(r.updatedAt, i18n.language)}</span> : <span className="text-muted-foreground">-</span>),
+    },
   ]
 
   return (
     <PageContainer>
       <PageHeader title={t('plugin_codegen.title')} description={t('plugin_codegen.description')} />
       <Tabs value={step} onValueChange={(v) => setStep(v as Step)} className="flex flex-col gap-4">
-        <TabsList>
-          <TabsTrigger value="table">{t('plugin_codegen.steps.table')}</TabsTrigger>
-          <TabsTrigger value="config" disabled={!source}>
-            {t('plugin_codegen.steps.config')}
-          </TabsTrigger>
-          <TabsTrigger value="preview" disabled={!output}>
-            {t('plugin_codegen.steps.preview')}
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center gap-2">
+          <TabsList>
+            <TabsTrigger value="table">{t('plugin_codegen.steps.table')}</TabsTrigger>
+            <TabsTrigger value="config" disabled={!source}>
+              {t('plugin_codegen.steps.config')}
+            </TabsTrigger>
+            <TabsTrigger value="preview" disabled={!output}>
+              {t('plugin_codegen.steps.preview')}
+            </TabsTrigger>
+          </TabsList>
+          {dirty && source ? <Badge variant="warning">{t('plugin_codegen.unsaved')}</Badge> : null}
+        </div>
 
         <TabsContent value="table" className="m-0 flex flex-col gap-4">
           {!tables.isError && !tables.isLoading && allTables.length === 0 ? (
@@ -372,20 +567,54 @@ export default function CodegenPage() {
               />
             </>
           )}
-          {configs.isLoading || configs.isError || savedConfigs.length > 0 ? (
-            <section className="flex flex-col gap-2">
+          <section className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium text-muted-foreground">{t('plugin_codegen.saved.title')}</p>
-              <PlatformNotice />
-              <DataTable
-                columns={configColumns}
-                data={savedConfigs}
-                rowKey="id"
-                loading={configs.isLoading}
-                isError={configs.isError}
-                onRetry={() => void configs.refetch()}
-                retrying={configs.isFetching}
-                pagination={false}
-                emptyText={t('plugin_codegen.saved.empty')}
+              <div className="flex flex-wrap items-center gap-2">
+                {savedConfigs.length > 0 ? (
+                  <Input
+                    className="md:w-56"
+                    value={cfgKeyword}
+                    onChange={(e) => { setCfgKeyword(e.target.value); setCfgPage(1) }}
+                    placeholder={t('plugin_codegen.saved.search')}
+                    aria-label={t('plugin_codegen.saved.search')}
+                  />
+                ) : null}
+                <Button variant="outline" size="sm" onClick={onExportConfigs} disabled={!savedConfigs.length}>
+                  <FileDown aria-hidden="true" />
+                  {t('plugin_codegen.saved.export')}
+                </Button>
+                <Can perm="codegen:edit">
+                  <Button variant="outline" size="sm" onClick={() => importRef.current?.click()} disabled={!isPlatform}>
+                    <Upload aria-hidden="true" />
+                    {t('plugin_codegen.saved.import')}
+                  </Button>
+                </Can>
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) void onImportFile(f)
+                  }}
+                />
+              </div>
+            </div>
+            <PlatformNotice />
+            <DataTable
+              columns={configColumns}
+              data={pagedConfigs}
+              rowKey="id"
+              loading={configs.isLoading}
+              isError={configs.isError}
+              onRetry={() => void configs.refetch()}
+              retrying={configs.isFetching}
+              pagination={{ page: safeCfgPage, pageSize: cfgPageSize, total: filteredConfigs.length, onChange: (p, ps) => { setCfgPage(p); setCfgPageSize(ps) } }}
+              hasFilters={!!cfgQuery}
+              emptyText={cfgQuery ? t('common.emptyFiltered') : t('plugin_codegen.saved.empty')}
                 selection={{ selected: selectedCfgs, onChange: setSelectedCfgs }}
                 batchActions={(ids) => (
                   <Can perm="codegen:edit">
@@ -395,22 +624,24 @@ export default function CodegenPage() {
                     </Button>
                   </Can>
                 )}
-                onRowClick={(r) => void loadConfig(r)}
-                rowActions={(r) => (
-                  <>
-                    <Button variant="outline" size="sm" onClick={() => void loadConfig(r)}>
-                      {t('plugin_codegen.saved.load')}
+              onRowClick={(r) => void loadConfig(r)}
+              rowActions={(r) => (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => void loadConfig(r)}>
+                    {t('plugin_codegen.saved.load')}
+                  </Button>
+                  <Can perm="codegen:edit">
+                    <Button variant="ghost" size="icon" aria-label={t('plugin_codegen.saved.rename')} title={t('plugin_codegen.saved.rename')} disabled={!isPlatform} onClick={() => { setRenameTarget(r); setRenameName(r.name) }}>
+                      <Pencil aria-hidden="true" />
                     </Button>
-                    <Can perm="codegen:edit">
-                      <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('common.delete')} disabled={!isPlatform} onClick={() => void onDeleteConfig(r)}>
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </Can>
-                  </>
-                )}
-              />
-            </section>
-          ) : null}
+                    <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('common.delete')} disabled={!isPlatform} onClick={() => void onDeleteConfig(r)}>
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </Can>
+                </>
+              )}
+            />
+          </section>
         </TabsContent>
 
         <TabsContent value="config" className="m-0 flex flex-col gap-4">
@@ -431,13 +662,20 @@ export default function CodegenPage() {
                 onProfileChange={(v) => { setProfile(v); setDirty(true) }}
                 moduleError={moduleError}
                 goModuleError={goModuleError}
+                subSlot={
+                  <SubStep tables={allTables} mainTable={loaded.table} value={sub} onChange={(v) => { setSub(v); setDirty(true); setOutput(undefined) }} />
+                }
               />
-              {source?.kind === 'table' ? (
-                <SubStep tables={allTables} mainTable={source.name} value={sub} onChange={(v) => { setSub(v); setDirty(true); setOutput(undefined) }} />
-              ) : null}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">{schema.isError ? t('plugin_codegen.errors.load') : t('common.loading')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-muted-foreground">{schema.isError ? t('plugin_codegen.errors.load') : t('common.loading')}</p>
+              {schema.isError ? (
+                <Button variant="outline" size="sm" onClick={() => void schema.refetch()} disabled={schema.isFetching}>
+                  {t('common.retry')}
+                </Button>
+              ) : null}
+            </div>
           )}
           <PlatformNotice />
           <div className="flex flex-wrap justify-end gap-2">
@@ -466,7 +704,7 @@ export default function CodegenPage() {
               {t('plugin_codegen.action.back')}
             </Button>
             <Can perm="codegen:install">
-              <Button variant="outline" onClick={() => { setOverwrite(false); setInstallOpen(true) }} disabled={!isPlatform || !output || !validationOK}>
+              <Button variant="outline" onClick={() => { setOverwrite(false); setInstallOpen(true) }} disabled={!isPlatform || !installAllowed || !output || !validationOK}>
                 <FolderInput aria-hidden="true" />
                 {t('plugin_codegen.action.install')}
               </Button>
@@ -478,6 +716,7 @@ export default function CodegenPage() {
               </Button>
             </Can>
           </div>
+          {!installAllowed ? <p className="text-xs text-muted-foreground">{t('plugin_codegen.install.disabled')}</p> : null}
         </TabsContent>
       </Tabs>
 
@@ -554,13 +793,38 @@ export default function CodegenPage() {
                 <code className="break-all rounded bg-muted px-2 py-1 font-mono text-xs">{installPlan.data.root}</code>
               </div>
               {!installPlan.data.canInstall ? <p className="text-xs text-destructive">{t('plugin_codegen.install.planBlocked')}</p> : null}
-              <ul className="max-h-52 divide-y divide-border overflow-y-auto overscroll-contain rounded-md border border-border">
+              <ul className="max-h-72 divide-y divide-border overflow-y-auto overscroll-contain rounded-md border border-border">
                 {installPlan.data.files.map((f) => (
-                  <li key={f.path} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
-                    <code className="min-w-0 flex-1 break-all font-mono text-[11px]" dir="ltr">{f.path}</code>
-                    <Badge variant={f.action === 'protected' ? 'destructive' : f.action === 'overwrite' || f.action === 'register' ? 'warning' : 'secondary'}>
-                      {t(`plugin_codegen.install.actions.${f.action}`)}
-                    </Badge>
+                  <li key={f.path} className="flex flex-col gap-1 px-2 py-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="min-w-0 flex-1 break-all font-mono text-[11px]" dir="ltr">{f.path}</code>
+                      <Badge variant={f.action === 'protected' ? 'destructive' : f.action === 'overwrite' || f.action === 'register' ? 'warning' : 'secondary'}>
+                        {t(`plugin_codegen.install.actions.${f.action}`)}
+                      </Badge>
+                    </div>
+                    {f.diff ? (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground">{t('plugin_codegen.install.diff')}</summary>
+                        <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 font-mono text-[11px] leading-relaxed" dir="ltr">
+                          {f.diff.split('\n').map((line, i) => (
+                            <div
+                              key={i}
+                              className={
+                                line.startsWith('+') && !line.startsWith('+++')
+                                  ? 'text-success'
+                                  : line.startsWith('-') && !line.startsWith('---')
+                                    ? 'text-destructive'
+                                    : line.startsWith('@@')
+                                      ? 'text-muted-foreground'
+                                      : undefined
+                              }
+                            >
+                              {line || ' '}
+                            </div>
+                          ))}
+                        </pre>
+                      </details>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -581,6 +845,11 @@ export default function CodegenPage() {
         })}
         footer={
           <>
+            {result?.backupDir ? (
+              <Button variant="outline" onClick={() => void onRollback()} disabled={rollbackInstall.isPending}>
+                {t('plugin_codegen.install.rollback')}
+              </Button>
+            ) : null}
             <Button variant="outline" onClick={() => setResultOpen(false)}>{t('common.close')}</Button>
           </>
         }
@@ -604,6 +873,37 @@ export default function CodegenPage() {
             <PathList title={t('plugin_codegen.install.resultSkipped', { count: result.skipped.length })} paths={result.skipped} warn />
           ) : null}
           {registerText ? <p className="text-xs text-muted-foreground">{registerText}</p> : null}
+        </div>
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        open={!!renameTarget}
+        onOpenChange={(open) => { if (!open) setRenameTarget(undefined) }}
+        title={t('plugin_codegen.saved.renameTitle')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRenameTarget(undefined)}>{t('common.cancel')}</Button>
+            <Button onClick={() => void onRename()} disabled={!renameName.trim() || renameConfig.isPending}>
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="codegen-rename-name">
+            {t('plugin_codegen.saved.name')}
+            <RequiredMark />
+          </Label>
+          <Input
+            id="codegen-rename-name"
+            value={renameName}
+            onChange={(e) => setRenameName(e.target.value)}
+            maxLength={64}
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void onRename()
+            }}
+          />
         </div>
       </ResponsiveDialog>
 

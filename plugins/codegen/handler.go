@@ -20,6 +20,11 @@ func respond(c *gin.Context, data any, err error) {
 	response.OK(c, data)
 }
 
+// GET /plugins/codegen/meta：向导启动时读取环境能力（能否直写项目、下一个迁移编号）。
+func (h *handler) meta(c *gin.Context) {
+	respond(c, h.svc.Meta(), nil)
+}
+
 // GET /plugins/codegen/tables
 func (h *handler) tables(c *gin.Context) {
 	list, err := h.svc.Tables(c.Request.Context())
@@ -108,6 +113,21 @@ func (h *handler) install(c *gin.Context) {
 	respond(c, res, err)
 }
 
+// RollbackForm 是回滚入参：install 回执里的 backupDir。
+type RollbackForm struct {
+	BackupDir string `json:"backupDir" binding:"required,max=512"`
+}
+
+// POST /plugins/codegen/install/rollback：按一次 install 留下的备份清单恢复文件。
+func (h *handler) rollbackInstall(c *gin.Context) {
+	var f RollbackForm
+	if !response.BindJSON(c, &f) {
+		return
+	}
+	res, err := h.svc.RollbackInstall(c.Request.Context(), f.BackupDir)
+	respond(c, res, err)
+}
+
 // ---- 保存的生成配置 ----
 
 // GET /plugins/codegen/configs
@@ -123,6 +143,26 @@ func (h *handler) saveConfig(c *gin.Context) {
 		return
 	}
 	v, err := h.svc.SaveConfig(c.Request.Context(), f)
+	respond(c, v, err)
+}
+
+// RenameForm 是重命名保存配置的入参。
+type RenameForm struct {
+	Name string `json:"name" binding:"required,max=64"`
+}
+
+// PUT /plugins/codegen/configs/:id —— 修改保存配置的名称（重名报冲突）。
+func (h *handler) renameConfig(c *gin.Context) {
+	id, err := idgen.Parse(c.Param("id"))
+	if err != nil || id <= 0 {
+		response.Fail(c, response.BadRequest("error.bad_request"))
+		return
+	}
+	var f RenameForm
+	if !response.BindJSON(c, &f) {
+		return
+	}
+	v, err := h.svc.RenameConfig(c.Request.Context(), id, f.Name)
 	respond(c, v, err)
 }
 

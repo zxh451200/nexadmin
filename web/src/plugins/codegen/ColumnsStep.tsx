@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Info, Settings2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type Column } from '@/framework/components/DataTable'
@@ -25,9 +25,11 @@ interface Props {
   onProfileChange: (v: GenProfile) => void
   moduleError?: string
   goModuleError?: string
+  /** 放在基础配置表单之后、列配置表之前的附加步骤（主子表配置），避免被长表格埋到页面最底下。 */
+  subSlot?: ReactNode
 }
 
-export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, goModule, onGoModuleChange, profile, onProfileChange, moduleError, goModuleError }: Props) {
+export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, goModule, onGoModuleChange, profile, onProfileChange, moduleError, goModuleError, subSlot }: Props) {
   const { t } = useTranslation()
   const byName = new Map(cfg.map((c) => [c.name, c]))
   const patch = (name: string, p: Partial<ColumnConfig>) =>
@@ -36,6 +38,8 @@ export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, 
   // 系统列（id/tenant_id/时间戳）不可配置、每张表必然存在，默认收起——不收起的话
   // 四行灰行 × 四个禁用空勾选框把真正要配置的业务行淹没在一排排短横线里。
   const [showSystem, setShowSystem] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [batchOp, setBatchOp] = useState('')
   const [metadata, setMetadata] = useState<{ name: string; value: ColumnConfig }>()
   const metadataColumn = metadata ? schema.columns.find((c) => c.name === metadata.name) : undefined
   const patchMetadata = (p: Partial<ColumnConfig>) =>
@@ -57,6 +61,41 @@ export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, 
     const next = [...cfg]
     ;[next[a], next[b]] = [next[b], next[a]]
     onCfgChange(next.map((c, i) => ({ ...c, sort: i + 1 })))
+  }
+
+  // 批量设置：对勾选的业务列统一开关列表/查询/表单/必填，或恢复服务端推荐配置。
+  const batchApply = (op: string) => {
+    setBatchOp('')
+    const set = new Set(selected)
+    if (set.size === 0) return
+    const next = cfg.map((c) => {
+      if (!set.has(c.name)) return c
+      const col = schema.columns.find((x) => x.name === c.name)
+      if (!col || col.system || !col.supported) return c
+      switch (op) {
+        case 'listOn':
+          return { ...c, list: true }
+        case 'listOff':
+          return { ...c, list: false }
+        case 'queryOn':
+          return QUERYABLE.includes(col.kind) ? { ...c, query: true, queryOp: c.queryOp || QUERY_OPS[col.kind]?.[0] } : c
+        case 'queryOff':
+          return { ...c, query: false }
+        case 'formOn':
+          return { ...c, form: true }
+        case 'formOff':
+          return { ...c, form: false, required: false }
+        case 'requiredOn':
+          return REQUIRABLE.includes(col.kind) && c.form ? { ...c, required: true } : c
+        case 'requiredOff':
+          return { ...c, required: false }
+        case 'reset':
+          return { ...col.config, sort: c.sort }
+      }
+      return c
+    })
+    onCfgChange(next)
+    setSelected([])
   }
 
   // 系统列/不支持的列不做勾选，与控件列一致画短横线：一排能点但禁用的空框，比 "-" 更吵。
@@ -262,6 +301,7 @@ export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, 
           </div>
         </FormGrid>
       </FormLayout>
+      {subSlot}
       <DataTable
         columns={columns}
         data={rows}
@@ -269,6 +309,28 @@ export function ColumnsStep({ schema, cfg, onCfgChange, module, onModuleChange, 
         pagination={false}
         columnSettingsKey="plugin-codegen-columns"
         emptyText={t('plugin_codegen.col.empty')}
+        selection={{ selected, onChange: setSelected }}
+        batchActions={(ids) => (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('plugin_codegen.col.batchHint', { count: ids.length })}</span>
+            <Select value={batchOp} onValueChange={batchApply}>
+              <SelectTrigger className="h-8 w-40" aria-label={t('plugin_codegen.col.batch')}>
+                <SelectValue placeholder={t('plugin_codegen.col.batch')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="listOn">{t('plugin_codegen.col.batchListOn')}</SelectItem>
+                <SelectItem value="listOff">{t('plugin_codegen.col.batchListOff')}</SelectItem>
+                <SelectItem value="queryOn">{t('plugin_codegen.col.batchQueryOn')}</SelectItem>
+                <SelectItem value="queryOff">{t('plugin_codegen.col.batchQueryOff')}</SelectItem>
+                <SelectItem value="formOn">{t('plugin_codegen.col.batchFormOn')}</SelectItem>
+                <SelectItem value="formOff">{t('plugin_codegen.col.batchFormOff')}</SelectItem>
+                <SelectItem value="requiredOn">{t('plugin_codegen.col.batchRequiredOn')}</SelectItem>
+                <SelectItem value="requiredOff">{t('plugin_codegen.col.batchRequiredOff')}</SelectItem>
+                <SelectItem value="reset">{t('plugin_codegen.col.batchReset')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         toolbar={
           <>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

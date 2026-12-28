@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"nexadmin/core/migrate"
@@ -62,24 +63,46 @@ func truncateDiagnostic(s string) string {
 func (s *Service) validateOutput(ctx context.Context, spec *Spec, out *Output, root string) *ValidationReport {
 	report := newValidationReport()
 	out.Validation = report
+	// Go 编译与 TypeScript 类型检查互相独立，并行跑把一次预览的等待时间压到较慢的那一项。
+	var goErr, tsErr error
+	var wg sync.WaitGroup
+	if spec.HasBackend() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			goErr = s.cachedCompile("go\x00"+root+"\x00"+filesHash(spec.GoModule, out.Files, "go"), func() error {
+				return validateGoOutput(ctx, spec, out.Files, root)
+			})
+		}()
+	}
+	if spec.HasFrontend() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tsErr = s.cachedCompile("ts\x00"+root+"\x00"+filesHash("", out.Files, "ts"), func() error {
+				return validateTypeScriptOutput(ctx, out.Files, root)
+			})
+		}()
+	}
+	wg.Wait()
 	if spec.HasBackend() {
 		report.check("go_build", "passed", "", "")
-		if err := validateGoOutput(ctx, spec, out.Files, root); err != nil {
+		if goErr != nil {
 			code, status := "go_build_failed", "failed"
-			if errorsIsUnavailable(err) {
+			if errorsIsUnavailable(goErr) {
 				code, status = "go_build_skipped", "warning"
 			}
 			report.Checks[len(report.Checks)-1].Status = status
-			report.Issues = append(report.Issues, ValidationIssue{Code: code, Severity: status, Detail: truncateDiagnostic(err.Error())})
+			report.Issues = append(report.Issues, ValidationIssue{Code: code, Severity: status, Detail: truncateDiagnostic(goErr.Error())})
 		}
 	}
 	if spec.HasFrontend() {
-		if err := validateTypeScriptOutput(ctx, out.Files, root); err != nil {
+		if tsErr != nil {
 			status, code := "failed", "typescript_failed"
-			if errorsIsUnavailable(err) {
+			if errorsIsUnavailable(tsErr) {
 				status, code = "warning", "typescript_skipped"
 			}
-			report.check(code, status, "", err.Error())
+			report.check(code, status, "", tsErr.Error())
 		} else {
 			report.check("typescript", "passed", "", "")
 		}
@@ -111,6 +134,67 @@ func (s *Service) validateOutput(ctx context.Context, spec *Spec, out *Output, r
 		}
 	}
 	return report
+}
+
+const (
+	validationCacheTTL = 10 * time.Minute
+	validationCacheMax = 64
+)
+
+type validationCacheEntry struct {
+	err error
+	at  time.Time
+}
+
+// cachedCompile 按 key 复用编译校验结果（成功与失败都缓存）：同一份生成物在
+// preview / install-plan / install 之间不再重复跑 go build 与 tsc。
+// 失败也缓存是有意的——内容没变时重编只会得到同一个错误，还会让安装计划白等 90 秒。
+func (s *Service) cachedCompile(key string, run func() error) error {
+	s.valMu.Lock()
+	if s.valCache == nil {
+		s.valCache = make(map[string]validationCacheEntry)
+	}
+	if e, ok := s.valCache[key]; ok && time.Since(e.at) < validationCacheTTL {
+		s.valMu.Unlock()
+		return e.err
+	}
+	s.valMu.Unlock()
+
+	err := run()
+
+	s.valMu.Lock()
+	if len(s.valCache) >= validationCacheMax {
+		var oldestKey string
+		var oldest time.Time
+		for k, e := range s.valCache {
+			if oldestKey == "" || e.at.Before(oldest) {
+				oldestKey, oldest = k, e.at
+			}
+		}
+		if oldestKey != "" {
+			delete(s.valCache, oldestKey)
+		}
+	}
+	s.valCache[key] = validationCacheEntry{err: err, at: time.Now()}
+	s.valMu.Unlock()
+	return err
+}
+
+// filesHash 把指定语言的文件路径与内容压成一个摘要，作为编译缓存键。
+func filesHash(prefix string, files []File, lang string) string {
+	h := sha256.New()
+	h.Write([]byte(prefix))
+	for _, f := range files {
+		match := (lang == "go" && f.Lang == "go") || (lang == "ts" && (f.Lang == "ts" || f.Lang == "tsx"))
+		if !match {
+			continue
+		}
+		h.Write([]byte(f.Path))
+		h.Write([]byte{0})
+		h.Write([]byte(f.Content))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func errorsIsUnavailable(err error) bool {

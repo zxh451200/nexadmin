@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type Column } from '@/framework/components/DataTable'
 import { Badge } from '@/framework/ui/badge'
+import { Button } from '@/framework/ui/button'
 import { Checkbox } from '@/framework/ui/checkbox'
 import { Label } from '@/framework/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
-import { CONTROLS, REQUIRABLE, useSchema, type ColumnConfig, type ColumnInfo, type SubTableSpec, type TableInfo, type TableSchema } from './api'
+import { CONTROLS, REQUIRABLE, useSchema, type ColumnConfig, type ColumnInfo, type SubTableSpec, type TableDef, type TableInfo, type TableSchema } from './api'
+import { DefineTableDialog } from './DefineTableDialog'
 
 interface Props {
   tables: TableInfo[]
@@ -16,20 +19,25 @@ interface Props {
 }
 
 /**
- * 主子表的可选子表配置：选一张已有表（须有指向主表的 BIGINT *_id 列），
- * 配置哪些列进子行编辑器。子表不能凭空定义——它已经有自己的建表迁移。
+ * 主子表的子表配置：可以选一张已有表（须有指向主表的 BIGINT *_id 列），
+ * 也可以直接新建子表（附带三引擎迁移，同样需要一个 BIGINT *_id 外键列）。
+ * 配置哪些列进子行编辑器；子行随主表整存整取。
  */
 export function SubStep({ tables, mainTable, value, onChange }: Props) {
   const { t } = useTranslation()
   const schema = useSchema()
   const [table, setTable] = useState(value?.table ?? '')
   const [sc, setSc] = useState<TableSchema>()
+  const [rejected, setRejected] = useState(false)
+  const [defineOpen, setDefineOpen] = useState(false)
 
   useEffect(() => {
     setTable(value?.table ?? '')
   }, [value?.table])
 
-  // 选表后拉子表结构：外键默认取第一个 *_id 的 BIGINT 列，列配置用推荐值。
+  const defKey = value?.define ? JSON.stringify(value.define) : ''
+
+  // 选表 / 换定义后拉子表结构：外键默认取第一个 *_id 的 BIGINT 列，列配置用推荐值。
   useEffect(() => {
     if (!table) {
       setSc(undefined)
@@ -37,17 +45,24 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
     }
     let stale = false
     setSc(undefined)
+    setRejected(false)
+    const def = value?.define
     schema
-      .mutateAsync({ table })
+      .mutateAsync(def ? { define: def } : { table })
       .then((loaded) => {
         if (stale) return
         if (loaded.tree) {
-          // 树形子表没法整存整取（子行自身还要挂父级），直接拒绝并复位。
+          // 树形子表没法整存整取（子行自身还要挂父级），直接拒绝并复位并给出原因。
           setSc(undefined)
+          setRejected(true)
           onChange(undefined)
           return
         }
         setSc(loaded)
+        if (def) {
+          if (!value?.columns.length) onChange({ ...value!, columns: loaded.columns.map((c) => c.config) })
+          return
+        }
         if (table === value?.table) {
           return
         }
@@ -66,7 +81,23 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
       stale = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table])
+  }, [table, defKey])
+
+  // 新建子表：先拉一次推荐列配置，再交给上层；迁移编号与主表撞号时由后端顺延。
+  const onDefineSub = async (def: TableDef) => {
+    const name = `biz_${def.name.trim().replace(/^biz_/, '')}`
+    const fk = def.fields.find((f) => f.kind === 'id')?.name ?? ''
+    try {
+      const loaded = await schema.mutateAsync({ define: def })
+      setDefineOpen(false)
+      setTable(name)
+      setSc(loaded)
+      setRejected(false)
+      onChange({ table: name, foreignKey: fk, columns: loaded.columns.map((c) => c.config), define: def })
+    } catch {
+      // 错误提示由请求层统一弹出
+    }
+  }
 
   if (!mainTable) return null
 
@@ -167,12 +198,15 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          value={table || '__none__'}
+          value={value?.define ? '__define__' : table || '__none__'}
           onValueChange={(v) => {
             if (v === '__none__') {
               setTable('')
               setSc(undefined)
+              setRejected(false)
               onChange(undefined)
+            } else if (v === '__define__') {
+              setDefineOpen(true)
             } else {
               setTable(v)
             }
@@ -188,8 +222,15 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
                 {x.name}
               </SelectItem>
             ))}
+            <SelectItem value="__define__">{t('plugin_codegen.sub.define')}</SelectItem>
           </SelectContent>
         </Select>
+        {value?.define ? (
+          <Button variant="outline" size="sm" onClick={() => setDefineOpen(true)}>
+            <Pencil aria-hidden="true" />
+            {value.table}
+          </Button>
+        ) : null}
         {value ? (
           <Select value={value.foreignKey || '__none__'} onValueChange={(v) => onChange({ ...value, foreignKey: v === '__none__' ? '' : v })}>
             <SelectTrigger className="w-52" aria-label={t('plugin_codegen.sub.fk')}>
@@ -205,6 +246,8 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
           </Select>
         ) : null}
       </div>
+      {value?.define ? <p className="text-xs text-muted-foreground">{t('plugin_codegen.sub.defineHint')}</p> : null}
+      {rejected ? <p className="text-xs text-destructive">{t('plugin_codegen.sub.treeReject')}</p> : null}
       {value && !value.foreignKey ? <p className="text-xs text-destructive">{t('plugin_codegen.sub.fkRequired')}</p> : null}
       {value && sc ? (
         <DataTable
@@ -217,6 +260,7 @@ export function SubStep({ tables, mainTable, value, onChange }: Props) {
         />
       ) : null}
       {table && sc === undefined && schema.isPending ? <p className="text-xs text-muted-foreground">{t('common.loading')}</p> : null}
+      <DefineTableDialog open={defineOpen} onOpenChange={setDefineOpen} pending={schema.isPending} onSubmit={(def) => void onDefineSub(def)} />
     </section>
   )
 }

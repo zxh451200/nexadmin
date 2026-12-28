@@ -2,6 +2,7 @@
   "plugin_codegen": {
     "menu": "Code Generator",
     "title": "Code Generator",
+    "unsaved": "Unsaved changes",
     "description": "Free code generator: read an existing business table or define a new one, generate a Go module and frontend pages from a recommended config, preview them, then download a zip",
     "btn": { "download": "Download package", "install": "Write to project", "saveConfig": "Save config" },
     "steps": { "table": "1. Pick a table", "config": "2. Configure columns", "preview": "3. Preview & download" },
@@ -51,7 +52,8 @@
         "float": "Decimal",
         "bool": "Switch",
         "date": "Date",
-        "datetime": "Date & time"
+        "datetime": "Date & time",
+        "id": "Reference ID"
       },
       "errName": "Use lowercase letters, digits and underscores, starting with a letter, up to 48 characters (the biz_ prefix is added for you)",
       "errMigration": "Migration number must be 1-4 digits and greater than 0",
@@ -60,7 +62,9 @@
       "errReserved": "id / tenant_id / created_at / updated_at / deleted_at are system columns and cannot be field names",
       "errFieldDup": "Duplicate field name",
       "errLength": "Length must be an integer between 1 and 4000",
-      "errDict": "Dict codes use lowercase letters, digits and underscores, starting with a letter"
+      "errDict": "Dict codes use lowercase letters, digits and underscores, starting with a letter",
+      "errIdName": "Reference ID field names must end with _id",
+      "migrationAuto": "Auto-filled with the next available number {{n}}; you can change it"
     },
     "config": {
       "module": "Module name",
@@ -97,7 +101,18 @@
       "unsupported": "Unsupported",
       "empty": "This table has no columns",
       "showSystem": "Show system columns",
-      "showSystemHint": "System columns (id, tenant_id, timestamps) are generated automatically and need no configuration here"
+      "showSystemHint": "System columns (id, tenant_id, timestamps) are generated automatically and need no configuration here",
+      "batch": "Bulk set",
+      "batchHint": "{{count}} columns selected",
+      "batchListOn": "Show in list",
+      "batchListOff": "Hide from list",
+      "batchQueryOn": "Use as filter",
+      "batchQueryOff": "Remove filter",
+      "batchFormOn": "Include in form",
+      "batchFormOff": "Remove from form",
+      "batchRequiredOn": "Mark required",
+      "batchRequiredOff": "Clear required",
+      "batchReset": "Reset to recommended"
     },
     "controls": { "input": "Input", "textarea": "Textarea", "number": "Number", "switch": "Switch", "date": "Date", "datetime": "Date & time", "dict": "Dictionary" },
     "metadata": {
@@ -179,7 +194,18 @@
       "saved": "Config \"{{name}}\" saved — load it any time from Saved configs",
       "deleteConfirm": "Delete config \"{{name}}\"?",
       "deleteBatchConfirm": "Delete the {{count}} selected config(s)?",
-      "deletedPartial": "Deleted {{deleted}} of {{total}} config(s) (the rest may already be gone)"
+      "deletedPartial": "Deleted {{deleted}} of {{total}} config(s) (the rest may already be gone)",
+      "updatedAt": "Updated",
+      "search": "Search config name / module / table",
+      "overwriteConfirm": "A config named \"{{name}}\" already exists. Saving will overwrite it. Continue?",
+      "rename": "Rename",
+      "renameTitle": "Rename config",
+      "renameDone": "Renamed to \"{{name}}\"",
+      "export": "Export",
+      "import": "Import",
+      "importConfirm": "Import {{count}} configs? Configs with the same name will be overwritten.",
+      "importDone": "Imported {{count}} configs",
+      "importInvalid": "The file is not a valid codegen config export"
     },
     "install": {
       "title": "Write to project",
@@ -188,6 +214,8 @@
       "overwriteHint": "Only new files are written by default. Review the install plan first; overwritten files are backed up and restored automatically if installation fails.",
       "planFailed": "Could not read the install plan; please retry",
       "planBlocked": "Validation failed or a migration is protected, so installation is blocked",
+      "diff": "Show diff",
+      "disabled": "Writing to the project is disabled in this environment (NEXADMIN_CODEGEN_INSTALL=off); preview or download only.",
       "actions": { "new": "New", "unchanged": "Unchanged", "skipped": "Skip", "overwrite": "Overwrite", "protected": "Protected", "register": "Register module" },
       "register": "Register module automatically",
       "registerHint": "Adds one blank import inside the marker block of internal/modules/modules.go so routes and menus take effect after a restart; does nothing if it is already registered.",
@@ -205,7 +233,10 @@
       "registerAlready": "internal/modules/modules.go already imports this module; nothing was written.",
       "registerNoFile": "internal/modules/modules.go was not found, so the module was not registered; add the blank import manually as shown on the preview page.",
       "registerNoMarkers": "internal/modules/modules.go has no nexadmin:modules marker block, so the module was not registered; add the blank import manually.",
-      "registerFailed": "Module registration failed ({{error}}). Files were written; add the blank import manually as shown on the preview page."
+      "registerFailed": "Module registration failed ({{error}}). Files were written; add the blank import manually as shown on the preview page.",
+      "rollback": "Roll back this install",
+      "rollbackConfirm": "Restore files from the pre-install backup? Newly added files are deleted, overwritten files are restored, and files edited by hand after installation are skipped.",
+      "rollbackDone": "Rolled back: {{restored}} restored, {{removed}} removed, {{skipped}} skipped"
     },
     "sub": {
       "title": "Master-detail (optional)",
@@ -214,7 +245,10 @@
       "none": "No master-detail",
       "fk": "Foreign key",
       "fkRequired": "Pick the detail table's foreign-key column",
-      "treeReject": "A tree table cannot be a detail table"
+      "treeReject": "A tree table cannot be a detail table",
+      "define": "New detail table…",
+      "editDefine": "Edit detail table definition",
+      "defineHint": "The detail table is created from its definition and ships its own three-engine migrations; add a *_id field pointing at the main table (kind: Reference ID)."
     },
     "downloaded": "Package downloaded",
     "unsavedConfirm": "The current generation config has unsaved changes. Continuing will discard them. Continue?",

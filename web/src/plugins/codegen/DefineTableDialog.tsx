@@ -8,14 +8,14 @@ import { Checkbox } from '@/framework/ui/checkbox'
 import { Input } from '@/framework/ui/input'
 import { Label } from '@/framework/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
-import { REQUIRABLE, type FieldDef, type FieldKind, type TableDef } from './api'
+import { REQUIRABLE, useMeta, type FieldDef, type FieldKind, type TableDef } from './api'
 
 // 表名与列名走同一条标识符规则：与后端 plugins/codegen/ident.go 的 identRe 一字不差，
 // 前端不再自己收紧成 44 位（那会让 45–48 位的合法表名在这里被拒）。
 const IDENT_RE = /^[a-z][a-z0-9_]{0,47}$/
 const MIGRATION_RE = /^\d{1,4}$/
 const RESERVED = new Set(['id', 'tenant_id', 'created_at', 'updated_at', 'deleted_at'])
-const KINDS: FieldKind[] = ['string', 'text', 'int', 'float', 'bool', 'date', 'datetime']
+const KINDS: FieldKind[] = ['string', 'text', 'int', 'float', 'bool', 'date', 'datetime', 'id']
 
 let seq = 0
 
@@ -54,6 +54,7 @@ interface Props {
 /** 新建业务表：只定义结构，zip 里附带三引擎迁移，插件不写库。 */
 export function DefineTableDialog({ open, onOpenChange, pending, onSubmit }: Props) {
   const { t } = useTranslation()
+  const meta = useMeta()
   const [name, setName] = useState('')
   const [tenant, setTenant] = useState(true)
   const [softDelete, setSoftDelete] = useState(false)
@@ -61,14 +62,16 @@ export function DefineTableDialog({ open, onOpenChange, pending, onSubmit }: Pro
   const [rows, setRows] = useState<Row[]>([blankRow()])
   const [error, setError] = useState<string>()
 
+  // 打开时自动填入项目里下一个可用迁移编号（来自 /meta），用户仍可改。
   useEffect(() => {
     if (!open) return
     setName('')
     setTenant(true)
     setSoftDelete(false)
-    setMigration('001')
+    setMigration(meta.data?.nextMigration ?? '001')
     setRows([blankRow()])
     setError(undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const patch = (id: number, p: Partial<Row>) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, ...p } : r)))
@@ -85,6 +88,7 @@ export function DefineTableDialog({ open, onOpenChange, pending, onSubmit }: Pro
       if (!IDENT_RE.test(n)) return setError('errFieldName')
       if (RESERVED.has(n)) return setError('errReserved')
       if (seen.has(n)) return setError('errFieldDup')
+      if (r.kind === 'id' && !n.endsWith('_id')) return setError('errIdName')
       seen.add(n)
       if (r.kind === 'string') {
         if (r.dict.trim() && !IDENT_RE.test(r.dict.trim())) return setError('errDict')
@@ -163,7 +167,9 @@ export function DefineTableDialog({ open, onOpenChange, pending, onSubmit }: Pro
               inputMode="numeric"
               maxLength={4}
             />
-            <p className="text-xs text-muted-foreground">{t('plugin_codegen.define.migrationHint')}</p>
+            <p className="text-xs text-muted-foreground">
+              {meta.data ? t('plugin_codegen.define.migrationAuto', { n: meta.data.nextMigration }) : t('plugin_codegen.define.migrationHint')}
+            </p>
           </div>
         </div>
 

@@ -2,6 +2,7 @@
   "plugin_codegen": {
     "menu": "代码生成器",
     "title": "代码生成器",
+    "unsaved": "已修改",
     "description": "免费代码生成器：读取已有业务表，或直接定义新表；按推荐配置生成 Go 模块与前端页面，先预览再打包 zip 下载",
     "btn": { "download": "下载代码包", "install": "写入项目", "saveConfig": "保存配置" },
     "steps": { "table": "1. 选择表", "config": "2. 配置列", "preview": "3. 预览与下载" },
@@ -51,7 +52,8 @@
         "float": "小数",
         "bool": "开关",
         "date": "日期",
-        "datetime": "日期时间"
+        "datetime": "日期时间",
+        "id": "关联 ID"
       },
       "errName": "表名（不含 biz_ 前缀）需为小写字母开头，只含字母、数字、下划线，最长 48 位",
       "errMigration": "迁移编号需为 1-4 位数字且大于 0",
@@ -60,7 +62,9 @@
       "errReserved": "id / tenant_id / created_at / updated_at / deleted_at 是系统列，不能作为字段名",
       "errFieldDup": "字段名重复",
       "errLength": "长度需为 1-4000 的整数",
-      "errDict": "字典编码需为小写字母开头，只含字母、数字、下划线"
+      "errDict": "字典编码需为小写字母开头，只含字母、数字、下划线",
+      "errIdName": "关联 ID 字段名必须以 _id 结尾",
+      "migrationAuto": "已自动填入下一个可用编号 {{n}}，可手动修改"
     },
     "config": {
       "module": "模块名",
@@ -97,7 +101,18 @@
       "unsupported": "不支持",
       "empty": "这张表没有列",
       "showSystem": "显示系统列",
-      "showSystemHint": "系统列（id、tenant_id、时间戳）自动生成，不需要在这里配置"
+      "showSystemHint": "系统列（id、tenant_id、时间戳）自动生成，不需要在这里配置",
+      "batch": "批量设置",
+      "batchHint": "已选 {{count}} 列",
+      "batchListOn": "显示在列表",
+      "batchListOff": "从列表隐藏",
+      "batchQueryOn": "设为查询条件",
+      "batchQueryOff": "取消查询条件",
+      "batchFormOn": "加入表单",
+      "batchFormOff": "移出表单",
+      "batchRequiredOn": "设为必填",
+      "batchRequiredOff": "取消必填",
+      "batchReset": "恢复推荐配置"
     },
     "controls": { "input": "输入框", "textarea": "多行文本", "number": "数字", "switch": "开关", "date": "日期", "datetime": "日期时间", "dict": "字典下拉" },
     "metadata": {
@@ -179,7 +194,18 @@
       "saved": "已保存配置「{{name}}」，在「已保存配置」里可随时载入",
       "deleteConfirm": "删除配置「{{name}}」？",
       "deleteBatchConfirm": "确认删除选中的 {{count}} 个配置？",
-      "deletedPartial": "已删除 {{deleted}}/{{total}} 个配置（其余可能已被删除）"
+      "deletedPartial": "已删除 {{deleted}}/{{total}} 个配置（其余可能已被删除）",
+      "updatedAt": "更新时间",
+      "search": "搜索配置名称 / 模块 / 表",
+      "overwriteConfirm": "已存在名为「{{name}}」的配置，保存会覆盖更新它。确定继续吗？",
+      "rename": "重命名",
+      "renameTitle": "重命名配置",
+      "renameDone": "已重命名为「{{name}}」",
+      "export": "导出",
+      "import": "导入",
+      "importConfirm": "导入 {{count}} 份配置？同名配置会被覆盖更新。",
+      "importDone": "已导入 {{count}} 份配置",
+      "importInvalid": "文件内容不是有效的生成配置"
     },
     "install": {
       "title": "写入项目",
@@ -188,6 +214,8 @@
       "overwriteHint": "默认只新增不覆盖。写入前先展示安装计划；覆盖文件会先备份，失败时自动回滚。",
       "planFailed": "安装计划读取失败，请重试",
       "planBlocked": "存在校验失败或受保护迁移，当前不能写入",
+      "diff": "查看差异",
+      "disabled": "当前环境已禁用「写入项目」（NEXADMIN_CODEGEN_INSTALL=off），只能预览或下载。",
       "actions": { "new": "新增", "unchanged": "无需改动", "skipped": "跳过", "overwrite": "覆盖", "protected": "受保护", "register": "注册模块" },
       "register": "自动注册模块",
       "registerHint": "在 internal/modules/modules.go 的标记区加一行空导入，重启后路由与菜单才会生效；已注册过则不动。",
@@ -205,7 +233,10 @@
       "registerAlready": "internal/modules/modules.go 里已有该模块的空导入，未重复写入。",
       "registerNoFile": "没找到 internal/modules/modules.go，模块未自动注册；请按预览页的提示手工加一行空导入。",
       "registerNoMarkers": "internal/modules/modules.go 缺少 nexadmin:modules 标记区，模块未自动注册；请手工加一行空导入。",
-      "registerFailed": "模块注册失败（{{error}}）；文件已写入，请按预览页的提示手工加一行空导入。"
+      "registerFailed": "模块注册失败（{{error}}）；文件已写入，请按预览页的提示手工加一行空导入。",
+      "rollback": "回滚本次写入",
+      "rollbackConfirm": "按本次写入前的备份恢复文件？新增的文件会被删除，被覆盖的文件会还原；写入之后被手工改过的文件会跳过。",
+      "rollbackDone": "已回滚：还原 {{restored}} 个，删除 {{removed}} 个，跳过 {{skipped}} 个"
     },
     "sub": {
       "title": "主子表（可选）",
@@ -214,7 +245,10 @@
       "none": "不生成主子表",
       "fk": "外键列",
       "fkRequired": "请选择子表里指向主表的外键列",
-      "treeReject": "树形表不能作为主子表的子表"
+      "treeReject": "树形表不能作为主子表的子表",
+      "define": "新建子表…",
+      "editDefine": "编辑子表定义",
+      "defineHint": "子表按定义新建，生成物会附带它的三引擎迁移；请为它添加一个指向主表的 *_id 字段（类型选「关联 ID」）。"
     },
     "downloaded": "代码包已下载",
     "unsavedConfirm": "当前生成配置尚未保存，继续会丢弃这些修改。确定继续吗？",

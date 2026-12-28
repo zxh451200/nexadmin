@@ -10,10 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 
 	"nexadmin/core/response"
+	"nexadmin/pkg/scaffold"
 )
 
 type InstallFile struct {
@@ -21,7 +21,9 @@ type InstallFile struct {
 	Action        string `json:"action"`
 	CurrentHash   string `json:"currentHash,omitempty"`
 	GeneratedHash string `json:"generatedHash,omitempty"`
-	Content       string `json:"-"`
+	// Diff 是覆盖 / 注册前的逐行差异（unified diff），只给界面预览用；未覆盖时为空。
+	Diff    string `json:"diff,omitempty"`
+	Content string `json:"-"`
 }
 
 type InstallPlan struct {
@@ -46,12 +48,10 @@ type InstallResult struct {
 	Validation    *ValidationReport `json:"validation,omitempty"`
 }
 
-const (
-	modulesMarkBegin = "// nexadmin:modules:begin"
-	modulesMarkEnd   = "// nexadmin:modules:end"
-)
-
 func (s *Service) PlanInstall(ctx context.Context, req GenRequest, overwrite, register bool) (*InstallPlan, error) {
+	if !installEnabled() {
+		return nil, response.Forbidden("codegen.install_disabled")
+	}
 	spec, out, err := s.generate(ctx, req)
 	if err != nil {
 		return nil, err
@@ -96,6 +96,9 @@ func (s *Service) PlanInstall(ctx context.Context, req GenRequest, overwrite, re
 		}
 		if err == nil {
 			entry.CurrentHash = contentHash(string(old))
+			if entry.Action == "overwrite" {
+				entry.Diff = unifiedDiff(f.Path, string(old), f.Content)
+			}
 		}
 		plan.Files = append(plan.Files, entry)
 	}
@@ -106,7 +109,7 @@ func (s *Service) PlanInstall(ctx context.Context, req GenRequest, overwrite, re
 			plan.RegisterNote, plan.RegisterError = "failed", regErr.Error()
 		} else if changed {
 			old, _ := os.ReadFile(filepath.Join(root, "internal", "modules", "modules.go"))
-			plan.Files = append(plan.Files, InstallFile{Path: "internal/modules/modules.go", Action: "register", CurrentHash: contentHash(string(old)), GeneratedHash: contentHash(content), Content: content})
+			plan.Files = append(plan.Files, InstallFile{Path: scaffold.ModulesFile, Action: "register", CurrentHash: contentHash(string(old)), GeneratedHash: contentHash(content), Diff: unifiedDiff(scaffold.ModulesFile, string(old), content), Content: content})
 		}
 	}
 	for _, f := range plan.Files {
@@ -168,6 +171,114 @@ type installBackup struct {
 	Mode        fs.FileMode `json:"mode"`
 	Hash        string      `json:"hash,omitempty"`
 	CurrentHash string      `json:"currentHash,omitempty"`
+}
+
+// RollbackResult 是一次回滚的结果：restored 为写回原件的文件，removed 为删除的新增文件，
+// skipped 为当前内容已被改动（或文件已不在）而未动的文件。
+type RollbackResult struct {
+	Restored []string `json:"restored"`
+	Removed  []string `json:"removed"`
+	Skipped  []string `json:"skipped"`
+}
+
+// RollbackInstall 按一次 install 留下的备份清单把文件恢复到写入前状态：
+// 新增的文件删除，覆盖/注册的文件用备份原件写回。当前内容已不等于本次写入内容（用户后来
+// 手工改过）或文件已不存在时跳过，避免把后续修改覆盖掉。备份目录只接受本进程在系统
+// 临时目录下创建的那种目录，防止被拿来回写任意路径。
+func (s *Service) RollbackInstall(ctx context.Context, backupDir string) (*RollbackResult, error) {
+	dir, err := validBackupDir(backupDir)
+	if err != nil {
+		return nil, response.BadRequest("codegen.rollback_invalid").Wrap(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return nil, response.BadRequest("codegen.rollback_invalid").Wrap(err)
+	}
+	var manifest []installBackup
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		return nil, response.BadRequest("codegen.rollback_invalid").Wrap(err)
+	}
+	root, err := projectRoot()
+	if err != nil {
+		return nil, response.BadRequest("codegen.install_no_root").Wrap(err)
+	}
+	res := &RollbackResult{Restored: []string{}, Removed: []string{}, Skipped: []string{}}
+	originals := filepath.Join(dir, "original")
+	// 倒序处理：与写入顺序相反，先撤后写的文件。
+	for i := len(manifest) - 1; i >= 0; i-- {
+		rec := manifest[i]
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		full, err := safeTarget(root, rec.Path)
+		if err != nil {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		cur, readErr := os.ReadFile(full)
+		if rec.Action == "new" {
+			if readErr != nil || contentHash(string(cur)) != rec.Hash {
+				res.Skipped = append(res.Skipped, rec.Path)
+				continue
+			}
+			if err := os.Remove(full); err != nil {
+				res.Skipped = append(res.Skipped, rec.Path)
+				continue
+			}
+			res.Removed = append(res.Removed, rec.Path)
+			continue
+		}
+		if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		if readErr == nil && contentHash(string(cur)) != rec.Hash {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		old, err := os.ReadFile(filepath.Join(originals, filepath.FromSlash(rec.Path)))
+		if err != nil {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		mode := rec.Mode
+		if mode == 0 {
+			mode = 0o644
+		}
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		if err := writeFileAtomic(full, old, mode); err != nil {
+			res.Skipped = append(res.Skipped, rec.Path)
+			continue
+		}
+		res.Restored = append(res.Restored, rec.Path)
+	}
+	return res, nil
+}
+
+// validBackupDir 只认系统临时目录下、名字带 nexadmin-codegen-backup- 前缀的目录（commitInstall 的产物）。
+func validBackupDir(dir string) (string, error) {
+	if dir == "" || !filepath.IsAbs(dir) {
+		return "", fmt.Errorf("backup dir must be an absolute path")
+	}
+	clean := filepath.Clean(dir)
+	if !strings.HasPrefix(filepath.Base(clean), "nexadmin-codegen-backup-") {
+		return "", fmt.Errorf("not a codegen backup dir")
+	}
+	resolved, err := filepath.EvalSymlinks(clean)
+	if err != nil {
+		return "", err
+	}
+	tmp, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		tmp = filepath.Clean(os.TempDir())
+	}
+	if filepath.Dir(resolved) != tmp {
+		return "", fmt.Errorf("backup dir is outside the temp root")
+	}
+	return resolved, nil
 }
 
 func commitInstall(plan *InstallPlan) error {
@@ -334,7 +445,7 @@ func safeTarget(root, rel string) (string, error) {
 }
 
 func moduleRegistration(root, importPath string) (content string, changed bool, note string, err error) {
-	file, err := safeTarget(root, "internal/modules/modules.go")
+	file, err := safeTarget(root, scaffold.ModulesFile)
 	if err != nil {
 		return "", false, "", err
 	}
@@ -345,40 +456,35 @@ func moduleRegistration(root, importPath string) (content string, changed bool, 
 	if err != nil {
 		return "", false, "", err
 	}
-	line := fmt.Sprintf(`_ %q`, importPath)
-	lines := strings.Split(string(src), "\n")
-	begin, end := -1, -1
-	for i, l := range lines {
-		switch strings.TrimSpace(l) {
-		case modulesMarkBegin:
-			begin = i
-		case modulesMarkEnd:
-			end = i
-		}
-	}
-	if begin < 0 || end <= begin {
+	if !hasModulesMarkers(src) {
 		return "", false, "no_markers", nil
 	}
-	specs := make([]string, 0, end-begin)
-	for _, l := range lines[begin+1 : end] {
-		if t := strings.TrimSpace(l); t != "" {
-			if t == line {
-				return "", false, "already", nil
-			}
-			specs = append(specs, t)
+	if strings.Contains(string(src), fmt.Sprintf(`_ %q`, importPath)) {
+		return "", false, "already", nil
+	}
+	updated, changed, err := scaffold.UpdateModulesFile(src, importPath)
+	if err != nil {
+		if errors.Is(err, scaffold.ErrNoMarkers) {
+			return "", false, "no_markers", nil
 		}
+		return "", false, "", err
 	}
-	specs = append(specs, line)
-	sort.Strings(specs)
-	out := make([]string, 0, len(lines))
-	out = append(out, lines[:begin+1]...)
-	for _, s := range specs {
-		out = append(out, "\t"+s)
-	}
-	out = append(out, lines[end:]...)
-	formatted, err := format.Source([]byte(strings.Join(out, "\n")))
+	formatted, err := format.Source(updated)
 	if err != nil {
 		return "", false, "", err
 	}
-	return string(formatted), true, "", nil
+	return string(formatted), changed, "", nil
+}
+
+func hasModulesMarkers(src []byte) bool {
+	begin, end := false, false
+	for _, l := range strings.Split(string(src), "\n") {
+		switch strings.TrimSpace(l) {
+		case scaffold.ModulesMarkBegin:
+			begin = true
+		case scaffold.ModulesMarkEnd:
+			end = true
+		}
+	}
+	return begin && end
 }

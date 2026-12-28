@@ -958,6 +958,9 @@ codegen:
   install_conflict: "目标文件冲突或路径不安全，未写入任何文件"
   validation_failed: "生成物校验未通过，请修复预览中的诊断后再下载或写入"
   config_too_many: "保存的配置太多（上限 200），请先清理不需要的配置"
+  rollback_invalid: "备份目录无效或已过期，无法回滚"
+  install_disabled: "当前环境已禁用「写入项目」（NEXADMIN_CODEGEN_INSTALL=off），请使用预览或下载"
+  config_name_exists: "已存在同名配置，请换一个名称"
 report:
   record_not_found: "记录不存在"
   query_timeout: "查询超时，请缩小范围后重试"

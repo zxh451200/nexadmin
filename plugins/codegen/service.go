@@ -6,13 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"gorm.io/gorm"
 
 	"nexadmin/core/response"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/scaffold"
 )
 
 // Service 是代码生成器的业务层。渲染无状态：读当前库的表结构或按定义合成，结果全在内存里；
@@ -20,6 +23,11 @@ import (
 type Service struct {
 	reader SchemaReader
 	db     *gorm.DB
+
+	// 编译校验缓存：go build / tsc 的结果按「生成内容哈希 + 项目根」复用，
+	// 让 preview → install-plan → install 的同一次生成只真正编译一遍。
+	valMu    sync.Mutex
+	valCache map[string]validationCacheEntry
 }
 
 // NewService 创建服务。db 可为 nil（单测只渲染时）：配置读写随之不可用。
@@ -36,6 +44,8 @@ type SubTableSpec struct {
 	Table      string         `json:"table" binding:"max=64"`
 	ForeignKey string         `json:"foreignKey" binding:"max=64"`
 	Columns    []ColumnConfig `json:"columns" binding:"max=200,dive"`
+	// Define 非空时子表也按定义新建（生成物附带子表的三引擎迁移）；Table 可留空或填 biz_<name>。
+	Define *TableDef `json:"define"`
 }
 
 // GenRequest 是 /preview 与 /download 的请求体。Table 与 Define 二选一：已有表给 Table，
@@ -162,6 +172,26 @@ func (s *Service) generate(ctx context.Context, req GenRequest) (*Spec, *Output,
 	if err := ValidModule(req.Module); err != nil {
 		return nil, nil, badReq(err)
 	}
+	root, _ := projectRoot()
+	// 新建表没填迁移编号时自动取项目里下一个可用编号；子表与主表撞号时顺延到主表之后。
+	if req.Define != nil && strings.TrimSpace(req.Define.Migration) == "" {
+		req.Define.Migration = nextMigration(root, 0)
+	}
+	mainNum := 0
+	if req.Define != nil {
+		_, _ = fmt.Sscanf(strings.TrimSpace(req.Define.Migration), "%d", &mainNum)
+	}
+	if req.Sub != nil && req.Sub.Define != nil {
+		raw := strings.TrimSpace(req.Sub.Define.Migration)
+		if raw == "" {
+			req.Sub.Define.Migration = nextMigration(root, mainNum)
+		} else if mainNum > 0 {
+			if n, err := strconv.Atoi(raw); err == nil && n == mainNum {
+				// 与主表撞号：顺延到主表之后，避免两份迁移互相覆盖
+				req.Sub.Define.Migration = nextMigration(root, mainNum)
+			}
+		}
+	}
 	a, def, err := s.resolve(ctx, req.Table, req.Define)
 	if err != nil {
 		return nil, nil, err
@@ -174,12 +204,34 @@ func (s *Service) generate(ctx context.Context, req GenRequest) (*Spec, *Output,
 		spec.Migrations = def.migrations()
 	}
 	if req.Sub != nil {
-		if req.Sub.Table == a.Table {
-			return nil, nil, badReq(fmt.Errorf("sub table must differ from the main table"))
-		}
-		subA, err := s.analyze(ctx, req.Sub.Table)
-		if err != nil {
-			return nil, nil, err
+		var subA *Analysis
+		var subTD *tableDef
+		if req.Sub.Define != nil {
+			subTD, err = req.Sub.Define.normalize()
+			if err != nil {
+				return nil, nil, badReq(err)
+			}
+			if subTD.table == a.Table {
+				return nil, nil, badReq(fmt.Errorf("sub table must differ from the main table"))
+			}
+			if req.Sub.Table != "" && req.Sub.Table != subTD.table {
+				return nil, nil, badReq(fmt.Errorf("sub table %q does not match define %q", req.Sub.Table, subTD.table))
+			}
+			subA, err = analyze(subTD.table, subTD.rawColumns())
+			if err != nil {
+				return nil, nil, badReq(err)
+			}
+		} else {
+			if req.Sub.Table == "" {
+				return nil, nil, badReq(fmt.Errorf("sub table is required"))
+			}
+			if req.Sub.Table == a.Table {
+				return nil, nil, badReq(fmt.Errorf("sub table must differ from the main table"))
+			}
+			subA, err = s.analyze(ctx, req.Sub.Table)
+			if err != nil {
+				return nil, nil, err
+			}
 		}
 		sub, err := buildSubSpec(subA, req.Sub.ForeignKey, req.Sub.Columns, spec.Pascal)
 		if err != nil {
@@ -188,71 +240,73 @@ func (s *Service) generate(ctx context.Context, req GenRequest) (*Spec, *Output,
 		if sub.Tenant && !spec.Tenant {
 			return nil, nil, badReq(fmt.Errorf("sub table %q is tenant-scoped but the main table is not", sub.Table))
 		}
+		if subTD != nil {
+			spec.Migrations = append(spec.Migrations, subTD.migrations()...)
+		}
 		spec.Sub = sub
 	}
 	out, err := Render(spec)
 	if err != nil {
 		return nil, nil, response.Internal().Wrap(err)
 	}
-	root, _ := projectRoot()
 	s.validateOutput(ctx, spec, out, root)
 	return spec, out, nil
+}
+
+// nextMigration 返回项目里下一个可用迁移编号；after 是本次已占用的最大编号（0 表示无）。
+func nextMigration(root string, after int) string {
+	n := 1
+	if got, err := scaffold.NextMigrationNumber(root); err == nil {
+		n = got
+	}
+	if after >= n {
+		n = after + 1
+	}
+	return fmt.Sprintf("%03d", n)
 }
 
 // projectRoot 解析写入根目录：优先 NEXADMIN_ROOT 环境变量，否则用后端进程的工作目录
 // （dev 模式 `go run ./cmd/server` 就是仓库根）。只有看起来像项目根（有 go.mod）的
 // 目录才接受——写错地方比写不了更糟。
-func projectRoot() (string, error) {
-	root := os.Getenv("NEXADMIN_ROOT")
-	if root == "" {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "", err
-		}
-		root = wd
-	}
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		return "", fmt.Errorf("%q has no go.mod; set NEXADMIN_ROOT to the project root", root)
-	}
-	return filepath.Abs(root)
-}
+func projectRoot() (string, error) { return scaffold.ProjectRoot() }
 
 // detectGoModule 是「Go 模块路径」留空时的 import 前缀：从项目根向上找最近的 go.mod，读它的 module 行。
 // 母版里得到 nexadmin（与旧默认一致），派生项目里得到用户自己的模块路径——
 // 写死 nexadmin 会让二开项目生成的代码 import 一个根本不存在的包。
-// 找不到 go.mod 时报错而不是悄悄回落 nexadmin：悄悄生成的代码要到编译那一刻才炸，
-// 而且报的是「package nexadmin/... does not exist」，与真正的原因（根目录没定位到）隔了一层。
 func detectGoModule() (string, error) {
-	dir, err := projectRoot()
+	m, err := scaffold.DetectGoModule()
 	if err != nil {
-		if dir, err = os.Getwd(); err != nil {
-			return "", response.BadRequest("codegen.install_no_root").Wrap(err)
-		}
+		return "", response.BadRequest("codegen.install_no_root").Wrap(err)
 	}
-	for d := filepath.Clean(dir); ; {
-		if m, ok := goModuleLine(filepath.Join(d, "go.mod")); ok {
-			return m, nil
-		}
-		up := filepath.Dir(d)
-		if up == d {
-			return "", response.BadRequest("codegen.install_no_root").Wrap(fmt.Errorf("%q 往上没有 go.mod", filepath.Clean(dir)))
-		}
-		d = up
-	}
+	return m, nil
 }
 
 // goModuleLine 读 go.mod 的 module 行（只认 `module <路径>` 单行写法）。
-func goModuleLine(path string) (string, bool) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", false
+func goModuleLine(path string) (string, bool) { return scaffold.GoModuleLine(path) }
+
+// Meta 是向导启动时读取的环境能力：是否允许直写项目，以及下一个可用迁移编号。
+type Meta struct {
+	InstallEnabled bool   `json:"installEnabled"`
+	NextMigration  string `json:"nextMigration"`
+}
+
+// installEnabled 由环境变量 NEXADMIN_CODEGEN_INSTALL 控制（off/false/0/no 关闭），默认开启。
+// 生产环境或共享部署可关掉直写项目，只保留预览与下载。
+func installEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("NEXADMIN_CODEGEN_INSTALL"))) {
+	case "off", "false", "0", "no":
+		return false
 	}
-	for _, l := range strings.Split(string(raw), "\n") {
-		if f := strings.Fields(l); len(f) == 2 && f[0] == "module" {
-			return strings.Trim(f[1], `"`), true
-		}
+	return true
+}
+
+// Meta 返回当前环境的生成器能力。
+func (s *Service) Meta() Meta {
+	m := Meta{InstallEnabled: installEnabled(), NextMigration: "001"}
+	if root, err := projectRoot(); err == nil {
+		m.NextMigration = nextMigration(root, 0)
 	}
-	return "", false
+	return m
 }
 
 // ---- 保存的生成配置 ----
@@ -274,15 +328,16 @@ type ConfigForm struct {
 
 // SavedConfig 是载入配置所需的最小形状（前端据此还原向导状态）。
 type SavedConfig struct {
-	ID       idgen.ID       `json:"id"`
-	Name     string         `json:"name"`
-	Module   string         `json:"module"`
-	GoModule string         `json:"goModule"`
-	Profile  string         `json:"profile"`
-	Table    string         `json:"table"`
-	Define   *TableDef      `json:"define,omitempty"`
-	Columns  []ColumnConfig `json:"columns"`
-	Sub      *SubTableSpec  `json:"sub,omitempty"`
+	ID        idgen.ID       `json:"id"`
+	Name      string         `json:"name"`
+	Module    string         `json:"module"`
+	GoModule  string         `json:"goModule"`
+	Profile   string         `json:"profile"`
+	Table     string         `json:"table"`
+	Define    *TableDef      `json:"define,omitempty"`
+	Columns   []ColumnConfig `json:"columns"`
+	Sub       *SubTableSpec  `json:"sub,omitempty"`
+	UpdatedAt time.Time      `json:"updatedAt"`
 }
 
 // ListConfigs 列出全部保存的配置（按更新时间倒序）。
@@ -388,6 +443,41 @@ func (s *Service) DeleteConfig(ctx context.Context, id idgen.ID) error {
 	return s.db.WithContext(ctx).Delete(&CodegenConfig{}, "id = ?", int64(id)).Error
 }
 
+// RenameConfig 修改一份保存的配置名称；重名报冲突，不改动其它字段。
+func (s *Service) RenameConfig(ctx context.Context, id idgen.ID, name string) (*SavedConfig, error) {
+	if s.db == nil {
+		return nil, response.Internal()
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, badReq(fmt.Errorf("config name is required"))
+	}
+	var row CodegenConfig
+	if err := s.db.WithContext(ctx).First(&row, int64(id)).Error; err != nil {
+		if isNotFound(err) {
+			return nil, response.NotFound("error.not_found")
+		}
+		return nil, err
+	}
+	if row.Name == name {
+		v := row.view()
+		return &v, nil
+	}
+	var dup int64
+	if err := s.db.WithContext(ctx).Model(&CodegenConfig{}).Where("name = ? AND id <> ?", name, int64(id)).Count(&dup).Error; err != nil {
+		return nil, err
+	}
+	if dup > 0 {
+		return nil, response.Conflict("codegen.config_name_exists")
+	}
+	row.Name = name
+	if err := s.db.WithContext(ctx).Save(&row).Error; err != nil {
+		return nil, err
+	}
+	v := row.view()
+	return &v, nil
+}
+
 // DeleteConfigs 批量删除保存的生成配置。逐条判断与单条 DeleteConfig 完全一致：一行配置自包含
 // （表定义 / 列配置 / 子表都在同一行的 JSON 列里），既不引用别的表也没有「内置不可删」这类护栏，
 // 所以批量也不新增判断；一条 DELETE 在 GORM 自带事务里走完，不会出现「删了一半」。
@@ -416,7 +506,7 @@ func isNotFound(err error) bool { return errors.Is(err, gorm.ErrRecordNotFound) 
 
 // view 把存储行还原成可载入的配置；JSON 损坏按缺失处理（配置坏了不该挡住列表）。
 func (r CodegenConfig) view() SavedConfig {
-	v := SavedConfig{ID: r.ID, Name: r.Name, Module: r.Module, GoModule: r.GoModule, Profile: normalizeProfile(r.Profile), Table: r.Table}
+	v := SavedConfig{ID: r.ID, Name: r.Name, Module: r.Module, GoModule: r.GoModule, Profile: normalizeProfile(r.Profile), Table: r.Table, UpdatedAt: r.UpdatedAt}
 	if r.DefineJSON != "" {
 		var d TableDef
 		if json.Unmarshal([]byte(r.DefineJSON), &d) == nil {

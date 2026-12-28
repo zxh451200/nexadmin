@@ -958,6 +958,9 @@ codegen:
   install_conflict: "A target file conflicts or its path is unsafe; no files were written"
   validation_failed: "Generated output failed validation; fix the preview diagnostics before downloading or installing"
   config_too_many: "Too many saved configs (limit 200). Clean up the ones you no longer need first."
+  rollback_invalid: "The backup folder is invalid or expired, so it cannot be rolled back"
+  install_disabled: "Writing to the project is disabled in this environment (NEXADMIN_CODEGEN_INSTALL=off); use preview or download"
+  config_name_exists: "A config with this name already exists; pick another name"
 report:
   record_not_found: "Record not found."
   query_timeout: "The query timed out. Please narrow the scope and try again."

@@ -4,7 +4,7 @@ import { api, http } from '@/framework/request/http'
 export type Kind = 'string' | 'text' | 'int' | 'float' | 'decimal' | 'bool' | 'date' | 'datetime' | 'id' | ''
 export type Control = 'input' | 'textarea' | 'number' | 'switch' | 'date' | 'datetime' | 'dict'
 export type QueryOp = 'like' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'between'
-export type FieldKind = 'string' | 'text' | 'int' | 'float' | 'bool' | 'date' | 'datetime'
+export type FieldKind = 'string' | 'text' | 'int' | 'float' | 'bool' | 'date' | 'datetime' | 'id'
 export type GenProfile = 'full' | 'backend' | 'frontend'
 
 export interface TableInfo {
@@ -60,11 +60,13 @@ export interface TableSchema {
   columns: ColumnInfo[]
 }
 
-/** 主子表模式的子表：table 必须已存在，foreignKey 是子表里指向主表的 BIGINT *_id 列。 */
+/** 主子表模式的子表：foreignKey 是子表里指向主表的 BIGINT *_id 列。
+ *  table 已存在时直接读库；define 非空时子表也按定义新建（生成物附带子表迁移）。 */
 export interface SubTableSpec {
   table: string
   foreignKey: string
   columns: ColumnConfig[]
+  define?: TableDef
 }
 
 export interface GenRequest {
@@ -141,6 +143,19 @@ export const MODULE_RE = /^[a-z][a-z0-9]{0,30}$/
 export const GO_MODULE_RE = /^[a-z0-9][a-z0-9._~-]*(\/[a-z0-9][a-z0-9._~-]*){0,6}$/
 export const DICT_CODE_RE = /^[a-z][a-z0-9_]{0,47}$/
 
+/** 环境能力：是否允许直写项目（NEXADMIN_CODEGEN_INSTALL=off 可关掉）与下一个可用迁移编号。 */
+export interface CodegenMeta {
+  installEnabled: boolean
+  nextMigration: string
+}
+
+export function useMeta() {
+  return useQuery({
+    queryKey: [...KEY, 'meta'],
+    queryFn: () => api.get<CodegenMeta>(`${BASE}/meta`),
+  })
+}
+
 export function useTables() {
   return useQuery({
     queryKey: [...KEY, 'tables'],
@@ -216,6 +231,8 @@ export interface InstallFile {
   action: 'new' | 'unchanged' | 'skipped' | 'overwrite' | 'protected' | 'register'
   currentHash?: string
   generatedHash?: string
+  /** 覆盖 / 注册前的逐行差异（unified diff），供安装计划里展开查看 */
+  diff?: string
 }
 
 export interface InstallPlan {
@@ -245,6 +262,19 @@ export function useInstall() {
   })
 }
 
+/** 按一次 install 留下的备份目录回滚：restored 为还原的原文件，removed 为删掉的新增文件，skipped 为之后被改过而跳过的文件。 */
+export interface RollbackResult {
+  restored: string[]
+  removed: string[]
+  skipped: string[]
+}
+
+export function useRollbackInstall() {
+  return useMutation({
+    mutationFn: (backupDir: string) => api.post<RollbackResult>(`${BASE}/install/rollback`, { backupDir }),
+  })
+}
+
 /** 保存下来的生成配置：载入后向导恢复到保存时的状态，继续改。 */
 export interface SavedGenConfig {
   id: string
@@ -256,6 +286,7 @@ export interface SavedGenConfig {
   define?: TableDef
   columns?: ColumnConfig[]
   sub?: SubTableSpec
+  updatedAt?: string
 }
 
 export function useConfigs() {
@@ -281,6 +312,15 @@ export function useSaveConfig() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (req: SaveConfigReq) => api.post<SavedGenConfig>(`${BASE}/configs`, req),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: [...KEY, 'configs'] }),
+  })
+}
+
+/** 重命名保存的配置；重名时后端报冲突。 */
+export function useRenameConfig() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => api.put<SavedGenConfig>(`${BASE}/configs/${id}`, { name }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [...KEY, 'configs'] }),
   })
 }

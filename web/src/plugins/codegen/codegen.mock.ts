@@ -50,11 +50,13 @@ let savedConfigs: SavedGenConfig[] = [
     id: '7440000000000000001', name: '文章模块（示例）', module: 'article', goModule: '',
     table: 'biz_article',
     columns: [],
+    updatedAt: '2026-12-20T08:00:00.000Z',
   },
   {
     id: '7440000000000000002', name: '联系人模块（示例）', module: 'contact', goModule: '',
     table: 'biz_contact',
     columns: [],
+    updatedAt: '2026-12-21T08:00:00.000Z',
   },
 ]
 
@@ -120,7 +122,7 @@ function schemaOf(table: string): TableSchema {
 }
 
 const RAW_TYPE: Record<FieldKind, string> = {
-  string: 'varchar', text: 'text', int: 'int', float: 'double', bool: 'bool', date: 'date', datetime: 'datetime',
+  string: 'varchar', text: 'text', int: 'int', float: 'double', bool: 'bool', date: 'date', datetime: 'datetime', id: 'bigint',
 }
 
 function schemaOfDef(def: TableDef): TableSchema {
@@ -137,9 +139,10 @@ function schemaOfDef(def: TableDef): TableSchema {
     if (!(f.kind in RAW_TYPE)) mockError(400, `invalid kind ${f.kind}`)
     const requirable = REQUIRABLE_KINDS.includes(f.kind)
     if (f.required && !requirable) mockError(400, `field ${f.name} cannot be required`)
+    if (f.kind === 'id' && !f.name.endsWith('_id')) mockError(400, `field ${f.name} must end with _id`)
     defs.push([f.name, RAW_TYPE[f.kind], f.kind, {
       nullable: requirable ? !f.required : false,
-      def: !requirable,
+      def: !requirable && f.kind !== 'id',
       comment: f.comment,
       length: f.kind === 'string' ? (f.dict ? 64 : f.length || 255) : undefined,
       dict: f.dict,
@@ -181,6 +184,8 @@ function sqlType(f: FieldDef, engine: 'mysql' | 'mariadb' | 'postgres'): string 
       return pg ? 'BOOLEAN NOT NULL DEFAULT FALSE' : 'TINYINT(1) NOT NULL DEFAULT 0'
     case 'date':
       return f.required ? 'DATE NOT NULL' : 'DATE NULL'
+    case 'id':
+      return 'BIGINT NOT NULL'
     default:
       return `${pg ? 'TIMESTAMP(3)' : 'DATETIME(3)'} ${f.required ? 'NOT NULL' : 'NULL'}`
   }
@@ -298,6 +303,10 @@ function generate(req: GenRequest): GenOutput {
   if (!hasBackend) files = files.filter((f) => f.lang !== 'go' && f.lang !== 'sql')
   if (!hasFrontend) files = files.filter((f) => f.lang === 'go')
   if (req.define && hasBackend) files.push(...migrations(req.define, sc.table))
+  if (req.sub?.define && hasBackend) {
+    const subDef = req.sub.define
+    files.push(...migrations(subDef, `biz_${subDef.name.trim().replace(/^biz_/, '')}`))
+  }
   files.sort((a, b) => a.path.localeCompare(b.path))
   const notes: GenOutput['notes'] = []
   if (hasBackend) notes.push({ code: 'import_line', value: `_ "${req.goModule || 'nexadmin'}/internal/modules/${req.module}"` })
@@ -331,6 +340,11 @@ function generate(req: GenRequest): GenOutput {
 defineMock([
   {
     method: 'GET',
+    url: '/plugins/codegen/meta',
+    handler: () => ({ installEnabled: true, nextMigration: '002' }),
+  },
+  {
+    method: 'GET',
     url: '/plugins/codegen/tables',
     handler: () => Object.keys(TABLES).sort().map((name) => ({ name })),
   },
@@ -359,7 +373,12 @@ defineMock([
         validation: out.validation,
         files: [
           ...out.files.map((f) => ({ path: f.path, action: 'new', generatedHash: f.path })),
-          ...(req.register && req.profile !== 'frontend' ? [{ path: 'internal/modules/modules.go', action: 'register', generatedHash: 'mock' }] : []),
+          ...(req.register && req.profile !== 'frontend' ? [{
+            path: 'internal/modules/modules.go',
+            action: 'register',
+            generatedHash: 'mock',
+            diff: '--- a/internal/modules/modules.go\n+++ b/internal/modules/modules.go\n@@ -4,3 +4,4 @@\n import (\n // nexadmin:modules:begin\n+\t_ "example.com/app/internal/modules/' + req.module + '"\n // nexadmin:modules:end\n )',
+          }] : []),
         ],
       }
     },
@@ -372,6 +391,16 @@ defineMock([
       const req = body as GenRequest & { register?: boolean }
       // mock 模式没有真实磁盘：全部算写入、模拟注册成功，给界面走通回执链路。
       return { root: '(mock)', written: out.files.map((f) => f.path), skipped: [], overwritten: [], backupDir: '(mock)', registered: !!req.register && req.profile !== 'frontend', validation: out.validation }
+    },
+  },
+  {
+    method: 'POST',
+    url: '/plugins/codegen/install/rollback',
+    handler: ({ body }) => {
+      const dir = (body as { backupDir?: string }).backupDir ?? ''
+      if (!dir || !dir.startsWith('/')) mockError(400, 'invalid backup dir')
+      // mock 没有真实磁盘：直接返回空回执，让界面走通回滚链路。
+      return { restored: [], removed: [], skipped: [] }
     },
   },
   { method: 'GET', url: '/plugins/codegen/configs', handler: () => savedConfigs },
@@ -392,8 +421,23 @@ defineMock([
         define: req.define,
         columns: req.columns ?? [],
         sub: req.sub,
+        updatedAt: new Date().toISOString(),
       }
       savedConfigs = existing ? savedConfigs.map((c) => (c.id === existing.id ? row : c)) : [...savedConfigs, row]
+      return row
+    },
+  },
+  {
+    method: 'PUT',
+    url: '/plugins/codegen/configs/:id',
+    handler: ({ params, body }) => {
+      const name = ((body as { name?: string }).name ?? '').trim()
+      if (!name) mockError(400, 'bad request')
+      const cur = savedConfigs.find((c) => c.id === params.id)
+      if (!cur) mockError(404, 'Not found')
+      if (savedConfigs.some((c) => c.id !== params.id && c.name === name)) mockError(409, 'name exists')
+      const row: SavedGenConfig = { ...cur, name, updatedAt: new Date().toISOString() }
+      savedConfigs = savedConfigs.map((c) => (c.id === params.id ? row : c))
       return row
     },
   },
