@@ -37,7 +37,7 @@ interface CatalogRow {
   key: string
   source: string
   value: string
-  kind: 'missing' | 'draft' | 'ready'
+  kind: 'missing' | 'draft' | 'ready' | 'empty'
   statusText: string
 }
 
@@ -141,11 +141,16 @@ export default function I18nEditorPage() {
     return sorted.map((k) => {
       const db = dbByKey.get(k)
       const val = db ? db.value : (targetMap[k] ?? '')
-      const kind: CatalogRow['kind'] = !val.trim() ? 'missing' : db?.status === 'draft' ? 'draft' : 'ready'
+      const source = baseMap[k] ?? targetMap[k] ?? ''
+      // 原文与译文都为空（例如配置项里刻意留空的 remark）：没有可翻译/可预填的内容，
+      // 不记为「未翻译」，否则会永远卡在未翻译计数里、点预填/机翻又无事可做。
+      const kind: CatalogRow['kind'] = !val.trim()
+        ? (source.trim() ? 'missing' : 'empty')
+        : db?.status === 'draft' ? 'draft' : 'ready'
       return {
         id: k,
         key: k,
-        source: baseMap[k] ?? targetMap[k] ?? '',
+        source,
         value: val,
         kind,
         statusText: t(`plugin_i18n_editor.status.${kind}`),
@@ -154,8 +159,10 @@ export default function I18nEditorPage() {
   }, [baseCatalogQ.data, targetCatalogQ.data, dbByKey, t])
 
   const stats = useMemo(() => {
-    const total = rows.length
-    const done = rows.reduce((acc, r) => acc + (r.value.trim() ? 1 : 0), 0)
+    // 「无原文」的空词条不计入总数/未翻译：它们没有可翻译内容，计入只会让覆盖率永远差几条。
+    const actionable = rows.filter((r) => r.kind !== 'empty')
+    const total = actionable.length
+    const done = actionable.reduce((acc, r) => acc + (r.value.trim() ? 1 : 0), 0)
     const drafts = dbList.reduce((acc, e) => acc + (e.status === 'draft' ? 1 : 0), 0)
     return { total, done, missing: total - done, drafts, pct: total ? Math.round((done * 100) / total) : 100 }
   }, [rows, dbList])
@@ -330,7 +337,10 @@ export default function I18nEditorPage() {
 
   const onPrefill = async () => {
     const missing = rows.filter((r) => r.kind === 'missing' && r.source.trim() !== '')
-    if (!missing.length) return
+    if (!missing.length) {
+      toast.info(t('plugin_i18n_editor.nothingToPrefill'))
+      return
+    }
     const ok = await confirm({
       title: t('plugin_i18n_editor.confirmPrefillTitle'),
       description: t('plugin_i18n_editor.confirmPrefillDesc', { base: baseLang, lang: active }),
@@ -402,88 +412,97 @@ export default function I18nEditorPage() {
     <PageContainer>
       <PageHeader title={t('plugin_i18n_editor.title')} description={t('plugin_i18n_editor.description')} />
 
-      {/* 顶部第一行：语言选择 + 覆盖率/状态徽标 + 发布与回滚 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={active} onValueChange={changeLanguage} disabled={busy}>
-          <SelectTrigger className="w-48" aria-label={t('plugin_i18n_editor.title')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {codes.map((code) => (
-              <SelectItem key={code} value={code}>
-                {languages.find((l) => l.code === code)?.name ?? code}（{code}）
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Badge variant="secondary">{t('plugin_i18n_editor.baseSource')}: {baseLang}</Badge>
-        <Badge variant="outline">{t('plugin_i18n_editor.stats.coverage', { pct: stats.pct, done: stats.done, total: stats.total })}</Badge>
-        <Badge variant={stats.missing > 0 ? 'warning' : 'success'}>{t('plugin_i18n_editor.stats.missing', { count: stats.missing })}</Badge>
-        {stats.drafts > 0 ? <Badge variant="secondary">{t('plugin_i18n_editor.stats.drafts', { count: stats.drafts })}</Badge> : null}
-
-        {canPublish ? (
-          <div className="ms-auto flex flex-wrap items-center gap-2">
-            <Button onClick={onPublish} disabled={!active || publish.isPending || busy}>
-              {t('plugin_i18n_editor.publish')}
-            </Button>
-            <Select onValueChange={(version) => rollback.mutate({ lang: active, version: Number(version) })}>
-              <SelectTrigger className="w-44" aria-label={t('plugin_i18n_editor.rollback')}>
-                <SelectValue placeholder={t('plugin_i18n_editor.rollback')} />
+      {/* 顶部操作区收在一张卡里：上层「语言/状态 + 发布/回滚」，下层「批量操作 + 筛选/搜索」，
+          窄屏各自纵向堆叠而不是用 ms-auto 把按钮挤到下一行的角落里。 */}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Select value={active} onValueChange={changeLanguage} disabled={busy}>
+              <SelectTrigger className="w-48" aria-label={t('plugin_i18n_editor.title')}>
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(versions.data ?? []).map((item) => (
-                  <SelectItem key={item.version} value={String(item.version)}>
-                    {t('plugin_i18n_editor.version', { version: item.version })}
+                {codes.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {languages.find((l) => l.code === code)?.name ?? code}（{code}）
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        ) : null}
-      </div>
-      <p className="text-xs text-muted-foreground">{t('plugin_i18n_editor.publishHint')}</p>
-
-      {/* 顶部第二行：批量机翻 / 预填 / 筛选 / 搜索 */}
-      {canEdit ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="default" disabled={!aiReady || busy || stats.missing === 0} onClick={onTranslateMissing} title={aiReady ? undefined : t('plugin_i18n_editor.aiUnavailable')}>
-            <Sparkles aria-hidden="true" />
-            {t('plugin_i18n_editor.actions.aiMissing')}
-          </Button>
-          <Button variant="outline" disabled={busy || stats.missing === 0 || isBaseTargetSame} onClick={() => void onPrefill()}>
-            <Copy aria-hidden="true" />
-            {t('plugin_i18n_editor.actions.prefill')}
-          </Button>
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Checkbox checked={autoPublishAfter} onCheckedChange={(v) => setAutoPublishAfter(v === true)} />
-            {t('plugin_i18n_editor.autoPublishAfter')}
-          </label>
-
-          <div className="ms-auto flex flex-wrap items-center gap-2">
-            <Select value={filterMode} onValueChange={(v) => { setFilterMode(v as FilterMode); setPage(1) }}>
-              <SelectTrigger className="w-40" aria-label={t('plugin_i18n_editor.columns.status')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t('plugin_i18n_editor.filter.all')}</SelectItem>
-                <SelectItem value="missing">{t('plugin_i18n_editor.filter.missing')}</SelectItem>
-                <SelectItem value="draft">{t('plugin_i18n_editor.filter.draft')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="relative">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={keyword}
-                onChange={(e) => { setKeyword(e.target.value); setPage(1) }}
-                placeholder={t('plugin_i18n_editor.searchPlaceholder')}
-                className="w-60 ps-8"
-              />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="secondary">{t('plugin_i18n_editor.baseSource')}: {baseLang}</Badge>
+              <Badge variant="outline">{t('plugin_i18n_editor.stats.coverage', { pct: stats.pct, done: stats.done, total: stats.total })}</Badge>
+              <Badge variant={stats.missing > 0 ? 'warning' : 'success'}>{t('plugin_i18n_editor.stats.missing', { count: stats.missing })}</Badge>
+              {stats.drafts > 0 ? <Badge variant="secondary">{t('plugin_i18n_editor.stats.drafts', { count: stats.drafts })}</Badge> : null}
             </div>
           </div>
-        </div>
-      ) : null}
 
-      {canEdit && !aiReady ? <p className="text-xs text-muted-foreground">{t('plugin_i18n_editor.aiUnavailable')}</p> : null}
+          {canPublish ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={onPublish} disabled={!active || publish.isPending || busy}>
+                {t('plugin_i18n_editor.publish')}
+              </Button>
+              <Select onValueChange={(version) => rollback.mutate({ lang: active, version: Number(version) })}>
+                <SelectTrigger className="w-44" aria-label={t('plugin_i18n_editor.rollback')}>
+                  <SelectValue placeholder={t('plugin_i18n_editor.rollback')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {(versions.data ?? []).map((item) => (
+                    <SelectItem key={item.version} value={String(item.version)}>
+                      {t('plugin_i18n_editor.version', { version: item.version })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">{t('plugin_i18n_editor.publishHint')}</p>
+
+        {canEdit ? (
+          <>
+            <div className="flex flex-col gap-3 border-t border-border pt-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="default" disabled={!aiReady || busy || stats.missing === 0} onClick={onTranslateMissing} title={aiReady ? undefined : t('plugin_i18n_editor.aiUnavailable')}>
+                  <Sparkles aria-hidden="true" />
+                  {t('plugin_i18n_editor.actions.aiMissing')}
+                </Button>
+                <Button variant="outline" disabled={busy || stats.missing === 0 || isBaseTargetSame} onClick={() => void onPrefill()}>
+                  <Copy aria-hidden="true" />
+                  {t('plugin_i18n_editor.actions.prefill')}
+                </Button>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Checkbox checked={autoPublishAfter} onCheckedChange={(v) => setAutoPublishAfter(v === true)} />
+                  {t('plugin_i18n_editor.autoPublishAfter')}
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={filterMode} onValueChange={(v) => { setFilterMode(v as FilterMode); setPage(1) }}>
+                  <SelectTrigger className="w-40" aria-label={t('plugin_i18n_editor.columns.status')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('plugin_i18n_editor.filter.all')}</SelectItem>
+                    <SelectItem value="missing">{t('plugin_i18n_editor.filter.missing')}</SelectItem>
+                    <SelectItem value="draft">{t('plugin_i18n_editor.filter.draft')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="relative min-w-0 flex-1 sm:flex-none">
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    value={keyword}
+                    onChange={(e) => { setKeyword(e.target.value); setPage(1) }}
+                    placeholder={t('plugin_i18n_editor.searchPlaceholder')}
+                    className="w-full ps-8 sm:w-60"
+                  />
+                </div>
+              </div>
+            </div>
+            {!aiReady ? <p className="text-xs text-muted-foreground">{t('plugin_i18n_editor.aiUnavailable')}</p> : null}
+          </>
+        ) : null}
+      </div>
 
       {aiBusy && progress ? (
         <div className="space-y-2 rounded-md border bg-muted/20 p-3" role="status">

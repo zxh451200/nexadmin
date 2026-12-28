@@ -23,7 +23,8 @@
     "status": {
       "missing": "未翻译",
       "draft": "草稿待发布",
-      "ready": "已就绪"
+      "ready": "已就绪",
+      "empty": "无原文"
     },
     "filter": {
       "all": "全部词条",
@@ -58,6 +59,7 @@
       "cancelledPublished": "已取消：已完成部分已保存并发布（{{saved}} 条，v{{version}}）。"
     },
     "prefillResult": "原文预填完成：补入 {{saved}} 条原文草稿，已有翻译跳过 {{skipped}} 条。",
+    "nothingToPrefill": "没有可预填的词条：当前没有缺少译文的词条",
     "rejectedNote": "另有 {{count}} 条因长度超限或占位符不一致被跳过",
     "confirmPrefillTitle": "用基准原文预填未翻译词条？",
     "confirmPrefillDesc": "会把「{{base}}」的原文复制到 {{lang}} 的未翻译词条里作为草稿（已存在的翻译一律不动）。复制后仍需手动点「发布上线」才会生效，建议随后用 AI 机翻或人工修改。",

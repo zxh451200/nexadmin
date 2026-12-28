@@ -23,7 +23,8 @@
     "status": {
       "missing": "Untranslated",
       "draft": "Draft",
-      "ready": "Ready"
+      "ready": "Ready",
+      "empty": "No source"
     },
     "filter": {
       "all": "All keys",
@@ -58,6 +59,7 @@
       "cancelledPublished": "Cancelled: completed items were published ({{saved}}, v{{version}})."
     },
     "prefillResult": "Prefill finished: {{saved}} source drafts added, {{skipped}} existing translations kept.",
+    "nothingToPrefill": "Nothing to prefill: no missing translations right now",
     "rejectedNote": "{{count}} additional items skipped due to length or placeholder mismatch",
     "confirmPrefillTitle": "Prefill untranslated keys with base text?",
     "confirmPrefillDesc": "Copies \"{{base}}\" source text into untranslated keys of {{lang}} as drafts (existing translations are never touched). Nothing goes live until you click \"Publish\"; consider running AI translation or reviewing manually afterwards.",
