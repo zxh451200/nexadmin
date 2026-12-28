@@ -15,6 +15,11 @@
     "variablesPlaceholder": "JSON format",
     "add": "Add Template",
     "edit": "Edit Template",
+    "all": "All",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "saveSuccess": "Saved",
+    "deleteSuccess": "Deleted",
     "searchPlaceholder": "Code/Name"
   }
 }

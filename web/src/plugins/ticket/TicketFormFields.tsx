@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DatePicker } from '@/framework/components/DatePicker'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { Checkbox } from '@/framework/ui/checkbox'
@@ -45,9 +46,16 @@ export function FieldInputs({
               />
               {t('plugin_ticket.fields.yes')}
             </label>
+          ) : f.type === 'date' ? (
+            <DatePicker
+              value={typeof values[f.code] === 'string' ? (values[f.code] as string) : null}
+              onChange={(v) => onChange(f.code, v || undefined)}
+              ariaLabel={f.label}
+              disabled={disabled}
+            />
           ) : (
             <Input
-              type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+              type={f.type === 'number' ? 'number' : 'text'}
               value={String(values[f.code] ?? '')}
               onChange={(e) =>
                 onChange(f.code, f.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)

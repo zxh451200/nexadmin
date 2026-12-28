@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DateTimePicker } from '@/framework/components/DateTimePicker'
 import { EmptyState } from '@/framework/components/EmptyState'
 import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { TrendChart } from '@/framework/components/TrendChart'
 import { Button } from '@/framework/ui/button'
-import { Input } from '@/framework/ui/input'
 import { formatTime, formatTimeSec } from './format'
 import { exportHistory, useHistory, type Point } from './api'
 
@@ -87,22 +87,22 @@ export function HistoryPanel({ deviceNo, points }: { deviceNo: string; points: P
         />
         {range === 'custom' ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="datetime-local"
+            <DateTimePicker
               className="w-56"
               value={customFrom}
-              aria-label={t('plugin_devicehub.history.from')}
-              onChange={(e) => setCustomFrom(e.target.value)}
+              onChange={setCustomFrom}
+              placeholder={t('plugin_devicehub.history.from')}
+              ariaLabel={t('plugin_devicehub.history.from')}
             />
             <span className="text-xs text-muted-foreground" aria-hidden="true">
               →
             </span>
-            <Input
-              type="datetime-local"
+            <DateTimePicker
               className="w-56"
               value={customTo}
-              aria-label={t('plugin_devicehub.history.to')}
-              onChange={(e) => setCustomTo(e.target.value)}
+              onChange={setCustomTo}
+              placeholder={t('plugin_devicehub.history.to')}
+              ariaLabel={t('plugin_devicehub.history.to')}
             />
           </div>
         ) : null}

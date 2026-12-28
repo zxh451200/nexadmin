@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { ChevronsUpDown, Download, FoldHorizontal, LogOut, Maximize, Menu, Minimize, PanelLeftClose, PanelLeftOpen, RotateCw, Search, UnfoldHorizontal, UserRound } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/framework/auth/useAuth'
 import { LanguageSwitch } from '@/framework/i18n/LanguageSwitch'
@@ -136,10 +137,15 @@ export function AppLayout() {
   }
 
   const toggleContentWide = () => {
-    setContentWide((w) => {
-      localStorage.setItem(CONTENT_WIDE_KEY, w ? '0' : '1')
-      return !w
-    })
+    const next = !contentWide
+    setContentWide(next)
+    try {
+      localStorage.setItem(CONTENT_WIDE_KEY, next ? '1' : '0')
+    } catch {
+      // 存储不可用时仅本次生效
+    }
+    // 当前内容区本来就没到 max-w-7xl 时，切换不会改变布局，给一句明确反馈避免以为按钮坏了
+    toast.info(t(next ? 'layout.contentWide' : 'layout.contentComfort'))
   }
   useEffect(() => {
     const onChange = () => setIsFullscreen(!!document.fullscreenElement)
@@ -298,7 +304,7 @@ export function AppLayout() {
           <Button
             variant="ghost"
             size="icon"
-            className={cn('hidden size-9 md:inline-flex', contentWide && 'text-primary')}
+            className={cn('hidden size-9 md:inline-flex', contentWide && 'bg-primary/10 text-primary')}
             aria-label={contentWide ? t('layout.contentComfort') : t('layout.contentWide')}
             title={contentWide ? t('layout.contentComfort') : t('layout.contentWide')}
             onClick={toggleContentWide}

@@ -122,6 +122,8 @@
     "done": "Exported {{count}} row(s)"
   },
   "picker": {
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "selectColor": "Select a color",
+    "invalidColor": "Enter a 6-digit HEX color, e.g. #2e34ea"
   }
 }

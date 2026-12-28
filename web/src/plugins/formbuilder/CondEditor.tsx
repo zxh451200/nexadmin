@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { DatePicker } from '@/framework/components/DatePicker'
 import { Button } from '@/framework/ui/button'
 import { Checkbox } from '@/framework/ui/checkbox'
 import { Input } from '@/framework/ui/input'
@@ -189,10 +190,20 @@ function ValueInput({ target, rule, onChange }: { target: FormField; rule: Leaf;
     )
   }
   const numeric = target.type === 'number' || target.type === 'rating'
+  if (target.type === 'date') {
+    return (
+      <DatePicker
+        className="flex-1"
+        value={rule.value === undefined ? null : String(rule.value)}
+        onChange={(v) => onChange(v || undefined)}
+        ariaLabel={t('plugin_formbuilder.cond.value')}
+      />
+    )
+  }
   return (
     <Input
       className="flex-1"
-      type={numeric ? 'number' : target.type === 'date' ? 'date' : 'text'}
+      type={numeric ? 'number' : 'text'}
       aria-label={t('plugin_formbuilder.cond.value')}
       value={rule.value === undefined ? '' : String(rule.value)}
       onChange={(e) => onChange(numeric ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value)}

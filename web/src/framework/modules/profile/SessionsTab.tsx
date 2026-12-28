@@ -33,13 +33,18 @@ export function SessionsTab() {
       key: 'device',
       title: t('profile.sessions.device'),
       mobile: 'title',
-      render: (r) => (
-        <div className="flex flex-wrap items-center gap-2">
-          <DictTag dict="online_device" value={r.device} />
-          <span className="text-sm text-foreground">{[r.browser, r.os].filter(Boolean).join(' · ')}</span>
-          {r.current ? <Badge variant="success">{t('profile.sessions.current')}</Badge> : null}
-        </div>
-      ),
+      render: (r) => {
+        const ua = [r.browser, r.os].filter(Boolean).join(' · ')
+        return (
+          // 单行排布：设备标签、浏览器、当前设备徽标不换行；列变窄时只截断 UA，
+          // 其余信息始终对齐在同一行，不会把「当前设备」孤零零甩到下一行。
+          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+            <DictTag dict="online_device" value={r.device} className="shrink-0" />
+            <span className="min-w-0 truncate text-sm text-foreground" title={ua}>{ua}</span>
+            {r.current ? <Badge variant="success" className="shrink-0">{t('profile.sessions.current')}</Badge> : null}
+          </div>
+        )
+      },
     },
     { key: 'ip', title: t('profile.sessions.ip'), render: (r) => <span className="num">{r.ip}</span> },
     { key: 'location', title: t('profile.sessions.location') },

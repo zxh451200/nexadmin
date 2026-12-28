@@ -61,7 +61,7 @@ export default function NotifyTemplatePage() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: QUERY_KEY })
       setOpen(false)
-      toast.success(t('common.saveSuccess', { defaultValue: '保存成功' }))
+      toast.success(t('notifyTemplate.saveSuccess'))
     },
   })
 
@@ -69,7 +69,7 @@ export default function NotifyTemplatePage() {
     mutationFn: (id: string) => api.del<null>(`/notify-templates/${id}`),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: QUERY_KEY })
-      toast.success(t('common.deleteSuccess', { defaultValue: '删除成功' }))
+      toast.success(t('notifyTemplate.deleteSuccess'))
     },
   })
 
@@ -81,27 +81,27 @@ export default function NotifyTemplatePage() {
   })
 
   const columns: Column<Template>[] = [
-    { key: 'code', title: t('notifyTemplate.code', { defaultValue: '模板编码' }), mobile: 'title' },
-    { key: 'name', title: t('notifyTemplate.name', { defaultValue: '模板名称' }), mobile: 'sub' },
+    { key: 'code', title: t('notifyTemplate.code'), mobile: 'title' },
+    { key: 'name', title: t('notifyTemplate.name'), mobile: 'sub' },
     {
       key: 'channel',
-      title: t('notifyTemplate.channel', { defaultValue: '渠道' }),
+      title: t('notifyTemplate.channel'),
       render: (r) => t(CHANNELS.find((c) => c.value === r.channel)?.labelKey ?? r.channel),
     },
-    { key: 'subject', title: t('notifyTemplate.subject', { defaultValue: '主题' }), mobile: 'hidden' },
+    { key: 'subject', title: t('notifyTemplate.subject'), mobile: 'hidden' },
     {
       key: 'status',
-      title: t('common.status', { defaultValue: '状态' }),
+      title: t('common.status'),
       render: (r) => (
         <Button variant="ghost" size="sm" onClick={() => toggle.mutate({ id: r.id, status: r.status === 1 ? 0 : 1 })}>
-          {r.status === 1 ? t('common.enabled', { defaultValue: '启用' }) : t('common.disabled', { defaultValue: '禁用' })}
+          {r.status === 1 ? t('notifyTemplate.enabled') : t('notifyTemplate.disabled')}
         </Button>
       ),
     },
-    { key: 'createdAt', title: t('common.createdAt', { defaultValue: '创建时间' }), mobile: 'hidden' },
+    { key: 'createdAt', title: t('common.createdAt'), mobile: 'hidden' },
     {
       key: 'actions',
-      title: t('common.actions', { defaultValue: '操作' }),
+      title: t('common.actions'),
       render: (r) => (
         <div className="flex gap-1">
           <Button
@@ -136,8 +136,8 @@ export default function NotifyTemplatePage() {
   return (
     <PageContainer>
       <PageHeader
-        title={t('notifyTemplate.menu', { defaultValue: '通知模板' })}
-        description={t('notifyTemplate.description', { defaultValue: '管理各渠道的通知模板与变量占位符' })}
+        title={t('notifyTemplate.menu')}
+        description={t('notifyTemplate.description')}
         actions={
           <Button
             onClick={() => {
@@ -147,17 +147,17 @@ export default function NotifyTemplatePage() {
             }}
           >
             <Plus aria-hidden="true" />
-            {t('common.add', { defaultValue: '新增' })}
+            {t('common.add')}
           </Button>
         }
       />
       <div className="flex flex-wrap items-center gap-2">
         <Select value={channel} onValueChange={(v) => { setChannel(v === 'all' ? '' : v); setPage(1) }}>
           <SelectTrigger className="w-32">
-            <SelectValue placeholder={t('notifyTemplate.channel', { defaultValue: '渠道' })} />
+            <SelectValue placeholder={t('notifyTemplate.channel')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t('common.all', { defaultValue: '全部' })}</SelectItem>
+            <SelectItem value="all">{t('notifyTemplate.all')}</SelectItem>
             {CHANNELS.map((c) => (
               <SelectItem key={c.value} value={c.value}>{t(c.labelKey)}</SelectItem>
             ))}
@@ -165,7 +165,7 @@ export default function NotifyTemplatePage() {
         </Select>
         <Input
           className="w-48"
-          placeholder={t('notifyTemplate.searchPlaceholder', { defaultValue: '编码/名称' })}
+          placeholder={t('notifyTemplate.searchPlaceholder')}
           value={keyword}
           onChange={(e) => { setKeyword(e.target.value); setPage(1) }}
         />
@@ -183,19 +183,19 @@ export default function NotifyTemplatePage() {
         open={open}
         onOpenChange={setOpen}
         side="right"
-        title={editing ? t('notifyTemplate.edit', { defaultValue: '编辑模板' }) : t('notifyTemplate.add', { defaultValue: '新增模板' })}
+        title={editing ? t('notifyTemplate.edit') : t('notifyTemplate.add')}
       >
         <FormGrid>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.code', { defaultValue: '模板编码' })}</Label>
+            <Label>{t('notifyTemplate.code')}</Label>
             <Input value={form.code} disabled={!!editing} onChange={(e) => set('code', e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.name', { defaultValue: '模板名称' })}</Label>
+            <Label>{t('notifyTemplate.name')}</Label>
             <Input value={form.name} onChange={(e) => set('name', e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.channel', { defaultValue: '渠道' })}</Label>
+            <Label>{t('notifyTemplate.channel')}</Label>
             <Select value={form.channel} onValueChange={(v) => set('channel', v)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -204,23 +204,23 @@ export default function NotifyTemplatePage() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.subject', { defaultValue: '主题' })}</Label>
+            <Label>{t('notifyTemplate.subject')}</Label>
             <Input value={form.subject} onChange={(e) => set('subject', e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.content', { defaultValue: '模板内容' })}</Label>
+            <Label>{t('notifyTemplate.content')}</Label>
             <Textarea rows={6} value={form.content} onChange={(e) => set('content', e.target.value)} placeholder={t('notifyTemplate.contentPlaceholder')} />
           </div>
           <div className="space-y-1">
-            <Label>{t('notifyTemplate.variables', { defaultValue: '变量说明' })}</Label>
+            <Label>{t('notifyTemplate.variables')}</Label>
             <Textarea rows={2} value={form.variables} onChange={(e) => set('variables', e.target.value)} placeholder={t('notifyTemplate.variablesPlaceholder')} />
           </div>
           <div className="space-y-1">
-            <Label>{t('common.remark', { defaultValue: '备注' })}</Label>
+            <Label>{t('common.remark')}</Label>
             <Textarea rows={2} value={form.remark} onChange={(e) => set('remark', e.target.value)} />
           </div>
           <Button className="w-full" disabled={save.isPending} onClick={() => save.mutate({ id: editing?.id, values: form })}>
-            {t('common.save', { defaultValue: '保存' })}
+            {t('common.save')}
           </Button>
         </FormGrid>
       </ResponsiveDialog>

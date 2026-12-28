@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHeaderSort } from '@/framework/hooks/use-header-sort'
 import { DataTable, type Column } from '@/framework/components/DataTable'
+import { DateTimePicker } from '@/framework/components/DateTimePicker'
 import { DetailAction } from '@/framework/components/DetailAction'
 import { FilterBar } from '@/framework/components/FilterBar'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
@@ -56,8 +57,9 @@ export function AuditTab() {
     method: applied.method === ANY ? undefined : applied.method,
     authOutcome: applied.authOutcome === ANY ? undefined : (applied.authOutcome as 'authenticated' | 'rejected'),
     status: applied.status === ANY ? undefined : applied.status,
-    start: applied.start ? new Date(applied.start).toISOString() : undefined,
-    end: applied.end ? new Date(applied.end).toISOString() : undefined,
+    // DateTimePicker 输出 UTC ISO 字符串，直接透传即可
+    start: applied.start || undefined,
+    end: applied.end || undefined,
     sort,
     desc,
   })
@@ -159,8 +161,20 @@ export function AuditTab() {
           { value: 'rejected', label: t('openapi.audit.outcome.rejected') },
         ], 'md:w-40')}
         {select('status', t('openapi.audit.filter.status'), STATUS_CODES.map((status) => ({ value: status, label: status })), 'md:w-36')}
-        <Input type="datetime-local" className="md:w-56" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} aria-label={t('openapi.audit.filter.start')} />
-        <Input type="datetime-local" className="md:w-56" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} aria-label={t('openapi.audit.filter.end')} />
+        <DateTimePicker
+          className="md:w-56"
+          value={draft.start}
+          onChange={(start) => setDraft({ ...draft, start })}
+          placeholder={t('openapi.audit.filter.start')}
+          ariaLabel={t('openapi.audit.filter.start')}
+        />
+        <DateTimePicker
+          className="md:w-56"
+          value={draft.end}
+          onChange={(end) => setDraft({ ...draft, end })}
+          placeholder={t('openapi.audit.filter.end')}
+          ariaLabel={t('openapi.audit.filter.end')}
+        />
       </FilterBar>
 
       <DataTable

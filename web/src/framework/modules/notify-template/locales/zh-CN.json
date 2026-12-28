@@ -15,6 +15,11 @@
     "variablesPlaceholder": "JSON 格式",
     "add": "新增模板",
     "edit": "编辑模板",
+    "all": "全部",
+    "enabled": "启用",
+    "disabled": "禁用",
+    "saveSuccess": "保存成功",
+    "deleteSuccess": "删除成功",
     "searchPlaceholder": "编码/名称"
   }
 }

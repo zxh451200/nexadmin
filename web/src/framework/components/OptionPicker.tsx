@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { matchesSearch } from '@/framework/lib/pinyin-search'
-import { OptionList, type Option } from './pickers/OptionList'
+import { OptionList, SEARCHABLE_OPTIONS_MIN, type Option } from './pickers/OptionList'
 import { PickerShell } from './pickers/PickerShell'
 import { PickerTrigger } from './pickers/PickerTrigger'
 
@@ -14,7 +14,7 @@ export interface OptionPickerProps {
   placeholder?: string
   disabled?: boolean
   className?: string
-  /** 显示搜索框（选项较多时用，如分类筛选）；按 label 大小写不敏感过滤 */
+  /** 是否显示搜索框；默认选项达到 SEARCHABLE_OPTIONS_MIN 时自动开启，显式 false 可关闭。按 label/拼音过滤 */
   searchable?: boolean
 }
 
@@ -23,10 +23,12 @@ export function OptionPicker({ value, onChange, options, title, placeholder, dis
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  // 选项多时默认开搜索；显式传 searchable={false} 才可关闭
+  const showSearch = searchable ?? options.length >= SEARCHABLE_OPTIONS_MIN
   const kw = search.trim().toLowerCase()
   const shown = useMemo(
-    () => (searchable && kw ? options.filter((o) => matchesSearch(o.label, kw)) : options),
-    [options, searchable, kw],
+    () => (showSearch && kw ? options.filter((o) => matchesSearch(o.label, kw)) : options),
+    [options, showSearch, kw],
   )
   const labelOf = useMemo(() => new Map(options.map((o) => [o.value, o.label])), [options])
   // 触发器按选项声明顺序显示已选，与清单视觉一致；选项外的存量值（老数据）原样显示
@@ -62,8 +64,8 @@ export function OptionPicker({ value, onChange, options, title, placeholder, dis
         value={value}
         multiple
         onSelect={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])}
-        search={searchable ? search : undefined}
-        onSearchChange={searchable ? setSearch : undefined}
+        search={showSearch ? search : undefined}
+        onSearchChange={showSearch ? setSearch : undefined}
         emptyText={t('common.empty')}
       />
     </PickerShell>

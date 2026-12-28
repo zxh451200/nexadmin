@@ -7,8 +7,6 @@
     "create": "Add app",
     "empty": "No apps connected yet",
     "copy": "Copy",
-    "copied": "Copied",
-    "copyFailed": "Copy failed, please select and copy manually",
     "allUsers": "All signed-in users",
     "resetSecret": "Reset secret",
     "resetConfirm": "The current secret of \"{{name}}\" stops working immediately and the app must be updated. Continue?",

@@ -15,6 +15,7 @@ import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
 import { Input } from '@/framework/ui/input'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
 import { callbackReplayable, useCallbacks, useChannels, useReplayCallback, type CallbackQuery, type PayCallback } from './api'
 import { formatTime } from './format'
@@ -167,22 +168,16 @@ export function CallbacksTab() {
           placeholder={t('plugin_pay.callbacks.searchPlaceholder')}
           aria-label={t('common.keyword')}
         />
-        <Select
+        <SimpleSelect
           value={draft.channelCode ?? ALL}
-          onValueChange={(v) => setDraft((d) => ({ ...d, channelCode: v === ALL ? undefined : v }))}
-        >
-          <SelectTrigger className="md:w-40" aria-label={t('plugin_pay.fields.channel')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t('plugin_pay.filter.allChannels')}</SelectItem>
-            {channels.map((c) => (
-              <SelectItem key={c.code} value={c.code}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(v) => setDraft((d) => ({ ...d, channelCode: v === ALL ? undefined : v }))}
+          className="md:w-40"
+          aria-label={t('plugin_pay.fields.channel')}
+          options={[
+            { value: ALL, label: t('plugin_pay.filter.allChannels') },
+            ...channels.map((c) => ({ value: c.code, label: c.name })),
+          ]}
+        />
         <Select value={draft.ok === true ? 'ok' : draft.ok === false ? 'fail' : ALL} onValueChange={(v) => setDraft((d) => ({ ...d, ok: v === 'ok' ? true : v === 'fail' ? false : undefined }))}>
           <SelectTrigger className="md:w-36" aria-label={t('plugin_pay.fields.verify')}>
             <SelectValue />

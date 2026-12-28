@@ -7,8 +7,6 @@
     "create": "新增应用",
     "empty": "暂无接入应用",
     "copy": "复制",
-    "copied": "已复制",
-    "copyFailed": "复制失败，请手动选择复制",
     "allUsers": "所有登录用户",
     "resetSecret": "重置密钥",
     "resetConfirm": "重置后「{{name}}」当前的密钥立即失效，需要在应用侧更新配置。确定继续吗？",

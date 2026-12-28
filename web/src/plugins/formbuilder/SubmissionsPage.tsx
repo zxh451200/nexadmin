@@ -16,7 +16,7 @@ import { FilterBar } from '@/framework/components/FilterBar'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { Button } from '@/framework/ui/button'
 import { Input } from '@/framework/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import {
   useDeleteSubmission,
   useDeleteSubmissions,
@@ -170,21 +170,16 @@ export default function SubmissionsPage() {
           setPage(1)
         }}
       >
-        <Select value={draft.version ?? ALL} onValueChange={(v) => setDraft((d) => ({ ...d, version: v === ALL ? undefined : v }))}>
-          <SelectTrigger className="md:w-36" aria-label={t('plugin_formbuilder.fields.version')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>
-              {t('plugin_formbuilder.all')}
-            </SelectItem>
-            {(meta?.versions ?? []).map((v) => (
-              <SelectItem key={v} value={String(v)}>
-                v{v}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SimpleSelect
+          value={draft.version ?? ALL}
+          onChange={(v) => setDraft((d) => ({ ...d, version: v === ALL ? undefined : v }))}
+          className="md:w-36"
+          aria-label={t('plugin_formbuilder.fields.version')}
+          options={[
+            { value: ALL, label: t('plugin_formbuilder.all') },
+            ...(meta?.versions ?? []).map((v) => ({ value: String(v), label: `v${v}` })),
+          ]}
+        />
         <Input
           className="md:w-44"
           value={draft.username ?? ''}
@@ -193,19 +188,16 @@ export default function SubmissionsPage() {
           aria-label={t('plugin_formbuilder.submissions.submitter')}
           onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))}
         />
-        <Select value={draft.field ?? ALL} onValueChange={(v) => setDraft((d) => ({ ...d, field: v === ALL ? undefined : v, value: undefined }))}>
-          <SelectTrigger className="md:w-44" aria-label={t('plugin_formbuilder.submissions.filterField')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t('plugin_formbuilder.submissions.filterField')}</SelectItem>
-            {fields.map((f) => (
-              <SelectItem key={f.key} value={f.key}>
-                {f.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SimpleSelect
+          value={draft.field ?? ALL}
+          onChange={(v) => setDraft((d) => ({ ...d, field: v === ALL ? undefined : v, value: undefined }))}
+          className="md:w-44"
+          aria-label={t('plugin_formbuilder.submissions.filterField')}
+          options={[
+            { value: ALL, label: t('plugin_formbuilder.submissions.filterField') },
+            ...fields.map((f) => ({ value: f.key, label: f.title })),
+          ]}
+        />
         <Input
           className="md:w-44"
           value={draft.value ?? ''}

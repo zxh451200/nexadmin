@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { SwitchRow } from '@/framework/components/SwitchField'
 import { Button } from '@/framework/ui/button'
 import { Label } from '@/framework/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
 import { useSaveBackupConfig, type BackupConfig } from './api'
 
 const OFF = 'off'
@@ -73,51 +73,44 @@ export function BackupSettingsDialog({ open, onOpenChange, value }: Props) {
     >
       <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="backup-time">{t('backup.settings.schedule')}</Label>
-          <Select value={time} onValueChange={setTime}>
-            <SelectTrigger id="backup-time">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value={OFF}>{t('backup.settings.scheduleOff')}</SelectItem>
-              {times.map((v) => (
-                <SelectItem key={v} value={v}>
-                  {t('backup.settings.daily', { time: v })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>{t('backup.settings.schedule')}</Label>
+          <SimpleSelect
+            value={time}
+            onChange={setTime}
+            aria-label={t('backup.settings.schedule')}
+            className="w-full"
+            options={[
+              { value: OFF, label: t('backup.settings.scheduleOff') },
+              ...times.map((v) => ({ value: v, label: t('backup.settings.daily', { time: v }) })),
+            ]}
+          />
           <p className="text-xs text-muted-foreground">{t('backup.settings.scheduleHint')}</p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="backup-days">{t('backup.settings.keepDays')}</Label>
-          <Select value={days} onValueChange={setDays}>
-            <SelectTrigger id="backup-days">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {dayOpts.map((v) => (
-                <SelectItem key={v} value={String(v)}>
-                  {v === 0 ? t('backup.settings.unlimited') : t('backup.settings.days', { count: v })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>{t('backup.settings.keepDays')}</Label>
+          <SimpleSelect
+            value={days}
+            onChange={setDays}
+            aria-label={t('backup.settings.keepDays')}
+            className="w-full"
+            options={dayOpts.map((v) => ({
+              value: String(v),
+              label: v === 0 ? t('backup.settings.unlimited') : t('backup.settings.days', { count: v }),
+            }))}
+          />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="backup-count">{t('backup.settings.keepCount')}</Label>
-          <Select value={count} onValueChange={setCount}>
-            <SelectTrigger id="backup-count">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {countOpts.map((v) => (
-                <SelectItem key={v} value={String(v)}>
-                  {v === 0 ? t('backup.settings.unlimited') : t('backup.settings.copies', { count: v })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>{t('backup.settings.keepCount')}</Label>
+          <SimpleSelect
+            value={count}
+            onChange={setCount}
+            aria-label={t('backup.settings.keepCount')}
+            className="w-full"
+            options={countOpts.map((v) => ({
+              value: String(v),
+              label: v === 0 ? t('backup.settings.unlimited') : t('backup.settings.copies', { count: v }),
+            }))}
+          />
           <p className="text-xs text-muted-foreground">{t('backup.settings.keepHint')}</p>
         </div>
         <div className="space-y-2">

@@ -3,6 +3,9 @@ import { Check, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
+/** 选项达到该数量就自动给下拉加搜索框（约等于列表开始出现滚动条的长度） */
+export const SEARCHABLE_OPTIONS_MIN = 8
+
 /** 选择器 onChange：单选为 string，多选为 string[]；调用方各自按场景收窄，此处保持宽松以免逐处断言 */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type PickerChange = (value: any) => void

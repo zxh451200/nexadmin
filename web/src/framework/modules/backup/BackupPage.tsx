@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Can } from '@/framework/auth/Can'
 import { useConfirm } from '@/framework/components/ConfirmDialog'
+import { CopyButton } from '@/framework/components/CopyButton'
 import { DataTable, type Column } from '@/framework/components/DataTable'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
 import { StatCard } from '@/framework/components/StatCard'
@@ -62,6 +63,9 @@ export default function BackupPage() {
   const rows = list.data?.list ?? []
   const hasRunning = (st?.running ?? false) || rows.some((r) => r.status === 'running')
   const fmtTime = (s: string) => new Date(s).toLocaleString(i18n.language, { hour12: false })
+  // 四列 KPI 卡宽度有限：只显示月日时分，完整秒级时间仍留在列表里
+  const fmtShort = (s: string) =>
+    new Intl.DateTimeFormat(i18n.language, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(s))
   // 引擎 id（mysql/mariadb/postgres）不直接显示，展示成产品名
   const engineName = st ? t(`backup.engine.${st.engine}`, { defaultValue: st.engine }) : ''
   // 说明里的工具名只取当前引擎会用的那套，与下方“缺少导出工具”告警保持一致
@@ -167,16 +171,30 @@ export default function BackupPage() {
     {
       key: 'sha256',
       title: t('backup.col.sha256'),
-      render: (r) => (r.sha256 ? <code className="num text-xs" title={r.sha256}>{r.sha256.slice(0, 12)}</code> : '-'),
+      // 列里只显示前 12 位，按钮复制的是完整摘要（与恢复时校验用的一致）
+      render: (r) =>
+        r.sha256 ? (
+          <span className="inline-flex items-center gap-1">
+            <code className="num text-xs" title={r.sha256}>
+              {r.sha256.slice(0, 12)}
+            </code>
+            <CopyButton text={r.sha256} label={t('backup.copySha')} className="size-7" />
+          </span>
+        ) : (
+          '-'
+        ),
     },
   ]
 
+  // 恢复命令里的目录取后端当前实际备份目录（可能被配置改过），含空格时加引号
+  const rawDir = (st?.dir || './backup').replace(/\/+$/, '') || '/'
+  const backupDir = /\s/.test(rawDir) ? `"${rawDir}"` : rawDir
   const restoreHelp = (
     <div className="mx-auto max-w-xl space-y-2 text-start">
       <p className="text-center text-sm font-medium">{t('backup.empty.title')}</p>
       <p className="text-center text-sm text-muted-foreground">{t('backup.empty.restoreHint')}</p>
       <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 p-3 text-xs">
-        <code>{'nexadmin-server stop\nnexadmin-server restore ./backup/<file>.sql.gz\nnexadmin-server start'}</code>
+        <code>{`nexadmin-server stop\nnexadmin-server restore ${backupDir}/<file>.sql.gz\nnexadmin-server start`}</code>
       </pre>
     </div>
   )
@@ -230,12 +248,12 @@ export default function BackupPage() {
             <StatCard tone="chart-4"
               title={t('backup.card.schedule')}
               value={st.schedule ? t('backup.settings.daily', { time: st.schedule }) : t('backup.settings.scheduleOff')}
-              hint={st.nextRunAt ? t('backup.card.next', { time: fmtTime(st.nextRunAt) }) : undefined}
+              hint={st.nextRunAt ? t('backup.card.next', { time: fmtShort(st.nextRunAt) }) : undefined}
               icon={<CalendarClock aria-hidden="true" />}
             />
             <StatCard tone="chart-5"
               title={t('backup.card.last')}
-              value={st.lastSuccessAt ? fmtTime(st.lastSuccessAt) : t('backup.card.never')}
+              value={st.lastSuccessAt ? fmtShort(st.lastSuccessAt) : t('backup.card.never')}
               hint={keepHint}
               icon={<DatabaseBackup aria-hidden="true" />}
             />

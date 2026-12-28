@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { DateRangePicker } from '@/framework/components/DateRangePicker'
 import { Button } from '@/framework/ui/button'
 import { Card } from '@/framework/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/framework/ui/select'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { useFilterOptions, type FilterValues, type ReportFilter } from './api'
 import { builtinText } from './builtinText'
 
@@ -27,19 +27,16 @@ function SelectFilter({ reportId, f, value, onChange }: { reportId: string; f: R
     )
   }
   return (
-    <Select value={typeof value === 'string' && value ? value : ALL} onValueChange={(v) => onChange(v === ALL ? '' : v)}>
-      <SelectTrigger className="md:w-44" aria-label={builtinText(t, f.label)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{t('plugin_report.report.allOption', { label: builtinText(t, f.label) })}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={String(o)} value={String(o)}>
-            {String(o)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SimpleSelect
+      value={typeof value === 'string' && value ? value : ALL}
+      onChange={(v) => onChange(v === ALL ? '' : v)}
+      className="md:w-44"
+      aria-label={builtinText(t, f.label)}
+      options={[
+        { value: ALL, label: t('plugin_report.report.allOption', { label: builtinText(t, f.label) }) },
+        ...options.map((o) => ({ value: String(o), label: String(o) })),
+      ]}
+    />
   )
 }
 

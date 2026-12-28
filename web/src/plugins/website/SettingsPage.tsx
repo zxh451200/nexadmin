@@ -19,6 +19,7 @@ import {
 } from '@/framework/components/i18n'
 import { FieldHint } from '@/framework/components/FieldHint'
 import { ConstantPicker } from '@/framework/components/ConstantPicker'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { LocationField } from '@/framework/map/LocationField'
 import '@/plugins/maps/map-provider'
 import { PageContainer, PageHeader } from '@/framework/components/PageHeader'
@@ -1203,20 +1204,14 @@ function SettingsFormBody({
                 </span>
                 {shared.socials.map((s, i) => (
                   <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <Select
+                    <SimpleSelect
                       value={s.platform}
                       disabled={sharedDisabled}
-                      onValueChange={(v) => patchSocial(i, { platform: v as SocialPlatform })}
-                    >
-                      <SelectTrigger className="w-full sm:w-32 sm:shrink-0" aria-label={t('plugin_website.settings.socialPlatform')}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SOCIAL_PLATFORMS.map((p) => (
-                          <SelectItem key={p} value={p}>{t(`plugin_website.social.${p}`)}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={(v) => patchSocial(i, { platform: v as SocialPlatform })}
+                      className="w-full sm:w-32 sm:shrink-0"
+                      aria-label={t('plugin_website.settings.socialPlatform')}
+                      options={SOCIAL_PLATFORMS.map((p) => ({ value: p, label: t(`plugin_website.social.${p}`) }))}
+                    />
                     <Input
                       className="w-full sm:flex-1"
                       value={s.url}

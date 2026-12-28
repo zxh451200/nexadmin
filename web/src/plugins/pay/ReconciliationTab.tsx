@@ -10,6 +10,7 @@ import { DetailAction } from '@/framework/components/DetailAction'
 import { FilterBar } from '@/framework/components/FilterBar'
 import { RequiredMark } from '@/framework/components/RequiredMark'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
+import { SimpleSelect } from '@/framework/components/SimpleSelect'
 import { Badge } from '@/framework/ui/badge'
 import { Button } from '@/framework/ui/button'
 import { Input } from '@/framework/ui/input'
@@ -132,19 +133,16 @@ export function ReconciliationTab() {
           placeholder={t('plugin_pay.fields.billDate')}
           ariaLabel={t('plugin_pay.fields.billDate')}
         />
-        <Select value={draft.channelCode ?? ALL} onValueChange={(v) => setDraft((d) => ({ ...d, channelCode: v === ALL ? undefined : v }))}>
-          <SelectTrigger className="md:w-40" aria-label={t('plugin_pay.fields.channel')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t('plugin_pay.filter.allChannels')}</SelectItem>
-            {channels.map((c) => (
-              <SelectItem key={c.code} value={c.code}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SimpleSelect
+          value={draft.channelCode ?? ALL}
+          onChange={(v) => setDraft((d) => ({ ...d, channelCode: v === ALL ? undefined : v }))}
+          className="md:w-40"
+          aria-label={t('plugin_pay.fields.channel')}
+          options={[
+            { value: ALL, label: t('plugin_pay.filter.allChannels') },
+            ...channels.map((c) => ({ value: c.code, label: c.name })),
+          ]}
+        />
         <Select value={draft.status ?? ALL} onValueChange={(v) => setDraft((d) => ({ ...d, status: v === ALL ? undefined : v }))}>
           <SelectTrigger className="md:w-36" aria-label={t('plugin_pay.fields.status')}>
             <SelectValue />

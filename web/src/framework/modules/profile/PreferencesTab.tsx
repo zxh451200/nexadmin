@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { ColorPicker } from '@/framework/components/ColorPicker'
 import { useLanguages } from '@/framework/i18n/useLanguages'
 import { Label } from '@/framework/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/framework/ui/radio-group'
@@ -13,7 +14,7 @@ import { useTheme, type ThemeAccent, type ThemeMode, type ThemePreset } from '@/
 const TZ_KEY = 'nex-timezone'
 const THEMES: ThemeMode[] = ['light', 'dark', 'system']
 
-/** tokens.css 的 HSL 三元组（'H S% L%'）→ #rrggbb。<input type="color"> 只认 #hex；
+/** tokens.css 的 HSL 三元组（'H S% L%'）→ #rrggbb。
     色值在这里是数据不是样式，所以从 token 值运行时转换，不写死字面量。 */
 function hslToHex(triple: string): string {
   const parts = triple.trim().split(/\s+/)
@@ -128,25 +129,26 @@ export function PreferencesTab() {
               {accent === null && preset === p && <Check aria-hidden="true" className="absolute size-3.5 text-white mix-blend-difference" />}
             </button>
           ))}
-          <label
-            className="relative flex size-9 cursor-pointer items-center justify-center rounded-full border border-dashed border-border hover:ring-2 hover:ring-ring/40"
-            aria-label={t('profile.pref.accentCustom')}
+          <ColorPicker
+            value={accent ?? ACCENT_PRESETS.find((p) => p.preset === preset)?.color ?? ACCENT_PRESETS[0].color}
+            onChange={onAccentCustom}
             title={t('profile.pref.accentCustom')}
-          >
-            {/* 自定义色：取色器圆钮即当前自定义色（无自定义时展示彩虹渐变占位） */}
-            <span
-              className="size-6 rounded-full"
-              style={{ background: accent ?? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}
-              aria-hidden="true"
-            />
-            <input
-              type="color"
-              value={accent ?? ACCENT_PRESETS.find((p) => p.preset === preset)?.color ?? ACCENT_PRESETS[0].color}
-              onChange={(e) => onAccentCustom(e.target.value)}
-              className="absolute inset-0 cursor-pointer opacity-0"
-              aria-label={t('profile.pref.accentCustom')}
-            />
-          </label>
+            trigger={
+              <button
+                type="button"
+                className="relative flex size-9 cursor-pointer items-center justify-center rounded-full border border-dashed border-border hover:ring-2 hover:ring-ring/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t('profile.pref.accentCustom')}
+                title={t('profile.pref.accentCustom')}
+              >
+                {/* 自定义色：圆钮即当前自定义色（无自定义时展示彩虹渐变占位） */}
+                <span
+                  className="size-6 rounded-full"
+                  style={{ background: accent ?? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}
+                  aria-hidden="true"
+                />
+              </button>
+            }
+          />
           {accent && (
             <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => onAccentPreset(preset)}>
               <RotateCcw aria-hidden="true" className="size-3.5" />

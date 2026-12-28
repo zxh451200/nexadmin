@@ -122,6 +122,8 @@
     "done": "已导出 {{count}} 行"
   },
   "picker": {
-    "loadMore": "加载更多"
+    "loadMore": "加载更多",
+    "selectColor": "选择颜色",
+    "invalidColor": "请输入 6 位 HEX 色值，如 #2e34ea"
   }
 }
