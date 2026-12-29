@@ -93,7 +93,7 @@ Keep and pin the previous working image tag. Restore that image without deleting
 ### Prerequisites
 
 - Set the required `POSTGRES_PASSWORD` in the project-root `.env`.
-- Set a strong `VALKEY_PASSWORD`; replace and pin sample image versions.
+- Set a strong, required `VALKEY_PASSWORD` (compose refuses to start without it; no weak default is used); replace and pin sample image versions.
 - Place `init.yaml` in the `nexadmin_config` volume at `/app/config/init.yaml` before startup.
 
 ### Steps

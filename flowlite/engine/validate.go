@@ -12,7 +12,9 @@ import (
 // 优先用 ErrInvalidDefinitionFor，它保留多语言与哨兵错误语义。
 //
 // 校验覆盖：节点/连线引用、唯一开始事件、结束事件无出边、非结束节点有出边、
-// 审批模式与审批人、升级目标、排他网关默认分支、从开始节点可达。
+// 审批模式与审批人、升级目标、排他网关默认分支、从开始节点可达、
+// 自动节点（start/exclusive）无环路、非网关节点（start/approval）单出边
+// （本引擎只有单 token 语义，分叉出多个审批节点会在运行期卡死）。
 func Validate(def Definition) []string {
 	issues := validateIssues(def)
 	out := make([]string, len(issues))
@@ -154,6 +156,11 @@ func validateIssues(def Definition) []*i18n.Error {
 		if n.Kind != KindEnd && len(edges) == 0 {
 			errs = append(errs, issue("flowlite.validate.node_no_outgoing", n.Key))
 		}
+		// 只有排他网关能按条件选一条边；start/approval 多出边会分裂出多个 token，
+		// 而 activeApproval 只接受唯一审批节点，运行期必然报 ErrMultipleActiveTasks。
+		if (n.Kind == KindStart || n.Kind == KindApproval) && len(edges) > 1 {
+			errs = append(errs, issue("flowlite.validate.node_multiple_outgoing", n.Key))
+		}
 		if n.Kind != KindExclusive {
 			continue
 		}
@@ -184,5 +191,51 @@ func validateIssues(def Definition) []*i18n.Error {
 			}
 		}
 	}
+	// 自动节点环路：start/exclusive 之间成环会让 autoAdvance 空转到步数上限，
+	// 实例停在非审批节点上再也无法推进。
+	for _, key := range autoCycleNodes(def, idx) {
+		errs = append(errs, issue("flowlite.validate.auto_cycle", key))
+	}
 	return errs
+}
+
+// autoCycleNodes 在「只经过 start/exclusive 节点」的子图里做 DFS，返回回边指向的节点 key
+// （每个环节点只报一次）。审批节点与结束节点会中断自动流转，不参与该子图。
+func autoCycleNodes(def Definition, idx map[string]Node) []string {
+	const (
+		unvisited = 0
+		visiting  = 1
+		done      = 2
+	)
+	state := make(map[string]int, len(idx))
+	var cycles []string
+	var visit func(key string)
+	visit = func(key string) {
+		state[key] = visiting
+		for _, e := range outEdges(def, key) {
+			to, ok := idx[e.To]
+			if !ok || (to.Kind != KindStart && to.Kind != KindExclusive) {
+				continue
+			}
+			switch state[e.To] {
+			case unvisited:
+				visit(e.To)
+			case visiting:
+				if !contains(cycles, e.To) {
+					cycles = append(cycles, e.To)
+				}
+			}
+		}
+		state[key] = done
+	}
+	for _, n := range def.Nodes {
+		key := strings.TrimSpace(n.Key)
+		if key == "" || state[key] != unvisited {
+			continue
+		}
+		if n.Kind == KindStart || n.Kind == KindExclusive {
+			visit(key)
+		}
+	}
+	return cycles
 }

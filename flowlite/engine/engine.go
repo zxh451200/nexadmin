@@ -76,10 +76,10 @@ func autoAdvance(def Definition, inst *Instance) error {
 			return nil
 		}
 		if !changed {
-			break
+			return nil
 		}
 	}
-	return nil
+	return eErr(ErrStepLimit, "flowlite.engine.step_limit", maxAutoSteps)
 }
 
 // follow 计算节点的后继节点：排他网关走第一条命中的分支，其余节点走全部出边。
@@ -145,6 +145,10 @@ func Approve(def Definition, inst *Instance, actor, comment string, now time.Tim
 	if to := delegatingTo(inst, node.Key, actor); to != "" {
 		return eErr(nil, "flowlite.engine.delegated_pending", to)
 	}
+	// 一票只能投一次：已表态者不能重复同意或改票（会签模式下改票会破坏落定语义与审计）
+	if inst.Votes[node.Key][actor] != "" {
+		return eErr(ErrAlreadyVoted, "flowlite.engine.already_voted", actor)
+	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
 	}
@@ -186,6 +190,9 @@ func Reject(def Definition, inst *Instance, actor, comment string, now time.Time
 	if to := delegatingTo(inst, node.Key, actor); to != "" {
 		return eErr(nil, "flowlite.engine.delegated_pending", to)
 	}
+	if inst.Votes[node.Key][actor] != "" {
+		return eErr(ErrAlreadyVoted, "flowlite.engine.already_voted", actor)
+	}
 	if inst.Votes[node.Key] == nil {
 		inst.Votes[node.Key] = Vote{}
 	}
@@ -215,6 +222,10 @@ func Countersign(def Definition, inst *Instance, actor, approver, comment string
 	node, err := activeApproval(def, inst)
 	if err != nil {
 		return err
+	}
+	// 加签会改变审批人集合，必须与其它审批动作同口径校验操作人资格
+	if !canAct(effectiveApprovers(node, inst), actor) {
+		return eErr(ErrNotApprover, "flowlite.engine.not_approver", actor, nodeName(node))
 	}
 	if inst.ExtraApprovers == nil {
 		inst.ExtraApprovers = map[string][]string{}

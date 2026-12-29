@@ -52,26 +52,68 @@ func (m *upManifest) managed() []string {
 	return m.FrameworkPaths
 }
 
-// upCleanPath 规范化清单里的路径：统一正斜杠，拒绝空、绝对、含 .. 的路径；保留结尾的 /。
+// upCleanPath 规范化清单里的路径：统一正斜杠，归一 . 段，拒绝空、绝对、含 .. 的路径；
+// 保留结尾的 /。同时按 Windows 兼容口径拒绝含冒号（NTFS 备用数据流/盘符）、非法字符、
+// 保留设备名（CON/PRN/AUX/NUL/COM1-9/LPT1-9）以及以点/空格结尾的路径段。
 func upCleanPath(p string) (string, error) {
 	n := strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
 	if n == "" || strings.HasPrefix(n, "/") || strings.ContainsRune(n, 0) || (len(n) >= 2 && n[1] == ':') {
 		return "", fmt.Errorf("非法路径 %q", p)
 	}
-	for _, part := range strings.Split(n, "/") {
+	dir := strings.HasSuffix(n, "/")
+	var parts []string
+	for _, part := range strings.Split(strings.TrimRight(n, "/"), "/") {
+		if part == "" || part == "." {
+			continue
+		}
 		if part == ".." {
 			return "", fmt.Errorf("路径包含 ..: %q", p)
 		}
+		if err := checkPortableSegment(part); err != nil {
+			return "", fmt.Errorf("非法路径 %q: %v", p, err)
+		}
+		parts = append(parts, part)
 	}
-	dir := strings.HasSuffix(n, "/")
-	n = strings.TrimPrefix(strings.TrimRight(n, "/"), "./")
-	if n == "" || n == "." {
+	if len(parts) == 0 {
 		return "", fmt.Errorf("非法路径 %q", p)
 	}
+	out := strings.Join(parts, "/")
 	if dir {
-		n += "/"
+		out += "/"
 	}
-	return n, nil
+	return out, nil
+}
+
+// winReservedNames 是 Windows 保留设备名（不区分大小写，带扩展名同样保留，如 CON.txt）。
+var winReservedNames = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true, "COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true, "LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
+	"CONIN$": true, "CONOUT$": true,
+}
+
+// checkPortableSegment 校验单个路径段在 Windows 上也是安全的普通文件名。
+func checkPortableSegment(seg string) error {
+	if seg == "" {
+		return errors.New("空路径段")
+	}
+	if strings.Contains(seg, ":") {
+		return errors.New("路径段不能包含冒号")
+	}
+	if strings.ContainsAny(seg, `*?"<>|`) {
+		return errors.New("路径段包含非法字符")
+	}
+	if strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, " ") {
+		return errors.New("路径段不能以点或空格结尾")
+	}
+	base := seg
+	if i := strings.IndexByte(base, '.'); i >= 0 {
+		base = base[:i]
+	}
+	if winReservedNames[strings.ToUpper(strings.TrimRight(base, " ."))] {
+		return errors.New("路径段是 Windows 保留设备名")
+	}
+	return nil
 }
 
 func upCleanAll(list []string) ([]string, error) {

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"nexadmin/core/plugin/market"
 )
@@ -18,6 +19,10 @@ import (
 // 供 `nexadmin upgrade --from <zip>` 直接使用。排除规则与 `nexadmin new` 共用 newSkip，保证一致。
 
 var packVersionRe = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+-]*$`)
+
+// packZipEpoch 固定 zip 条目时间戳（zip 可表示的最早时间，与插件市场打包策略一致）：
+// 同一份源码在不同机器/不同时间打包得到字节一致的 zip，sha256 才可重复校验。
+var packZipEpoch = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func cmdReleasePack(args []string, out io.Writer) error {
 	fl := newFlags("release pack")
@@ -153,13 +158,14 @@ func writePackZip(w io.Writer, root, top string, skipAbs ...string) (int, int64,
 		if err != nil {
 			return err
 		}
-		h, err := zip.FileInfoHeader(info)
-		if err != nil {
-			return err
+		// 不直接复用 FileInfoHeader：它会带上本机 mtime/uid 等元数据，使同一份源码
+		// 每次打包字节不同。时间戳固定为 packZipEpoch，权限归一为 0755/0644。
+		mode := os.FileMode(0o644)
+		if info.Mode().Perm()&0o111 != 0 {
+			mode = 0o755
 		}
-		h.Name = top + "/" + rel
-		h.Method = zip.Deflate
-		h.SetMode(info.Mode().Perm())
+		h := &zip.FileHeader{Name: top + "/" + rel, Method: zip.Deflate, Modified: packZipEpoch}
+		h.SetMode(mode)
 		fw, err := zw.CreateHeader(h)
 		if err != nil {
 			return err

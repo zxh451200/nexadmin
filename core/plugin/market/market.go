@@ -123,23 +123,63 @@ func rewritePluginsFile(root, importPath string, add bool) error {
 	return os.Rename(tmp, p)
 }
 
-// safeJoin 把 zip 条目名拼到 base 下；绝对路径、盘符、.. 穿越一律拒绝（zip slip）。
+// safeJoin 把 zip 条目名拼到 base 下；绝对路径、盘符、.. 穿越、ADS 冒号、
+// Windows 保留设备名与非法字符一律拒绝（zip slip + 跨平台路径安全）。
 func safeJoin(base, name string) (string, error) {
 	n := strings.ReplaceAll(name, "\\", "/")
 	if n == "" || strings.ContainsRune(n, 0) || strings.HasPrefix(n, "/") || (len(n) >= 2 && n[1] == ':') {
 		return "", fmt.Errorf("非法的压缩包路径 %q", name)
 	}
+	parts := make([]string, 0)
 	for _, part := range strings.Split(n, "/") {
+		if part == "" || part == "." {
+			continue // 归一化 "." 段与目录条目结尾的 "/"
+		}
 		if part == ".." {
 			return "", fmt.Errorf("压缩包路径包含 ..: %q", name)
 		}
+		if err := checkZipSegment(part); err != nil {
+			return "", fmt.Errorf("非法的压缩包路径 %q: %v", name, err)
+		}
+		parts = append(parts, part)
 	}
-	target := filepath.Join(base, filepath.FromSlash(n))
+	if len(parts) == 0 {
+		return "", fmt.Errorf("非法的压缩包路径 %q", name)
+	}
+	target := filepath.Join(base, filepath.FromSlash(strings.Join(parts, "/")))
 	rel, err := filepath.Rel(base, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("压缩包路径越界: %q", name)
 	}
 	return target, nil
+}
+
+// zipReservedNames 是 Windows 保留设备名（带扩展名同样保留，如 CON.txt）。
+var zipReservedNames = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true, "COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true, "LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
+	"CONIN$": true, "CONOUT$": true,
+}
+
+func checkZipSegment(seg string) error {
+	if strings.Contains(seg, ":") {
+		return errors.New("路径段不能包含冒号")
+	}
+	if strings.ContainsAny(seg, `*?"<>|`) {
+		return errors.New("路径段包含非法字符")
+	}
+	if strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, " ") {
+		return errors.New("路径段不能以点或空格结尾")
+	}
+	base := seg
+	if i := strings.IndexByte(base, '.'); i >= 0 {
+		base = base[:i]
+	}
+	if zipReservedNames[strings.ToUpper(strings.TrimRight(base, " ."))] {
+		return errors.New("路径段是 Windows 保留设备名")
+	}
+	return nil
 }
 
 func extractZip(zipPath, dest string) error {
@@ -162,6 +202,9 @@ func extractZip(zipPath, dest string) error {
 		case mode&fs.ModeSymlink != 0:
 			return fmt.Errorf("压缩包包含符号链接: %q", f.Name)
 		case f.FileInfo().IsDir():
+			if st, err := os.Stat(target); err == nil && !st.IsDir() {
+				return fmt.Errorf("压缩包目录条目与已有文件冲突: %q", f.Name)
+			}
 			if err := os.MkdirAll(target, 0o755); err != nil {
 				return err
 			}
@@ -181,7 +224,8 @@ func extractZip(zipPath, dest string) error {
 	return nil
 }
 
-func extractFile(f *zip.File, target string, budget int64) (int64, error) {
+// extractFile 解压单个文件：重复条目报错，io.Copy/超限/关闭失败时删除已写入的半成品。
+func extractFile(f *zip.File, target string, budget int64) (n int64, err error) {
 	rc, err := f.Open()
 	if err != nil {
 		return 0, err
@@ -189,9 +233,18 @@ func extractFile(f *zip.File, target string, budget int64) (int64, error) {
 	defer rc.Close()
 	w, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return 0, fmt.Errorf("压缩包包含重复条目: %q", f.Name)
+		}
 		return 0, err
 	}
-	n, err := io.Copy(w, io.LimitReader(rc, budget+1))
+	defer func() {
+		if err != nil {
+			_ = w.Close()
+			_ = os.Remove(target)
+		}
+	}()
+	n, err = io.Copy(w, io.LimitReader(rc, budget+1))
 	if cerr := w.Close(); err == nil {
 		err = cerr
 	}
@@ -199,7 +252,8 @@ func extractFile(f *zip.File, target string, budget int64) (int64, error) {
 		return n, err
 	}
 	if n > budget {
-		return n, errors.New("压缩包解压后过大")
+		err = errors.New("压缩包解压后过大")
+		return n, err
 	}
 	return n, nil
 }
@@ -446,11 +500,41 @@ func applyInstall(root string, plan *installPlan) error {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, "plugins", "plugins.go"), plan.newGo, 0o644); err != nil {
+	if err := writeFileAtomic(filepath.Join(root, "plugins", "plugins.go"), plan.newGo, 0o644); err != nil {
 		return err
 	}
 	if err := AddLedger(root, man.ID, man.Version); err != nil {
 		return fmt.Errorf("写入安装台账失败: %w", err)
+	}
+	return nil
+}
+
+// writeFileAtomic 在同目录写临时文件后 rename 覆盖目标，避免中途失败留下截断文件
+// 导致项目暂时无法编译。
+func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".plugins-go-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	cleanup := func() { _ = os.Remove(name) }
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		cleanup()
+		return err
+	}
+	if err := f.Chmod(mode); err != nil {
+		_ = f.Close()
+		cleanup()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		cleanup()
+		return err
+	}
+	if err := os.Rename(name, path); err != nil {
+		cleanup()
+		return err
 	}
 	return nil
 }

@@ -52,19 +52,20 @@ go run ./cmd/nexadmin i18n check --strict
 step "前后端契约静态检查"
 go run ./scripts/contract_check
 
-step "CI 助手单测与迁移三方言一致性"
+step "CI 助手单测、迁移三方言一致性与安全门禁单测"
 PY=""
 if command -v python3 >/dev/null 2>&1; then
   PY=python3
 elif command -v python >/dev/null 2>&1; then
   PY=python
 fi
-if [ -n "$PY" ]; then
-  "$PY" -m unittest discover -s scripts/ci -p 'test_*.py'
-  "$PY" scripts/ci/migration_parity.py
-else
-  echo "未找到 python3 / python，跳过 CI 助手单测与迁移一致性检查" >&2
+if [ -z "$PY" ]; then
+  echo "未找到 python3 / python：CI 助手单测、迁移一致性与安全门禁单测依赖 Python，请先安装" >&2
+  exit 1
 fi
+"$PY" -m unittest discover -s scripts/ci -p 'test_*.py'
+"$PY" scripts/ci/migration_parity.py
+"$PY" -m unittest discover -s scripts/security -p 'test_*.py'
 
 if [ "$SKIP_LINT" = 1 ]; then
   step "golangci-lint（已跳过）"

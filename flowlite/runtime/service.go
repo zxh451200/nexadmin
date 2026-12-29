@@ -224,6 +224,13 @@ func (s *Service) Start(ctx context.Context, in StartInput, actor string) (*Resu
 		State: stateJSON, Snapshot: defRec.Definition,
 	}
 	if err := s.Insts.Create(ctx, rec); err != nil {
+		// 检查与创建之间可能被并发请求抢先创建同一业务键的运行中实例：
+		// 存储层以 ErrConflict 拒绝后，重新查出已存在实例返回，保持幂等语义。
+		if errors.Is(err, store.ErrConflict) && bizType != "" && bizKey != "" {
+			if running, ferr := s.Insts.FindRunningByBiz(ctx, bizType, bizKey); ferr == nil {
+				return s.hydrate(ctx, running)
+			}
+		}
 		return nil, err
 	}
 	s.syncTasks(ctx, rec, &def, state)
@@ -411,6 +418,7 @@ func (s *Service) emitEvent(ctx context.Context, name string, res *Result, actor
 
 // ListMinePending 返回 assignee 的待办（含公开任务），按待办顺序返回实例视图。
 // keyword 按实例的标题 / 流程标识 / 业务键模糊过滤（实现在 TaskStore 侧）。
+// 分页与 total 均为实例粒度（见 store.TaskQuery）；实例读取或状态损坏时返回错误。
 func (s *Service) ListMinePending(ctx context.Context, assignee, keyword string, page, pageSize int) ([]*Result, int64, error) {
 	if s.Tasks == nil {
 		return nil, 0, nil
@@ -438,15 +446,18 @@ func (s *Service) ListMinePending(ctx context.Context, assignee, keyword string,
 	out := make([]*Result, 0, len(ids))
 	for _, id := range ids {
 		if rec, ok := byID[id]; ok {
-			if res, err := s.hydrate(ctx, rec); err == nil {
-				out = append(out, res)
+			res, err := s.hydrate(ctx, rec)
+			if err != nil {
+				return nil, 0, err
 			}
+			out = append(out, res)
 		}
 	}
 	return out, total, nil
 }
 
 // ListMineHandled 返回 assignee 处理过（同意/驳回）的实例。keyword 口径同 ListMinePending。
+// 分页与 total 均为实例粒度（见 store.ActionQuery）。
 func (s *Service) ListMineHandled(ctx context.Context, assignee, keyword string, page, pageSize int) ([]*Result, int64, error) {
 	if s.Actions == nil {
 		return nil, 0, nil
@@ -477,25 +488,30 @@ func (s *Service) ListMineHandled(ctx context.Context, assignee, keyword string,
 	out := make([]*Result, 0, len(ids))
 	for _, id := range ids {
 		if rec, ok := byID[id]; ok {
-			if res, err := s.hydrate(ctx, rec); err == nil {
-				out = append(out, res)
+			res, err := s.hydrate(ctx, rec)
+			if err != nil {
+				return nil, 0, err
 			}
+			out = append(out, res)
 		}
 	}
 	return out, total, nil
 }
 
 // Sweep 扫描运行中实例，把「节点配置了超时且已到期」的实例升级到 EscalateTo。
-// 供宿主定时任务调用；返回实际升级的实例数。
+// 供宿主定时任务调用；返回实际升级的实例数。个别实例读取/推进失败不会中断其余
+// 实例，但会聚合为返回的 error（不再静默吞掉）。
 func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
 	recs, err := s.Insts.ListRunning(ctx, 500)
 	if err != nil {
 		return 0, err
 	}
 	count := 0
+	var failures []error
 	for _, rec := range recs {
 		res, err := s.hydrate(ctx, rec)
 		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", rec.ID, err))
 			continue
 		}
 		if len(engine.OverdueApprovals(*res.Def, res.State, rec.UpdatedAt, now)) == 0 {
@@ -506,10 +522,14 @@ func (s *Service) Sweep(ctx context.Context, now time.Time) (int, error) {
 			actCtx = s.ContextFor(ctx, rec)
 		}
 		if _, err := s.Act(actCtx, rec.ID, SystemActor, ActionEscalate, ActionInput{Comment: "超时自动升级"}); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", rec.ID, err))
 			s.emit(ctx, Event{Name: "escalate_failed", Inst: rec, State: res.State, Def: res.Def, At: now})
 			continue
 		}
 		count++
+	}
+	if len(failures) > 0 {
+		return count, rErr("flowlite.runtime.sweep_failed", errors.Join(failures...), len(failures))
 	}
 	return count, nil
 }

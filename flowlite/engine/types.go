@@ -219,7 +219,7 @@ func effectiveApprovers(n Node, inst *Instance) []string {
 		out := append([]string(nil), replaced...)
 		return exclude(out, inst.RemovedApprovers[n.Key])
 	}
-	out := append([]string(nil), n.Approvers...)
+	out := dedup(append([]string(nil), n.Approvers...))
 	for _, a := range inst.ExtraApprovers[n.Key] {
 		if !contains(out, a) {
 			out = append(out, a)

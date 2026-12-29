@@ -47,14 +47,15 @@ echo ==^> 前后端契约静态检查
 go run ./scripts/contract_check || exit /b 1
 
 echo.
-echo ==^> CI 助手单测与迁移三方言一致性
+echo ==^> CI 助手单测、迁移三方言一致性与安全门禁单测
 where python >nul 2>nul
-if not errorlevel 1 (
-  python -m unittest discover -s scripts/ci -p "test_*.py" || exit /b 1
-  python scripts/ci/migration_parity.py || exit /b 1
-) else (
-  echo 未找到 python，跳过 CI 助手单测与迁移一致性检查 1>&2
+if errorlevel 1 (
+  echo 未找到 python：CI 助手单测、迁移一致性与安全门禁单测依赖 Python，请先安装 1>&2
+  exit /b 1
 )
+python -m unittest discover -s scripts/ci -p "test_*.py" || exit /b 1
+python scripts/ci/migration_parity.py || exit /b 1
+python -m unittest discover -s scripts/security -p "test_*.py" || exit /b 1
 
 echo.
 if "%SKIP_LINT%"=="1" (

@@ -30,6 +30,9 @@ type upTxnEntry struct {
 	Mode    fs.FileMode
 	Old     string
 	New     string
+	// OldSHA256 / NewSHA256 记录备份与新文件的内容哈希，供 `upgrade recover` 校验材料完整性。
+	OldSHA256 string `json:"OldSHA256,omitempty"`
+	NewSHA256 string `json:"NewSHA256,omitempty"`
 }
 
 // upTransaction stages all results before changing the project. The journal is
@@ -184,12 +187,18 @@ func upTransaction(root, rootMan, pkgMan, key, value string, plan *upPlan, rec m
 			if err := market.CopyFile(dst, e.Old); err != nil {
 				return err
 			}
+			if sum, err := upHashFile(e.Old); err == nil {
+				e.OldSHA256 = sum
+			}
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		next := filepath.Join(stage, filepath.FromSlash(rel))
 		if st, err := os.Stat(next); err == nil {
 			e.New = next
+			if sum, err := upHashFile(next); err == nil {
+				e.NewSHA256 = sum
+			}
 			if !e.Existed {
 				e.Mode = st.Mode().Perm()
 			}
@@ -275,7 +284,7 @@ func upTransaction(root, rootMan, pkgMan, key, value string, plan *upPlan, rec m
 		}
 		if len(failures) > 0 {
 			keep = true
-			return fmt.Errorf("upgrade failed: %w; rollback failed: %v; recovery materials: %s", cause, errors.Join(failures...), work)
+			return fmt.Errorf("upgrade failed: %w; rollback failed: %v; 恢复材料保留在 %s，可执行 `nexadmin upgrade recover %s` 重试恢复；注意：数据库迁移不会随文件回滚，需按升级说明手工处理", cause, errors.Join(failures...), work, work)
 		}
 		return fmt.Errorf("upgrade failed, original files restored: %w", cause)
 	}

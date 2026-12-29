@@ -29,8 +29,11 @@ var zhCN = map[string]string{
 	"flowlite.engine.invalid_definition":       "流程定义不合法：%s",
 	"flowlite.engine.xml_parse":                "xml 解析失败: %v",
 	"flowlite.engine.xml_no_process":           "未找到 bpmn:process",
+	"flowlite.engine.xml_multi_process":        "只支持单个 bpmn:process，实际 %d 个",
 	"flowlite.engine.xml_single_start":         "只支持一个开始事件",
 	"flowlite.engine.xml_unsupported_element":  "不支持的 BPMN 元素 <%s>（本引擎只支持开始/结束/用户任务/排他网关）",
+	"flowlite.engine.step_limit":               "自动流转超过 %d 步仍未到达审批节点，流程定义可能存在环路",
+	"flowlite.engine.already_voted":            "用户 %s 已表态，不能重复投票或改票",
 
 	"flowlite.validate.key_required":                 "流程 key 不能为空",
 	"flowlite.validate.need_node":                    "流程至少需要一个节点",
@@ -53,6 +56,8 @@ var zhCN = map[string]string{
 	"flowlite.validate.end_has_outgoing":             "结束节点 %s 不能有出边",
 	"flowlite.validate.start_has_incoming":           "开始节点 %s 不能有入边",
 	"flowlite.validate.node_no_outgoing":             "节点 %s 没有出边",
+	"flowlite.validate.node_multiple_outgoing":       "节点 %s 只能有一条出边（本引擎不支持并行分支）",
+	"flowlite.validate.auto_cycle":                   "自动节点存在环路: %s",
 	"flowlite.validate.gateway_no_default":           "排他网关 %s 缺少默认出边（when 为空）",
 	"flowlite.validate.node_unreachable":             "节点 %s 从开始节点不可达",
 
@@ -61,6 +66,7 @@ var zhCN = map[string]string{
 	"flowlite.runtime.definition_corrupt":   "定义 JSON 损坏: %v",
 	"flowlite.runtime.unknown_action":       "未知动作 %q",
 	"flowlite.runtime.fallback_not_allowed": "只有提交人或当前审批人可以回退",
+	"flowlite.runtime.sweep_failed":         "超时扫描有 %d 个实例处理失败: %v",
 }
 
 var enUS = map[string]string{
@@ -86,8 +92,11 @@ var enUS = map[string]string{
 	"flowlite.engine.invalid_definition":       "Invalid flow definition: %s",
 	"flowlite.engine.xml_parse":                "Failed to parse XML: %v",
 	"flowlite.engine.xml_no_process":           "bpmn:process not found",
+	"flowlite.engine.xml_multi_process":        "Only a single bpmn:process is supported, got %d",
 	"flowlite.engine.xml_single_start":         "Only one start event is supported",
 	"flowlite.engine.xml_unsupported_element":  "Unsupported BPMN element <%s> (only start/end/userTask/exclusiveGateway are supported)",
+	"flowlite.engine.step_limit":               "Automatic advance exceeded %d steps without reaching an approval node; the definition may contain a cycle",
+	"flowlite.engine.already_voted":            "User %s has already voted and cannot vote again or change the vote",
 
 	"flowlite.validate.key_required":                 "Process key is required",
 	"flowlite.validate.need_node":                    "Process needs at least one node",
@@ -110,6 +119,8 @@ var enUS = map[string]string{
 	"flowlite.validate.end_has_outgoing":             "End node %s must not have outgoing edges",
 	"flowlite.validate.start_has_incoming":           "Start node %s must not have incoming edges",
 	"flowlite.validate.node_no_outgoing":             "Node %s has no outgoing edges",
+	"flowlite.validate.node_multiple_outgoing":       "Node %s must have a single outgoing edge (parallel branches are not supported)",
+	"flowlite.validate.auto_cycle":                   "Automated nodes form a cycle: %s",
 	"flowlite.validate.gateway_no_default":           "Exclusive gateway %s is missing a default outgoing edge (empty when)",
 	"flowlite.validate.node_unreachable":             "Node %s is unreachable from the start node",
 
@@ -118,4 +129,5 @@ var enUS = map[string]string{
 	"flowlite.runtime.definition_corrupt":   "Definition JSON is corrupted: %v",
 	"flowlite.runtime.unknown_action":       "Unknown action %q",
 	"flowlite.runtime.fallback_not_allowed": "Only the submitter or current approvers can fall back",
+	"flowlite.runtime.sweep_failed":         "Timeout sweep failed for %d instance(s): %v",
 }

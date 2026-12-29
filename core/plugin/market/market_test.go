@@ -149,6 +149,91 @@ func writeZip(t *testing.T, path string, entries ...zipEntry) {
 	}
 }
 
+func TestSafeJoinRejectsADSAndReservedNames(t *testing.T) {
+	base := t.TempDir()
+	for _, name := range []string{
+		"dir/foo:bar", "a:b", "CON", "dir/NUL.txt", "dir/com1.log", "dir/LPT9",
+		"dir/bad?.txt", "dir/x.", ".",
+	} {
+		if got, err := safeJoin(base, name); err == nil {
+			t.Errorf("safeJoin(%q) = %q, 应拒绝", name, got)
+		}
+	}
+	for name, want := range map[string]string{
+		"./plugin.yaml": "plugin.yaml",
+		"a/./b.txt":     filepath.Join("a", "b.txt"),
+		"backend/":      "backend",
+	} {
+		got, err := safeJoin(base, name)
+		if err != nil || got != filepath.Join(base, want) {
+			t.Errorf("safeJoin(%q) = %q, %v; want %q", name, got, err, want)
+		}
+	}
+}
+
+func TestExtractZipCleansUpHalfWrittenFileAndHandlesConflicts(t *testing.T) {
+	base := t.TempDir()
+	zipPath := filepath.Join(base, "big.zip")
+	writeZip(t, zipPath, zipEntry{name: "big.txt", data: strings.Repeat("x", 64)})
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = zr.Close() }()
+	target := filepath.Join(base, "out", "big.txt")
+	if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extractFile(zr.File[0], target, 4); err == nil {
+		t.Fatal("extractFile over budget should fail")
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("half-written file should be removed, stat err = %v", err)
+	}
+
+	// 重复条目给出明确错误
+	dup := filepath.Join(base, "dup.zip")
+	writeZip(t, dup, zipEntry{name: "a.txt", data: "first"}, zipEntry{name: "a.txt", data: "second"})
+	if err := ExtractZip(dup, filepath.Join(base, "dup")); err == nil || !strings.Contains(err.Error(), "重复条目") {
+		t.Fatalf("ExtractZip(dup) error = %v, want duplicate entry error", err)
+	}
+
+	// 目录条目与已有普通文件冲突时明确报错
+	conflict := filepath.Join(base, "conflict.zip")
+	writeZip(t, conflict, zipEntry{name: "backend/", mode: fs.ModeDir | 0o755})
+	conflictDest := filepath.Join(base, "conflict")
+	if err := os.MkdirAll(conflictDest, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conflictDest, "backend"), []byte("file"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ExtractZip(conflict, conflictDest); err == nil || !strings.Contains(err.Error(), "冲突") {
+		t.Fatalf("ExtractZip(dir conflict) error = %v, want conflict error", err)
+	}
+}
+
+func TestWriteFileAtomic(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "plugins.go")
+	if err := os.WriteFile(path, []byte("original"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFileAtomic(path, []byte("updated"), 0644); err != nil {
+		t.Fatalf("writeFileAtomic error = %v", err)
+	}
+	if got := readProjectFile(t, dir, "plugins.go"); got != "updated" {
+		t.Fatalf("content = %q, want updated", got)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "plugins.go" {
+		t.Fatalf("temporary files left behind: %v", entries)
+	}
+}
+
 func TestSafeJoin(t *testing.T) {
 	base := t.TempDir()
 	for name, want := range map[string]string{

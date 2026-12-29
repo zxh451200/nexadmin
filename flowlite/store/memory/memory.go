@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nexadmin/flowlite/store"
@@ -26,10 +27,14 @@ func (b *Bundle) SetIDGenerator(fn func(prefix string) string) {
 	b.Defs.idf, b.Insts.idf, b.Tasks.idf, b.Actions.idf = fn, fn, fn, fn
 }
 
-// New 创建一套相互独立的内存存储。
+// New 创建一套相互独立的内存存储。待办/动作查询的 keyword 过滤需要关联实例的
+// 标题与业务键，这里把三者绑定到同一套实例存储上。
 func New() *Bundle {
 	clock := func() time.Time { return time.Now().UTC() }
-	return &Bundle{Defs: NewDefs(clock), Insts: NewInsts(clock), Tasks: NewTasks(clock), Actions: NewActions(clock)}
+	b := &Bundle{Defs: NewDefs(clock), Insts: NewInsts(clock), Tasks: NewTasks(clock), Actions: NewActions(clock)}
+	b.Tasks.insts = b.Insts
+	b.Actions.insts = b.Insts
+	return b
 }
 
 // SetClock 注入时钟（测试用）。
@@ -43,7 +48,6 @@ func (b *Bundle) SetClock(fn func() time.Time) {
 type Defs struct {
 	mu   sync.Mutex
 	rows map[string]*store.Definition
-	seq  int64
 	now  func() time.Time
 	idf  func(string) string
 }
@@ -70,17 +74,28 @@ func (s *Defs) Get(_ context.Context, id string) (*store.Definition, error) {
 	return cloneDef(d), nil
 }
 
+// GetByKey 返回该 key 下最新已发布的版本；没有已发布版本时退回最新版本（任意状态），
+// 以便调用方按状态区分「尚未发布」并报错。
 func (s *Defs) GetByKey(_ context.Context, key string) (*store.Definition, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var latest *store.Definition
+	var published, latest *store.Definition
+	newer := func(a, b *store.Definition) bool {
+		return a.Version > b.Version || (a.Version == b.Version && a.ID > b.ID)
+	}
 	for _, d := range s.rows {
 		if d.Key != key {
 			continue
 		}
-		if latest == nil || d.Version > latest.Version || (d.Version == latest.Version && d.ID > latest.ID) {
+		if latest == nil || newer(d, latest) {
 			latest = d
 		}
+		if d.Status == store.DefPublished && (published == nil || newer(d, published)) {
+			published = d
+		}
+	}
+	if published != nil {
+		return cloneDef(published), nil
 	}
 	if latest == nil {
 		return nil, store.ErrNotFound
@@ -93,7 +108,6 @@ func (s *Defs) Save(_ context.Context, d *store.Definition) (*store.Definition, 
 	defer s.mu.Unlock()
 	now := s.now()
 	if d.ID == "" {
-		s.seq++
 		n := *d
 		n.ID = s.idf("def")
 		n.Version = 1
@@ -168,6 +182,14 @@ func cloneInst(i *store.Instance) *store.Instance {
 func (s *Insts) Create(_ context.Context, inst *store.Instance) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// 同一业务键只允许一个运行中实例：并发发起依赖这一约束保证幂等。
+	if inst.Status == "running" && inst.BizType != "" && inst.BusinessKey != "" {
+		for _, i := range s.rows {
+			if i.Status == "running" && i.BizType == inst.BizType && i.BusinessKey == inst.BusinessKey {
+				return store.ErrConflict
+			}
+		}
+	}
 	if inst.ID == "" {
 		inst.ID = s.idf("inst")
 	}
@@ -283,10 +305,11 @@ func (s *Insts) ListRunning(_ context.Context, limit int) ([]*store.Instance, er
 
 // Tasks 实现 store.TaskStore。
 type Tasks struct {
-	mu   sync.Mutex
-	rows map[string][]*store.Task
-	now  func() time.Time
-	idf  func(string) string
+	mu    sync.Mutex
+	rows  map[string][]*store.Task
+	now   func() time.Time
+	idf   func(string) string
+	insts *Insts // 可选：用于按实例标题/业务键做 keyword 过滤（Bundle 会绑定）
 }
 
 // NewTasks 创建待办存储。
@@ -334,10 +357,14 @@ func (s *Tasks) SyncPending(_ context.Context, instID, defKey string, pending []
 	return nil
 }
 
-func (s *Tasks) ListPending(_ context.Context, assignee string, q store.TaskQuery) ([]*store.Task, int64, error) {
+// ListPending 按实例粒度分页：先按 keyword 过滤并按 InstID 去重，再按最近待办时间
+// 倒序对实例分页，返回该页实例的全部待办；total 是实例数。
+func (s *Tasks) ListPending(ctx context.Context, assignee string, q store.TaskQuery) ([]*store.Task, int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var rows []*store.Task
+	kw := strings.ToLower(strings.TrimSpace(q.Keyword))
+	groups := map[string][]*store.Task{}
+	latest := map[string]time.Time{}
 	for _, list := range s.rows {
 		for _, t := range list {
 			if t.Status != store.TaskPending {
@@ -346,18 +373,67 @@ func (s *Tasks) ListPending(_ context.Context, assignee string, q store.TaskQuer
 			if t.Assignee != "" && t.Assignee != assignee {
 				continue
 			}
-			rows = append(rows, t)
+			if !s.matchKeyword(ctx, t.InstID, t.DefKey, kw) {
+				continue
+			}
+			groups[t.InstID] = append(groups[t.InstID], t)
+			if cur, ok := latest[t.InstID]; !ok || t.CreatedAt.After(cur) {
+				latest[t.InstID] = t.CreatedAt
+			}
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
-			return rows[i].ID > rows[j].ID
+	ids := sortedInstIDs(groups, latest)
+	total := int64(len(ids))
+	start, end := bounds(len(ids), q.Page, q.PageSize)
+	var rows []*store.Task
+	for _, id := range ids[start:end] {
+		group := groups[id]
+		sort.Slice(group, func(i, j int) bool {
+			if group[i].CreatedAt.Equal(group[j].CreatedAt) {
+				return group[i].ID > group[j].ID
+			}
+			return group[i].CreatedAt.After(group[j].CreatedAt)
+		})
+		rows = append(rows, group...)
+	}
+	return rows, total, nil
+}
+
+// matchKeyword 按实例标题 / 流程标识 / 业务键模糊匹配（kw 已小写化）。
+// 未绑定实例存储时退化为只匹配 DefKey。
+func (s *Tasks) matchKeyword(ctx context.Context, instID, defKey, kw string) bool {
+	if kw == "" {
+		return true
+	}
+	if strings.Contains(strings.ToLower(defKey), kw) {
+		return true
+	}
+	if s.insts == nil {
+		return false
+	}
+	inst, err := s.insts.Get(ctx, instID)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(inst.Title), kw) ||
+		strings.Contains(strings.ToLower(inst.DefKey), kw) ||
+		strings.Contains(strings.ToLower(inst.BusinessKey), kw)
+}
+
+// sortedInstIDs 按实例最近时间倒序返回，时间相同按 ID 倒序（保证分页稳定）。
+func sortedInstIDs[T any](groups map[string][]T, latest map[string]time.Time) []string {
+	ids := make([]string, 0, len(groups))
+	for id := range groups {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := latest[ids[i]], latest[ids[j]]
+		if a.Equal(b) {
+			return ids[i] > ids[j]
 		}
-		return rows[i].CreatedAt.After(rows[j].CreatedAt)
+		return a.After(b)
 	})
-	total := int64(len(rows))
-	start, end := bounds(len(rows), q.Page, q.PageSize)
-	return rows[start:end], total, nil
+	return ids
 }
 
 func (s *Tasks) ListByInstance(_ context.Context, instID string) ([]*store.Task, error) {
@@ -370,10 +446,11 @@ func (s *Tasks) ListByInstance(_ context.Context, instID string) ([]*store.Task,
 
 // Actions 实现 store.ActionStore。
 type Actions struct {
-	mu   sync.Mutex
-	rows []*store.Action
-	now  func() time.Time
-	idf  func(string) string
+	mu    sync.Mutex
+	rows  []*store.Action
+	now   func() time.Time
+	idf   func(string) string
+	insts *Insts // 可选：用于按实例标题/业务键做 keyword 过滤（Bundle 会绑定）
 }
 
 // NewActions 创建动作存储。
@@ -393,14 +470,18 @@ func (s *Actions) Record(_ context.Context, a *store.Action) error {
 	return nil
 }
 
-func (s *Actions) List(_ context.Context, q store.ActionQuery) ([]*store.Action, int64, error) {
+// List 按实例粒度分页：按 actor/actions/keyword 过滤后按 InstID 去重，再按最近动作
+// 时间倒序对实例分页，返回该页实例的全部匹配动作；total 是实例数。
+func (s *Actions) List(ctx context.Context, q store.ActionQuery) ([]*store.Action, int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	allow := map[string]bool{}
 	for _, a := range q.Actions {
 		allow[a] = true
 	}
-	var rows []*store.Action
+	kw := strings.ToLower(strings.TrimSpace(q.Keyword))
+	groups := map[string][]*store.Action{}
+	latest := map[string]time.Time{}
 	for i := len(s.rows) - 1; i >= 0; i-- {
 		a := s.rows[i]
 		if q.Actor != "" && a.Actor != q.Actor {
@@ -409,11 +490,43 @@ func (s *Actions) List(_ context.Context, q store.ActionQuery) ([]*store.Action,
 		if len(allow) > 0 && !allow[a.Action] {
 			continue
 		}
-		rows = append(rows, a)
+		if !s.matchKeyword(ctx, a.InstID, a.DefKey, kw) {
+			continue
+		}
+		groups[a.InstID] = append(groups[a.InstID], a)
+		if cur, ok := latest[a.InstID]; !ok || a.At.After(cur) {
+			latest[a.InstID] = a.At
+		}
 	}
-	total := int64(len(rows))
-	start, end := bounds(len(rows), q.Page, q.PageSize)
-	return rows[start:end], total, nil
+	ids := sortedInstIDs(groups, latest)
+	total := int64(len(ids))
+	start, end := bounds(len(ids), q.Page, q.PageSize)
+	var rows []*store.Action
+	for _, id := range ids[start:end] {
+		group := groups[id]
+		sort.SliceStable(group, func(i, j int) bool { return group[i].At.After(group[j].At) })
+		rows = append(rows, group...)
+	}
+	return rows, total, nil
+}
+
+func (s *Actions) matchKeyword(ctx context.Context, instID, defKey, kw string) bool {
+	if kw == "" {
+		return true
+	}
+	if strings.Contains(strings.ToLower(defKey), kw) {
+		return true
+	}
+	if s.insts == nil {
+		return false
+	}
+	inst, err := s.insts.Get(ctx, instID)
+	if err != nil {
+		return false
+	}
+	return strings.Contains(strings.ToLower(inst.Title), kw) ||
+		strings.Contains(strings.ToLower(inst.DefKey), kw) ||
+		strings.Contains(strings.ToLower(inst.BusinessKey), kw)
 }
 
 func (s *Actions) ListByInstance(_ context.Context, instID string) ([]*store.Action, error) {
@@ -428,8 +541,12 @@ func (s *Actions) ListByInstance(_ context.Context, instID string) ([]*store.Act
 	return out, nil
 }
 
+// idSeq 保证同一进程内即使时钟分辨率不足（如 Windows 毫秒级时钟）或同纳秒并发，
+// 生成的 ID 也不会重复。
+var idSeq atomic.Uint64
+
 func defaultID(prefix string) string {
-	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano())
+	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixNano(), idSeq.Add(1))
 }
 
 // ---- 分页工具 ----

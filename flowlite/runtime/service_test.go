@@ -278,3 +278,247 @@ func TestStartRequiresPublishedDefinition(t *testing.T) {
 		t.Fatalf("Start() on draft error = %v, want ErrNotPublished", err)
 	}
 }
+
+// 多节点流程中同一人在同一实例上多次审批：已办分页与 total 必须按实例去重计数，
+// 跨页不能漏项或重复。
+func TestListMineHandledPagesByInstance(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := engine.Definition{
+		Key:   "two-step",
+		Name:  "两步审批",
+		Start: "start",
+		Nodes: []engine.Node{
+			{Key: "start", Kind: engine.KindStart},
+			{Key: "first", Kind: engine.KindApproval, Approvers: []string{"alice"}},
+			{Key: "second", Kind: engine.KindApproval, Approvers: []string{"alice"}},
+			{Key: "end", Kind: engine.KindEnd},
+		},
+		Edges: []engine.Edge{
+			{From: "start", To: "first"},
+			{From: "first", To: "second"},
+			{From: "second", To: "end"},
+		},
+	}
+	publish(t, b, def)
+	ctx := context.Background()
+
+	a, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "实例A"}, "u1")
+	if err != nil {
+		t.Fatalf("Start A error = %v", err)
+	}
+	// A 上 alice 连续批两次 -> 同一实例两条 approve 动作
+	for _, node := range []string{"first", "second"} {
+		if _, err := svc.Act(ctx, a.Inst.ID, "alice", runtime.ActionApprove, runtime.ActionInput{Comment: node}); err != nil {
+			t.Fatalf("approve %s error = %v", node, err)
+		}
+	}
+	bres, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "实例B"}, "u1")
+	if err != nil {
+		t.Fatalf("Start B error = %v", err)
+	}
+	if _, err := svc.Act(ctx, bres.Inst.ID, "alice", runtime.ActionApprove, runtime.ActionInput{Comment: "first"}); err != nil {
+		t.Fatalf("approve B error = %v", err)
+	}
+
+	page1, total, err := svc.ListMineHandled(ctx, "alice", "", 1, 1)
+	if err != nil {
+		t.Fatalf("ListMineHandled(page1) error = %v", err)
+	}
+	if total != 2 || len(page1) != 1 {
+		t.Fatalf("page1 = total %d, %d items; want total 2 and 1 item", total, len(page1))
+	}
+	page2, total2, err := svc.ListMineHandled(ctx, "alice", "", 2, 1)
+	if err != nil {
+		t.Fatalf("ListMineHandled(page2) error = %v", err)
+	}
+	if total2 != 2 || len(page2) != 1 {
+		t.Fatalf("page2 = total %d, %d items; want total 2 and 1 item", total2, len(page2))
+	}
+	if page1[0].Inst.ID == page2[0].Inst.ID {
+		t.Fatalf("pages overlap: both returned %s", page1[0].Inst.ID)
+	}
+	seen := map[string]bool{page1[0].Inst.ID: true, page2[0].Inst.ID: true}
+	if !seen[a.Inst.ID] || !seen[bres.Inst.ID] {
+		t.Fatalf("pages missing instances: got %v, want both %s and %s", seen, a.Inst.ID, bres.Inst.ID)
+	}
+}
+
+func TestListMinePendingPagesAndKeyword(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := singleApproval("alice")
+	publish(t, b, def)
+	ctx := context.Background()
+
+	first, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "报销单 甲", BizType: "exp", BusinessKey: "EXP-1"}, "u1")
+	if err != nil {
+		t.Fatalf("Start first error = %v", err)
+	}
+	second, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "报销单 乙", BizType: "exp", BusinessKey: "EXP-2"}, "u1")
+	if err != nil {
+		t.Fatalf("Start second error = %v", err)
+	}
+
+	page1, total, err := svc.ListMinePending(ctx, "alice", "", 1, 1)
+	if err != nil {
+		t.Fatalf("ListMinePending(page1) error = %v", err)
+	}
+	if total != 2 || len(page1) != 1 {
+		t.Fatalf("page1 = total %d, %d items; want total 2 and 1 item", total, len(page1))
+	}
+	page2, total2, err := svc.ListMinePending(ctx, "alice", "", 2, 1)
+	if err != nil {
+		t.Fatalf("ListMinePending(page2) error = %v", err)
+	}
+	if total2 != 2 || len(page2) != 1 {
+		t.Fatalf("page2 = total %d, %d items; want total 2 and 1 item", total2, len(page2))
+	}
+	if page1[0].Inst.ID == page2[0].Inst.ID {
+		t.Fatalf("pages overlap: both returned %s", page1[0].Inst.ID)
+	}
+
+	filtered, ftotal, err := svc.ListMinePending(ctx, "alice", "EXP-2", 1, 20)
+	if err != nil {
+		t.Fatalf("ListMinePending(keyword) error = %v", err)
+	}
+	if ftotal != 1 || len(filtered) != 1 || filtered[0].Inst.ID != second.Inst.ID {
+		t.Fatalf("keyword filter = total %d, %d items; want only %s (not %s)", ftotal, len(filtered), second.Inst.ID, first.Inst.ID)
+	}
+	handled, htotal, err := svc.ListMineHandled(ctx, "alice", "甲", 1, 20)
+	if err != nil {
+		t.Fatalf("ListMineHandled(keyword) error = %v", err)
+	}
+	if htotal != 0 || len(handled) != 0 {
+		t.Fatalf("handled keyword before voting = total %d, %d items; want empty", htotal, len(handled))
+	}
+}
+
+// 待办列表遇到损坏实例时必须报错，不能静默返回空结果。
+func TestListMinePendingPropagatesHydrateError(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := singleApproval("alice")
+	publish(t, b, def)
+	ctx := context.Background()
+
+	res, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "损坏实例"}, "u1")
+	if err != nil {
+		t.Fatalf("Start error = %v", err)
+	}
+	rec, err := b.Insts.Get(ctx, res.Inst.ID)
+	if err != nil {
+		t.Fatalf("Get error = %v", err)
+	}
+	rec.State = []byte("{not-json")
+	if err := b.Insts.Update(ctx, rec, rec.Revision); err != nil {
+		t.Fatalf("corrupt update error = %v", err)
+	}
+	if _, _, err := svc.ListMinePending(ctx, "alice", "", 1, 20); err == nil {
+		t.Fatal("ListMinePending() on corrupt instance should return error")
+	}
+}
+
+// 并发用同一业务键发起：只能创建一个实例，所有调用都拿到同一个实例。
+func TestConcurrentStartSameBusinessKey(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := singleApproval("alice")
+	publish(t, b, def)
+	ctx := context.Background()
+
+	const n = 8
+	ids := make([]string, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			res, err := svc.Start(ctx, runtime.StartInput{
+				DefKey: def.Key, Title: "并发", BizType: "leave", BusinessKey: "L-race",
+			}, "u1")
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			ids[i] = res.Inst.ID
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("Start(%d) error = %v", i, err)
+		}
+		if ids[i] != ids[0] {
+			t.Fatalf("concurrent Start returned different instances: %s vs %s", ids[i], ids[0])
+		}
+	}
+	_, total, err := b.Insts.List(ctx, store.InstQuery{})
+	if err != nil {
+		t.Fatalf("List error = %v", err)
+	}
+	if total != 1 {
+		t.Fatalf("running instances = %d, want 1", total)
+	}
+}
+
+// Sweep 遇到损坏实例时必须把失败汇总返回，而不是静默返回 nil。
+func TestSweepReportsFailures(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := singleApproval("alice")
+	publish(t, b, def)
+	ctx := context.Background()
+
+	res, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "损坏"}, "u1")
+	if err != nil {
+		t.Fatalf("Start error = %v", err)
+	}
+	rec, err := b.Insts.Get(ctx, res.Inst.ID)
+	if err != nil {
+		t.Fatalf("Get error = %v", err)
+	}
+	rec.State = []byte("{not-json")
+	if err := b.Insts.Update(ctx, rec, rec.Revision); err != nil {
+		t.Fatalf("corrupt update error = %v", err)
+	}
+	n, err := svc.Sweep(ctx, time.Now().Add(time.Hour))
+	if err == nil {
+		t.Fatal("Sweep() should report failure for corrupt instance")
+	}
+	if n != 0 {
+		t.Fatalf("Sweep() escalated = %d, want 0", n)
+	}
+}
+
+// 最新版本是 draft 时，按 key 发起仍应命中已发布版本；只有草稿时仍报未发布。
+func TestStartPrefersPublishedOverNewerDraft(t *testing.T) {
+	b := memory.New()
+	svc := newService(b)
+	def := singleApproval("alice")
+	raw, err := json.Marshal(def)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	ctx := context.Background()
+	rec, err := b.Defs.Save(ctx, &store.Definition{
+		Key: def.Key, Name: def.Name, Status: store.DefPublished, Definition: raw,
+	})
+	if err != nil {
+		t.Fatalf("save published: %v", err)
+	}
+	// 同一 key 上再存一份草稿（新记录，ID 更靠后）：按 key 查询应仍命中已发布版本。
+	if _, err := b.Defs.Save(ctx, &store.Definition{
+		Key: def.Key, Name: def.Name, Status: store.DefDraft, Definition: raw,
+	}); err != nil {
+		t.Fatalf("save draft: %v", err)
+	}
+	res, err := svc.Start(ctx, runtime.StartInput{DefKey: def.Key, Title: "发布优先"}, "u1")
+	if err != nil {
+		t.Fatalf("Start() should use published version, error = %v", err)
+	}
+	if res.Inst.DefID != rec.ID {
+		t.Fatalf("started def = %s, want published %s", res.Inst.DefID, rec.ID)
+	}
+}

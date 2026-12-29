@@ -144,11 +144,15 @@ func newSkip(rel string, isDir bool, withPlugins bool) bool {
 	parts := strings.Split(rel, "/")
 	base := parts[len(parts)-1]
 	for _, p := range parts {
-		if strings.HasPrefix(p, ".nexadmin-recovery-") || strings.HasPrefix(p, ".nexadmin-txn-") || p == ".git" || p == "node_modules" || p == "bin" || p == "__pycache__" {
+		if strings.HasPrefix(p, ".nexadmin-recovery-") || strings.HasPrefix(p, ".nexadmin-txn-") ||
+			p == ".git" || p == "node_modules" || p == "bin" || p == "__pycache__" ||
+			// 平台/IDE/本地助手杂项：不属于项目源码，派生与打包都不应带入
+			p == ".idea" || p == ".vscode" || p == ".claude" || strings.HasPrefix(p, ".workbuddy") {
 			return true
 		}
 	}
-	if !isDir && (strings.HasSuffix(base, ".log") || strings.HasSuffix(base, ".pyc")) {
+	if !isDir && (strings.HasSuffix(base, ".log") || strings.HasSuffix(base, ".pyc") ||
+		base == ".DS_Store" || base == "Thumbs.db" || base == "desktop.ini") {
 		return true
 	}
 	if base == ".env.local" || (strings.HasPrefix(base, ".env.") && strings.HasSuffix(base, ".local")) { // 用户本地覆盖（任意目录，如 web/.env.local）：不属于任何分区，不下发

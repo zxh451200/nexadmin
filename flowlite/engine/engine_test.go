@@ -303,3 +303,240 @@ func TestImportXMLReadsCamundaAttrs(t *testing.T) {
 		t.Fatalf("assignee should win when both present, got %v", def.Nodes[1].Approvers)
 	}
 }
+
+func TestValidateRejectsAutoCycle(t *testing.T) {
+	def := Definition{
+		Key:   "loop",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "a", Kind: KindExclusive},
+			{Key: "b", Kind: KindExclusive},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "a"},
+			{From: "a", To: "b"},
+			{From: "b", To: "a", When: "x>1"},
+			{From: "b", To: "end"},
+		},
+	}
+	joined := strings.Join(Validate(def), "\n")
+	if !strings.Contains(joined, "环路") {
+		t.Fatalf("Validate() should report cycle, got:\n%s", joined)
+	}
+	if _, err := Start(def, map[string]string{"x": "2"}, "u1", time.Now()); err == nil || !errors.Is(err, ErrInvalidDefinition) {
+		t.Fatalf("Start() on cyclic definition error = %v, want ErrInvalidDefinition", err)
+	}
+}
+
+func TestValidateRejectsAutoSelfLoop(t *testing.T) {
+	def := Definition{
+		Key:   "self",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "a", Kind: KindExclusive},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "a"},
+			{From: "a", To: "a", When: "x>1"},
+			{From: "a", To: "end"},
+		},
+	}
+	if joined := strings.Join(Validate(def), "\n"); !strings.Contains(joined, "环路") {
+		t.Fatalf("Validate() should report self cycle, got:\n%s", joined)
+	}
+}
+
+func TestValidateRejectsParallelApprovalFork(t *testing.T) {
+	fromStart := Definition{
+		Key:   "fork-start",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "a", Kind: KindApproval, Approvers: []string{"u1"}},
+			{Key: "b", Kind: KindApproval, Approvers: []string{"u2"}},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "a"},
+			{From: "start", To: "b"},
+			{From: "a", To: "end"},
+			{From: "b", To: "end"},
+		},
+	}
+	if joined := strings.Join(Validate(fromStart), "\n"); !strings.Contains(joined, "只能有一条出边") {
+		t.Fatalf("Validate() should reject start fork, got:\n%s", joined)
+	}
+	fromApproval := Definition{
+		Key:   "fork-approval",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "a", Kind: KindApproval, Approvers: []string{"u1"}},
+			{Key: "b", Kind: KindApproval, Approvers: []string{"u2"}},
+			{Key: "c", Kind: KindApproval, Approvers: []string{"u3"}},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "a"},
+			{From: "a", To: "b"},
+			{From: "a", To: "c"},
+			{From: "b", To: "end"},
+			{From: "c", To: "end"},
+		},
+	}
+	if joined := strings.Join(Validate(fromApproval), "\n"); !strings.Contains(joined, "只能有一条出边") {
+		t.Fatalf("Validate() should reject approval fork, got:\n%s", joined)
+	}
+}
+
+// 未经 Validate 的环路定义进入 autoAdvance 时必须报错而不是静默成功。
+func TestAutoAdvanceStepLimitReturnsError(t *testing.T) {
+	def := Definition{
+		Key:   "raw-loop",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "a", Kind: KindExclusive},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "a"},
+			{From: "a", To: "a"},
+			{From: "a", To: "end"},
+		},
+	}
+	inst := &Instance{DefKey: def.Key, Status: StatusRunning, Current: []string{"start"}, Votes: map[string]Vote{}}
+	if err := autoAdvance(def, inst); err == nil || !errors.Is(err, ErrStepLimit) {
+		t.Fatalf("autoAdvance() error = %v, want ErrStepLimit", err)
+	}
+}
+
+func TestCountersignRequiresApprover(t *testing.T) {
+	def := approvalFlow()
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	inst, err := Start(def, nil, "u1", now)
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	if err := Countersign(def, inst, "mallory", "eve", "", now); err == nil || !errors.Is(err, ErrNotApprover) {
+		t.Fatalf("Countersign(non-approver) error = %v, want ErrNotApprover", err)
+	}
+	if tasks := PendingTasks(def, inst); len(tasks) != 2 {
+		t.Fatalf("pending tasks after rejected countersign = %d, want 2", len(tasks))
+	}
+}
+
+func TestCannotChangeVote(t *testing.T) {
+	def := approvalFlow() // all 模式：alice、bob
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	inst, err := Start(def, nil, "u1", now)
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	if err := Approve(def, inst, "alice", "ok", now); err != nil {
+		t.Fatalf("Approve(alice) error = %v", err)
+	}
+	if err := Approve(def, inst, "alice", "again", now); err == nil || !errors.Is(err, ErrAlreadyVoted) {
+		t.Fatalf("duplicate Approve() error = %v, want ErrAlreadyVoted", err)
+	}
+	if err := Reject(def, inst, "alice", "changed my mind", now); err == nil || !errors.Is(err, ErrAlreadyVoted) {
+		t.Fatalf("Reject() after Approve() error = %v, want ErrAlreadyVoted", err)
+	}
+	if inst.Status != StatusRunning || inst.Votes["mgr"]["alice"] != VoteApprove {
+		t.Fatalf("state changed after rejected re-vote: status=%s votes=%v", inst.Status, inst.Votes["mgr"])
+	}
+	if err := Reject(def, inst, "bob", "no", now); err != nil {
+		t.Fatalf("Reject(bob) error = %v", err)
+	}
+	if inst.Status != StatusRejected {
+		t.Fatalf("status = %s, want rejected", inst.Status)
+	}
+}
+
+func TestImportXMLRejectsMultipleProcesses(t *testing.T) {
+	raw := `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL">
+  <bpmn:process id="p1" isExecutable="true">
+    <bpmn:startEvent id="s1"/>
+    <bpmn:endEvent id="e1"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="e1"/>
+  </bpmn:process>
+  <bpmn:process id="p2" isExecutable="true">
+    <bpmn:startEvent id="s2"/>
+    <bpmn:endEvent id="e2"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="s2" targetRef="e2"/>
+  </bpmn:process>
+</bpmn:definitions>`
+	if _, err := ImportXML(raw); err == nil || !errors.Is(err, ErrInvalidDefinition) {
+		t.Fatalf("ImportXML(multi process) error = %v, want ErrInvalidDefinition", err)
+	}
+}
+
+func TestExportXMLSanitizesFlowIDs(t *testing.T) {
+	def := Definition{
+		Key:   "odd-keys",
+		Start: "start",
+		Nodes: []Node{
+			{Key: "start", Kind: KindStart},
+			{Key: "审批 1/A:2", Name: "主管", Kind: KindApproval, Approvers: []string{"alice"}},
+			{Key: "end", Kind: KindEnd},
+		},
+		Edges: []Edge{
+			{From: "start", To: "审批 1/A:2"},
+			{From: "审批 1/A:2", To: "end"},
+		},
+	}
+	if errs := Validate(def); len(errs) > 0 {
+		t.Fatalf("test definition invalid: %v", errs)
+	}
+	raw, err := ExportXML(def)
+	if err != nil {
+		t.Fatalf("ExportXML() error = %v", err)
+	}
+	if strings.Contains(raw, `id="flow_0_start_审批`) || strings.Contains(raw, "flow_0_start_审批 1") {
+		t.Fatalf("flow id kept illegal characters:\n%s", raw)
+	}
+	if !strings.Contains(raw, `id="flow_0_start_`) {
+		t.Fatalf("missing sanitized flow id:\n%s", raw)
+	}
+	got, err := ImportXML(raw)
+	if err != nil {
+		t.Fatalf("ImportXML() error = %v", err)
+	}
+	if !reflect.DeepEqual(got, def) {
+		t.Fatalf("round trip mismatch:\n got: %+v\nwant: %+v", got, def)
+	}
+}
+
+func TestEvalConditionEdgeCases(t *testing.T) {
+	vars := map[string]string{"code": "001", "n": "1", "f": "1.0", "text": "a>b", "url": "http://x?k=v"}
+	cases := []struct {
+		expr string
+		want bool
+	}{
+		{`code=="1"`, false},
+		{`code==001`, true},
+		{`f==1`, false},
+		{`n=="1"`, true},
+		{`n==1`, true},
+		{`f>=1`, true},
+		{`f>1`, false},
+		{`n>0`, true},
+		{`text=="a>b"`, true},
+		{`url=="http://x?k=v"`, true},
+		{`text>1`, false},
+		{`n=="1" extra`, false},
+		{`n=="1`, false},
+		{`n<1.5`, true},
+		{`n>1.5`, false},
+		{`n==1&&n==1`, false},
+	}
+	for _, c := range cases {
+		if got := EvalCondition(c.expr, vars); got != c.want {
+			t.Errorf("EvalCondition(%q) = %v, want %v", c.expr, got, c.want)
+		}
+	}
+}

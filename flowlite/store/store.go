@@ -47,6 +47,8 @@ type DefQuery struct {
 }
 
 // DefStore 是流程定义的持久化端口。Save 对已存在的 ID 递增 Version。
+// GetByKey 返回该 key 下最新已发布（published）的版本；若没有任何已发布版本，
+// 则回退为最新版本（任意状态，便于调用方区分「未发布」并报错）。
 type DefStore interface {
 	Get(ctx context.Context, id string) (*Definition, error)
 	GetByKey(ctx context.Context, key string) (*Definition, error)
@@ -89,6 +91,8 @@ type InstQuery struct {
 
 // InstStore 是流程实例的持久化端口。Update 必须做乐观锁：只有当前 Revision 等于
 // expectedRevision 时才写入，否则返回 ErrConflict。
+// Create 必须保证同一 (BizType, BusinessKey) 最多只有一个 running 实例：两者都非空
+// 且已存在 running 实例时返回 ErrConflict（并发发起幂等依赖这一约束）。
 type InstStore interface {
 	Create(ctx context.Context, inst *Instance) error
 	Get(ctx context.Context, id string) (*Instance, error)
@@ -124,8 +128,10 @@ type PendingTask struct {
 	Assignee string
 }
 
-// TaskQuery 是待办列表查询条件。Keyword 由实现侧决定匹配口径：插件实现按
-// 实例的标题 / 流程标识 / 业务键模糊匹配（待办表没有这些列，需要关联实例表）。
+// TaskQuery 是待办列表查询条件。Keyword 由实现侧决定匹配口径：按实例的标题 /
+// 流程标识 / 业务键模糊匹配（待办表没有这些列，需要关联实例表）。
+// 分页按实例粒度：Page/PageSize 作用于去重后的实例集合（按最近待办时间倒序），
+// 返回该页实例的全部匹配待办；ListPending 返回的 total 也是实例数。
 type TaskQuery struct {
 	Keyword  string
 	Page     int
@@ -154,6 +160,8 @@ type Action struct {
 }
 
 // ActionQuery 是动作查询条件。Keyword 口径同 TaskQuery（按实例标题等模糊匹配）。
+// 分页同样按实例粒度：Page/PageSize 作用于去重后的实例集合（按最近动作时间倒序），
+// 返回该页实例的全部匹配动作；List 返回的 total 是实例数。
 type ActionQuery struct {
 	Actor    string
 	Actions  []string // 为空 = 全部动作

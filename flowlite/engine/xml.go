@@ -88,8 +88,26 @@ func approvalAttrs(n Node) string {
 	return " " + strings.Join(parts, " ")
 }
 
+// flowIDAt 生成顺序流的 id：前缀带序号保证唯一，节点 key 清洗为 NCName 合法字符
+// （空格、/、: 等直接拼接会产出不合法的 xsd:ID，建模器可能拒绝导入）。
 func flowIDAt(i int, e Edge) string {
-	return fmt.Sprintf("flow_%d_%s_%s", i, e.From, e.To)
+	return fmt.Sprintf("flow_%d_%s_%s", i, ncName(e.From), ncName(e.To))
+}
+
+// ncName 把任意节点 key 清洗成 NCName 可接受的片段：非 [A-Za-z0-9_.-] 字符替换为 _。
+func ncName(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '_' || r == '-' || r == '.' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "n"
+	}
+	return b.String()
 }
 
 func xmlAttr(s string) string {
@@ -109,6 +127,10 @@ func ImportXML(raw string) (Definition, error) {
 	}
 	if len(doc.Processes) == 0 {
 		return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_no_process")
+	}
+	// 本引擎一次只表达一个流程；多 process 文件直接报错，避免静默丢弃其余流程。
+	if len(doc.Processes) > 1 {
+		return Definition{}, eErr(ErrInvalidDefinition, "flowlite.engine.xml_multi_process", len(doc.Processes))
 	}
 	p := doc.Processes[0]
 	def := Definition{Key: strings.TrimSpace(p.ID), Name: p.Name}

@@ -20,4 +20,8 @@ var (
 	ErrNoEscalateTarget = errors.New("flowlite: node has no escalate target")
 	// ErrNoBranch 表示排他网关没有命中任何分支。
 	ErrNoBranch = errors.New("flowlite: exclusive gateway has no matching branch")
+	// ErrStepLimit 表示自动流转步数超过上限（通常意味着定义存在自动节点环路）。
+	ErrStepLimit = errors.New("flowlite: automatic advance exceeded step limit")
+	// ErrAlreadyVoted 表示 actor 已在当前节点表过态，不能重复投票或改票。
+	ErrAlreadyVoted = errors.New("flowlite: actor has already voted")
 )

@@ -34,6 +34,8 @@ jobs:
           if [ -n "$PR_BASE" ]; then args=(--base "$PR_BASE"); fi
           python3 scripts/ci/changed_packages.py "${args[@]}" --output "$GITHUB_OUTPUT"
       - run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+      - name: Migration dialect parity
+        run: python3 scripts/ci/migration_parity.py
       - if: github.event_name == 'pull_request'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}

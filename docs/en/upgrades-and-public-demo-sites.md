@@ -74,6 +74,13 @@ Done when the service is stopped, backup and rollback files are complete, and th
 
 Done when the upgrade succeeds, the pending list is reviewed, and migration status has no CHECKSUM mismatches.
 
+> The upgrade transaction's `.nexadmin-recovery-*` directory is for **filesystem**
+> recovery only: if a write-back fails and prints `recovery materials: <path>`, run
+> `nexadmin upgrade recover <path>` to restore project files from `journal.json`
+> (backup hashes are verified). **Database migrations are not rolled back by this
+> command**; if migrations have already run, restore the database separately from
+> your backup.
+
 ### Build, start, and accept
 
 1. Build the production artifact:
