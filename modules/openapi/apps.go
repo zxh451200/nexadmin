@@ -319,7 +319,7 @@ func idValues(ids []idgen.ID) []int64 {
 //     缓存里只有 nonce 与 last_used_at 的节流键，行没了签名立刻验不过；
 //   - 投递记录（sys_webhook_delivery）只挂 Webhook，与 App 无关，不存在悬挂引用。
 //
-// 租户条件再显式写进 WHERE（同 modules/sso、modules/sendlog 的批量删除）：破坏性操作除了插件那层保护
+// 租户条件再显式写进 WHERE（同 sso、sendlog 插件 的批量删除）：破坏性操作除了插件那层保护
 // 再钉一遍，越权/别租户的 id 不会被删、也就不会计入实删条数，单测还能钉住真实 SQL 形状。
 func (h *handler) appRemoveMany(c *gin.Context) {
 	ids, err := response.ParseIDsQuery(c)

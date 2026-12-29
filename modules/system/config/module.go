@@ -145,6 +145,8 @@ var factoryRows = []struct {
 	// 密码策略：改密 / 新建用户 / 管理员重置三条链路共用（校验实现在 modules/internal/password）。
 	{16, "密码最小长度", password.KeyMinLength, "8", TypeNumber, true, "1-72，改密、新建、重置密码统一校验"},
 	{17, "密码需含字母和数字", password.KeyRequireMixed, "false", TypeBoolean, true, "开启后三类密码入口统一校验"},
+	{18, "租户过期宽限天数", "tenant.grace_days", "0", TypeNumber, false, "过期后仍允许登录的天数，0 表示不宽限；超出后同步置为已过期并失效会话"},
+	{19, "租户到期提醒天数", "tenant.expire_warn_days", "15", TypeNumber, false, "到期前几天在登录与个人信息中提醒，0 表示不提醒"},
 }
 
 // WriteSiteName 实现 setup.SiteWriter：初始化向导 / init --config 把站点名写入设置页「站点」分区。

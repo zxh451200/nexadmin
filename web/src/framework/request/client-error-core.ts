@@ -1,5 +1,5 @@
 // 前端错误上报的纯逻辑（无 DOM / 无网络依赖，便于单独验证）：脱敏、字段裁剪、指纹、节流与去重。
-// 服务端 modules/clienterror 对同样的规则再做一遍（客户端的限制不可信）。
+// 服务端 monitor 插件的 clienterror 对同样的规则再做一遍（客户端的限制不可信）。
 
 export const MAX_MESSAGE = 500
 export const MAX_STACK_LINES = 20

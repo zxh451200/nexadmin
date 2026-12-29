@@ -42,9 +42,11 @@ type Info struct {
 	// AI 开关与每日调用配额（由 AI 网关执行）。用“禁用”而不是“启用”，零值 = 不限制，旧的 Source 实现不用改。
 	AIDisabled   bool
 	AIDailyQuota int        // 每日调用次数上限，0 = 不限
-	MenuIDs      []idgen.ID // 套餐菜单；nil/空 = 不限制菜单
-	GraceDays    int        // 过期后的宽限天数（tenant.grace_days，默认 0）
-	WarnDays     int        // 到期前几天开始提醒（tenant.expire_warn_days，默认 15）
+	MenuIDs      []idgen.ID // 套餐勾选的菜单/目录/按钮 ID
+	// MenuUnrestricted 表示套餐是否不限制菜单：true = 不限制；false = 仅允许 MenuIDs 及其后代（空切片 = 除平台级权限外全部禁止）。
+	MenuUnrestricted bool
+	GraceDays        int // 过期后的宽限天数（tenant.grace_days，默认 0）
+	WarnDays         int // 到期前几天开始提醒（tenant.expire_warn_days，默认 15）
 }
 
 // Source 由租户模块实现并通过 SetSource 注册。
@@ -91,6 +93,10 @@ func source() Source {
 	defer srcMu.RUnlock()
 	return src
 }
+
+// HasSource 报告是否已安装提供租户额度/域名解析的多租户插件。
+// 未安装时框架按单租户模式运行，跳过依赖租户表的校验。
+func HasSource() bool { return source() != nil }
 
 // ResetCache 清空租户信息与域名映射缓存。
 func ResetCache() {
@@ -353,7 +359,7 @@ type MenuNode struct {
 }
 
 // platformPermPrefixes 是不受套餐菜单限制的平台级权限前缀：工作台、个人中心、关于、消息、导出中心。
-var platformPermPrefixes = []string{"dashboard:", "profile:", "about:", "message:", "job:", "tenantSelf:"}
+var platformPermPrefixes = []string{"dashboard:", "profile:", "about:", "message:", "job:", "tenant:self"}
 
 // PlatformPerm 报告权限码是否属于平台级（不受套餐菜单限制）。
 func PlatformPerm(perm string) bool {
@@ -365,19 +371,41 @@ func PlatformPerm(perm string) bool {
 	return false
 }
 
-// AllowedPerms 计算套餐允许的权限码集合：套餐勾选的菜单/按钮，加上“已勾选菜单下的按钮”，加上平台级权限。
-// nodes 应只包含启用的菜单。
+// AllowedPerms 计算套餐允许的权限码集合：套餐勾选的节点、勾选目录/菜单下的全部后代（菜单与按钮）、
+// 以及平台级权限。nodes 应只包含启用的菜单。
+// 勾选目录/菜单会递归继承后代权限；勾选按钮仍保留“父节点已勾选”的兼容语义（后代继承已覆盖该情况）。
 func AllowedPerms(menuIDs []idgen.ID, nodes []MenuNode) map[string]bool {
 	chosen := make(map[idgen.ID]bool, len(menuIDs))
 	for _, id := range menuIDs {
 		chosen[id] = true
+	}
+	// 父 ID → 子节点，用于目录/菜单的递归继承。
+	children := make(map[idgen.ID][]MenuNode, len(nodes))
+	for _, n := range nodes {
+		if n.ParentID != 0 {
+			children[n.ParentID] = append(children[n.ParentID], n)
+		}
+	}
+	inherited := make(map[idgen.ID]bool, len(nodes))
+	var walk func(id idgen.ID)
+	walk = func(id idgen.ID) {
+		for _, c := range children[id] {
+			if inherited[c.ID] {
+				continue // 防止异常数据形成环时死循环
+			}
+			inherited[c.ID] = true
+			walk(c.ID)
+		}
+	}
+	for id := range chosen {
+		walk(id)
 	}
 	out := map[string]bool{}
 	for _, n := range nodes {
 		if n.Perm == "" {
 			continue
 		}
-		if PlatformPerm(n.Perm) || chosen[n.ID] || (n.Type == "button" && chosen[n.ParentID]) {
+		if PlatformPerm(n.Perm) || chosen[n.ID] || inherited[n.ID] || (n.Type == "button" && chosen[n.ParentID]) {
 			out[n.Perm] = true
 		}
 	}

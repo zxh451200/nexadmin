@@ -86,7 +86,7 @@ func TestExpireSoon(t *testing.T) {
 }
 
 func TestPlatformPerm(t *testing.T) {
-	for _, p := range []string{"dashboard:view", "profile:update", "about:list", "message:list", "job:list", "tenantSelf:profile"} {
+	for _, p := range []string{"dashboard:view", "profile:update", "about:list", "message:list", "job:list", "tenant:selfView"} {
 		if !PlatformPerm(p) {
 			t.Errorf("%q 应属平台级权限", p)
 		}
@@ -129,5 +129,44 @@ func TestAllowedPermsAndIntersect(t *testing.T) {
 	}
 	if got := IntersectPerms(nil, allowed); len(got) != 0 {
 		t.Errorf("空输入应返回空: %v", got)
+	}
+}
+
+func TestAllowedPermsDirInheritance(t *testing.T) {
+	dir, userMenu, userBtn, roleMenu, roleBtn, nestedDir, nestedMenu :=
+		idgen.ID(201), idgen.ID(202), idgen.ID(203), idgen.ID(204), idgen.ID(205), idgen.ID(206), idgen.ID(207)
+	nodes := []MenuNode{
+		{ID: dir, Type: "dir"},
+		{ID: userMenu, ParentID: dir, Type: "menu", Perm: "user:list"},
+		{ID: userBtn, ParentID: userMenu, Type: "button", Perm: "user:create"},
+		{ID: roleMenu, ParentID: dir, Type: "menu", Perm: "role:list"},
+		{ID: roleBtn, ParentID: roleMenu, Type: "button", Perm: "role:assign"},
+		{ID: nestedDir, ParentID: dir, Type: "dir"},
+		{ID: nestedMenu, ParentID: nestedDir, Type: "menu", Perm: "dept:list"},
+		{ID: idgen.ID(208), Type: "menu", Perm: "dashboard:view"},
+		{ID: idgen.ID(209), Type: "menu", Perm: "tenant:list"},
+	}
+	// 勾选目录：继承所有后代菜单和按钮（含嵌套目录），以及平台级权限；不含目录外的非平台权限。
+	allowed := AllowedPerms([]idgen.ID{dir}, nodes)
+	for _, p := range []string{"user:list", "user:create", "role:list", "role:assign", "dept:list", "dashboard:view"} {
+		if !allowed[p] {
+			t.Errorf("勾选目录应继承后代权限 %q: %v", p, allowed)
+		}
+	}
+	if allowed["tenant:list"] {
+		t.Error("目录外的非平台权限不应被允许")
+	}
+	// 勾选子目录：只继承该子树。
+	sub := AllowedPerms([]idgen.ID{nestedDir}, nodes)
+	if !sub["dept:list"] || sub["user:list"] {
+		t.Errorf("子目录继承范围不符: %v", sub)
+	}
+	// 空 MenuIDs：仅平台级权限，不能全量放行。
+	empty := AllowedPerms(nil, nodes)
+	if len(empty) != 1 || !empty["dashboard:view"] {
+		t.Errorf("空菜单集应只保留平台级权限: %v", empty)
+	}
+	if got := IntersectPerms([]string{"*"}, empty); len(got) != 1 || got[0] != "dashboard:view" {
+		t.Errorf("空菜单集下 * 应只展开平台级权限: %v", got)
 	}
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { ResponsiveDialog } from '@/framework/components/ResponsiveDialog'
 import { Button } from '@/framework/ui/button'
-import { CopyButton } from '../sso/CopyButton'
+import { CopyButton } from '@/framework/components/CopyButton'
 
 export interface RevealField {
   label: string

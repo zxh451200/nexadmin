@@ -25,9 +25,9 @@ export default function RequestTrendCard() {
       ranges={ranges}
       range={String(days)}
       onRangeChange={(v) => setDays(Number(v) as TrendDays)}
-      // 接口监控是平台级页面（apiMonitor:list），入口与报表页同一权限口径
+      // 接口监控是平台级页面（monitor:apiList），入口与报表页同一权限口径
       actions={
-        <Can perm="apiMonitor:list">
+        <Can perm="monitor:apiList">
           <Link
             to="/monitor/api"
             className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"

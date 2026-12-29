@@ -117,7 +117,7 @@ type Config struct {
 	} `mapstructure:"ai"`
 	DisabledModules []string  `mapstructure:"disabled_modules"`
 	RateLimit       RateLimit `mapstructure:"ratelimit"`
-	// Backup 是数据库备份（modules/system/backup）：目录、保留策略、每天定时。后三项只是初始值，
+	// Backup 是数据库备份（backup 插件）：目录、保留策略、每天定时。后三项只是初始值，
 	// 页面上保存后以数据库里的设置为准（多实例共享）。
 	Backup Backup `mapstructure:"backup"`
 	// Metrics 是 /metrics（Prometheus 文本格式）：enabled 默认 true 但仅回环地址可访问；配置 token 后必须带 Bearer。

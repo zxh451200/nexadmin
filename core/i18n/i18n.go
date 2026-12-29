@@ -59,6 +59,14 @@ func New(langs []config.Language, def, overrideDir string) (*Bundle, error) {
 	return b, nil
 }
 
+// Merge 合并一份插件自带语言包（启动期调用；同名 key 覆盖，用于让插件自带后端错误文案）。
+func (b *Bundle) Merge(lang string, data []byte) error {
+	if err := b.merge(lang, data); err != nil {
+		return fmt.Errorf("i18n: plugin %s: %w", lang, err)
+	}
+	return nil
+}
+
 func (b *Bundle) merge(lang string, data []byte) error {
 	var raw map[string]any
 	if err := yaml.Unmarshal(data, &raw); err != nil {

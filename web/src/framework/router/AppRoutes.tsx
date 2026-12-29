@@ -12,8 +12,6 @@ import { useActivePlugins } from '@/framework/modules/plugin/active'
 import { buildMenuTree, discoverRoutes } from './discover'
 import type { ModuleRoute } from './types'
 
-// SSO 授权确认页：无布局的全屏页；未登录由 RequireAuth 跳登录页并带回跳地址
-const SsoAuthorizePage = lazy(() => import('@/framework/modules/sso/AuthorizePage'))
 // 第三方登录 / 绑定的授权回调落地页：不要求已登录（登录场景尚无令牌）
 const OAuthCallbackPage = lazy(() => import('@/framework/pages/OAuthCallbackPage'))
 const McpConfirmationPage = lazy(() => import('@/framework/pages/McpConfirmationPage'))
@@ -83,16 +81,6 @@ export function AppRoutes() {
           <RequireAuth>
             <Suspense fallback={<PageLoading />}>
               <McpConfirmationPage />
-            </Suspense>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/sso/authorize"
-        element={
-          <RequireAuth>
-            <Suspense fallback={<PageLoading />}>
-              <SsoAuthorizePage />
             </Suspense>
           </RequireAuth>
         }

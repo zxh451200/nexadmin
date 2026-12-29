@@ -23,7 +23,7 @@ import (
 )
 
 // 本文件是“调用本机 mysqldump / pg_dump / mysql / psql”的唯一实现：reinit 的备份、
-// 备份模块（modules/system/backup）、restore 子命令共用，命令行参数在这里构造并做注入校验。
+// 备份模块（backup 插件）、restore 子命令共用，命令行参数在这里构造并做注入校验。
 // 密码只通过环境变量（MYSQL_PWD / PGPASSWORD）传给子进程，不进命令行、不进日志、不进错误文本。
 
 // LookPath 用来探测工具是否存在；生产用 exec.LookPath，单测传假实现。

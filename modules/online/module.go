@@ -4,7 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"nexadmin/core"
-	"nexadmin/modules/internal/session"
+	"nexadmin/pkg/session"
 )
 
 func init() { core.RegisterBuiltin(module{}) }

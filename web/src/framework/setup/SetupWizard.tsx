@@ -326,7 +326,18 @@ export default function SetupWizard() {
         <StepBlockProvider value={stepBlockRegistry}>
         <Form {...form}>
           <form
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={(e) => {
+              // 回车等同点击当前步主按钮：输入框里按 Enter 不会因为 preventDefault 而无反应。
+              // textarea 内回车不会触发表单提交，原生行为保持不变。
+              e.preventDefault()
+              if (phase === 'running') return
+              if (step < LAST_STEP) {
+                if (!nextDisabled) void validateAndAdvance()
+                return
+              }
+              if (phase === 'done') finish()
+              else void execute()
+            }}
             noValidate
             className="space-y-6 [&_input]:text-base md:[&_input]:text-sm"
           >

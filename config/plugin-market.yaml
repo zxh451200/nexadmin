@@ -1,4 +1,4 @@
-﻿# NexAdmin 插件市场目录（真实上架清单，与后台实际编译的插件一一对应）。
+# NexAdmin 插件市场目录（真实上架清单，与后台实际编译的插件一一对应）。
 # 数据源唯一：官网 /plugins 与后台「插件市场」都直接读本文件；`plugin market sync` 仅导出 JSON。
 #
 # 发布流程（monorepo 模式，只需 1 个 GitHub 仓库）：
@@ -25,10 +25,9 @@
 #       客户端用 `nexadmin plugin verify --sig <文件> --key <公钥文件> <zip>` 校验。
 # 私有 GitHub：NEXADMIN_MARKET_GITHUB_API 覆盖 API 根地址（GitHub Enterprise）。
 # 注意：edition/version 以各插件 plugin.yaml 为准，下载/安装时交叉校验。
-# 发布状态（2026-11-12 核对）：25 条目录 = 后台默认编译的全部插件（aigateway 起按字母序）；
-#   ref 留空 = 跟随默认分支，要锁版本时再打 tag 并填 ref。
-#   free 7 个：codegen/crm/imports/ldap/maps/realname/totp；其余 pro。
-#   totp/ldap 未默认编译，用户需按需安装；不要因免费分层自动叠加安全/身份钩子。
+# 发布状态（2026-12-28 核对）：34 条目录，全部来自 zxh451200/nexadmin-plugins，
+#   母版不自带任何插件源码，需按需安装；ref 留空 = 跟随默认分支，锁版本时打 tag 并填 ref。
+#   free 19 个：backup/codegen/crm/cron/i18n-editor/imports/kb/ldap/maps/monitor/realname/sendlog/sso/tenant/totp/website 及 3 套官网主题；其余 pro。
 # 文案口径（2026-11-12 重写）：描述面向使用者，一句话说清「装了它能干什么」，技术细节放插件详情页与文档。
 plugins:
   - id: aigateway
@@ -78,7 +77,7 @@ plugins:
     description: 挑一张业务表（或在向导里定义一张新表），一键生成后端模块、前端页面与数据库迁移；可先预览再下载。
     category: devops
     edition: free
-    version: 1.2.0
+    version: 1.4.0
     price: 免费
     author: NexAdmin
     repo: zxh451200/nexadmin-plugins
@@ -201,12 +200,22 @@ plugins:
       en-US:
         name: Import Center
         description: 'One place to import Excel/CSV: download a template, map headers, validate automatically. Failed rows are reported separately and never block the good data.'
+  - id: kb
+    name: 知识库
+    description: 给客服 AI 用的文档知识库：上传 txt/md/pdf/docx 自动切分并向量化，检索时混合向量与关键词。
+    category: ai
+    edition: free
+    version: 0.1.0
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: kb
   - id: ldap
     name: LDAP/AD 登录
     description: 本地密码登录失败后自动尝试企业域账号（LDAP/AD）验证；支持加密连接，按需安装。
     category: security
     edition: free
-    version: 0.1.0
+    version: 0.1.1
     price: 免费
     author: NexAdmin
     repo: zxh451200/nexadmin-plugins
@@ -229,6 +238,20 @@ plugins:
       en-US:
         name: Map Service
         description: 'Add map location picking to forms and detail pages with AMap, Baidu or Google; keys stay on the server and never reach the browser.'
+  - id: backup
+    name: 数据备份
+    description: 超管手动或定时备份数据库，配置保留策略与异地对象存储，下载备份文件；恢复走命令行。
+    category: devops
+    edition: free
+    version: 1.0.0
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: backup
+    i18n:
+      en-US:
+        name: Data Backup
+        description: 'Manual or scheduled database backups for super admins, retention policy, offsite object storage and download.'
   - id: media
     name: 媒体优化
     description: 给站点已有图片自动生成 WebP 压缩版：浏览器支持就自动用小图，原图不受影响；视频沿用原片播放。
@@ -243,6 +266,20 @@ plugins:
       en-US:
         name: Media Optimizer
         description: 'Bulk-generate WebP copies of existing images: browsers get the smaller version via Accept negotiation, originals stay untouched. Videos keep direct playback.'
+  - id: monitor
+    name: 运维监控
+    description: 服务器、缓存、接口监控与前端错误上报：CPU、内存、磁盘、Redis 命中率、QPS、慢 SQL 与历史趋势；仅平台调用方可见。
+    category: devops
+    edition: free
+    version: 1.0.1
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: monitor
+    i18n:
+      en-US:
+        name: Operations Monitor
+        description: 'Server, cache and API monitoring plus client error reports: CPU, memory, Redis hit rate, QPS, slow SQL and history.'
   - id: pay
     name: 支付中台
     description: 统一对接支付宝、微信支付等渠道：支付、退款、对账、代付一条龙，资金动作全部留痕可回查。
@@ -313,6 +350,20 @@ plugins:
       en-US:
         name: SCIM Provisioning
         description: 'Accounts created or deactivated in your identity platform (Okta, …) sync to the admin automatically via SCIM 2.0.'
+  - id: sendlog
+    name: 发送日志
+    description: 查看短信、邮件与机器人投递结果、场景、耗时与失败原因；收件人脱敏，不存正文与验证码。
+    category: devops
+    edition: free
+    version: 1.0.0
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: sendlog
+    i18n:
+      en-US:
+        name: Delivery Log
+        description: 'Audit SMS, email and robot delivery results, scene, latency and failures; recipients are masked.'
   - id: security
     name: 高级安全
     description: 给后台加二次验证（动态口令）、强制安全策略与登录 IP 黑白名单。
@@ -355,6 +406,34 @@ plugins:
       en-US:
         name: Two-Factor Authentication
         description: 'Require a one-time code at sign-in (works with Google Authenticator and similar apps). Install separately as needed.'
+  - id: tenant
+    name: 租户与套餐
+    description: 多租户运营：租户与套餐、额度与到期控制、域名绑定、用量统计与租户自助资料；不安装则框架按单租户运行。
+    category: security
+    edition: free
+    version: 1.2.0
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: tenant
+    i18n:
+      en-US:
+        name: Tenants & Plans
+        description: 'Multi-tenant operations: tenants and plans, quotas and expiry, domain binding, usage and self-service. Without it the framework runs single-tenant.'
+  - id: sso
+    name: 单点登录服务
+    description: 让本站作为 OIDC 登录中心，向下游应用提供统一登录、应用管理、授权确认与应用中心；不安装则不含 OIDC Provider。
+    category: security
+    edition: free
+    version: 1.0.0
+    price: 免费
+    author: NexAdmin
+    repo: zxh451200/nexadmin-plugins
+    subdir: sso
+    i18n:
+      en-US:
+        name: OIDC Provider
+        description: 'Turn this site into an OIDC identity provider for downstream apps: app registry, key rotation, consent and portal.'
   - id: website
     name: 企业官网
     description: 即装即用的企业官网（你正在看的这个站）：访客免登录浏览，后台直接改文案、新闻与产品。

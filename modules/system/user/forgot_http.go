@@ -20,10 +20,10 @@ import (
 	"nexadmin/core/response"
 	"nexadmin/core/tenant"
 	"nexadmin/modules/internal/password"
-	"nexadmin/modules/internal/session"
-	"nexadmin/modules/internal/smscode"
 	"nexadmin/pkg/idgen"
 	"nexadmin/pkg/mail"
+	"nexadmin/pkg/session"
+	"nexadmin/pkg/smscode"
 )
 
 // verify 校验验证码：成功即作废；累计输错 forgotMaxTries 次后作废。没发过 / 过期 / 输错 / 已作废的提示完全相同。

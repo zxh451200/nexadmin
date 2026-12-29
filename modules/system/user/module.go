@@ -13,7 +13,7 @@ import (
 	"nexadmin/core/auth"
 	"nexadmin/core/job"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/session"
+	"nexadmin/pkg/session"
 )
 
 func init() { core.RegisterBuiltin(Module()) }

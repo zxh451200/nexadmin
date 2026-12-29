@@ -204,16 +204,16 @@ func (a *App) prepareData(db *gorm.DB) error {
 	return nil
 }
 
-// checkIsolationConsistency refuses startup when a configured tenant pool has no sys_tenant row:
+// checkIsolationConsistency refuses startup when a configured tenant pool has no tenant row (tenant.TableName()):
 // deleting a tenant leaves a dead pool behind, which is configuration drift rather than a working route.
 func (a *App) checkIsolationConsistency(db *gorm.DB) error {
-	if !a.cfg.Database.Isolation.Enabled {
+	if !a.cfg.Database.Isolation.Enabled || !tenant.HasSource() {
 		return nil
 	}
 	return checkTenantPools(database.Platform(db), database.TenantDatabases(db))
 }
 
-// checkTenantPools 报错列出配置了池、但 sys_tenant 里不存在的租户。
+// checkTenantPools 报错列出配置了池、但租户表里不存在的租户。
 func checkTenantPools(q *gorm.DB, pools map[string]*gorm.DB) error {
 	if len(pools) == 0 {
 		return nil
@@ -228,12 +228,12 @@ func checkTenantPools(q *gorm.DB, pools map[string]*gorm.DB) error {
 		return fmt.Errorf("isolation: cannot verify configured tenant pools: %w", err)
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("isolation: configured tenant pool(s) %s have no sys_tenant record; remove the database.isolation.tenants entries or recreate the tenants", strings.Join(missing, ", "))
+		return fmt.Errorf("isolation: configured tenant pool(s) %s have no %s record; remove the database.isolation.tenants entries or recreate the tenants", strings.Join(missing, ", "), tenant.TableName())
 	}
 	return nil
 }
 
-// missingTenantIDs 返回 configured 里在 sys_tenant 没有对应行的 ID。
+// missingTenantIDs 返回 configured 里在租户表（tenant.TableName()）没有对应行的 ID。
 // configureIsolation 只接受规范正整数键，这里仍把解析失败当配置错误，避免静默放过。
 func missingTenantIDs(q *gorm.DB, configured []string) ([]string, error) {
 	if len(configured) == 0 {
@@ -248,7 +248,7 @@ func missingTenantIDs(q *gorm.DB, configured []string) ([]string, error) {
 		ids = append(ids, n)
 	}
 	var existing []int64
-	if err := q.Table("sys_tenant").Where("id IN ?", ids).Pluck("id", &existing).Error; err != nil {
+	if err := q.Table(tenant.TableName()).Where("id IN ?", ids).Pluck("id", &existing).Error; err != nil {
 		return nil, err
 	}
 	seen := make(map[int64]bool, len(existing))

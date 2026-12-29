@@ -9,9 +9,6 @@ package modules
 import (
 	_ "nexadmin/modules/about"
 	_ "nexadmin/modules/ai"
-	_ "nexadmin/modules/apimonitor"
-	_ "nexadmin/modules/cachemonitor"
-	_ "nexadmin/modules/clienterror"
 	_ "nexadmin/modules/dashboard"
 	_ "nexadmin/modules/exportcenter"
 	_ "nexadmin/modules/file"
@@ -24,10 +21,6 @@ import (
 	_ "nexadmin/modules/profile"
 	_ "nexadmin/modules/recycle"
 	_ "nexadmin/modules/region"
-	_ "nexadmin/modules/sendlog"
-	_ "nexadmin/modules/servermonitor"
-	_ "nexadmin/modules/sso"
-	_ "nexadmin/modules/system/backup"
 	_ "nexadmin/modules/system/config"
 	_ "nexadmin/modules/system/dept"
 	_ "nexadmin/modules/system/dict"
@@ -36,6 +29,5 @@ import (
 	_ "nexadmin/modules/system/notifytemplate"
 	_ "nexadmin/modules/system/post"
 	_ "nexadmin/modules/system/role"
-	_ "nexadmin/modules/system/tenant"
 	_ "nexadmin/modules/system/user"
 )

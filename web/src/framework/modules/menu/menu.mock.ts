@@ -47,9 +47,6 @@ menu(null, 'dashboard.menu', '/dashboard', 'dashboard/DashboardPage', 'dashboard
   keepAlive: false,
 })
 
-// 应用中心（顶级，无需权限）
-menu(null, 'sso.portal.menu', '/portal', 'sso/PortalPage', '', 'LayoutGrid', 15, { keepAlive: false })
-
 // 系统管理
 const system = dir('sysMenu.dir.system', 'Settings', '/system', 50)
 const user = menu(system, 'user.menu', '/system/user', 'user/UserPage', 'user:list', 'Users', 10)
@@ -75,13 +72,8 @@ btns(recycle, 'recycle', ['restore', 'delete'])
 const dev = dir('sysMenu.dir.dev', 'Wrench', '/dev', 100)
 const pluginMgr = menu(dev, 'pluginMgr.menu', '/system/plugin', 'plugin/PluginPage', 'plugin:list', 'Puzzle', 10)
 btns(pluginMgr, 'plugin', ['license'])
-const ssoApps = menu(settings, 'sso.menu', '/system/sso-apps', 'sso/SsoAppsPage', 'sso:list', 'AppWindow', 110, { hidden: true })
-add(base({ parentId: ssoApps, type: 'button', title: 'sso.btn.edit', perm: 'sso:edit', sort: 10 }))
 const openApi = menu(dev, 'openapi.menu', '/system/openapi', 'openapi/OpenApiPage', 'openapi:list', 'Webhook', 110)
 add(base({ parentId: openApi, type: 'button', title: 'openapi.btn.edit', perm: 'openapi:edit', sort: 10 }))
-const backup = menu(system, 'backup.menu', '/system/backup', 'backup/BackupPage', 'backup:list', 'DatabaseBackup', 140, { keepAlive: false })
-add(base({ parentId: backup, type: 'button', title: 'backup.btn.edit', perm: 'backup:edit', sort: 10 }))
-add(base({ parentId: backup, type: 'button', title: 'backup.btn.download', perm: 'backup:download', sort: 20 }))
 
 // 通知公告 / 文件管理（2026-11 拆「内容管理」组后归系统管理，路径与出厂种子一致不变）
 const notice = menu(system, 'notice.menu', '/content/notice', 'notice/NoticePage', 'notice:list', 'Megaphone', 50)
@@ -104,16 +96,6 @@ const online = menu(monitor, 'online.menu', '/monitor/online', 'online/OnlinePag
   keepAlive: false,
 })
 btns(online, 'online', ['forceLogout'])
-menu(monitor, 'serverMonitor.menu', '/monitor/server', 'serverMonitor/ServerMonitorPage', 'serverMonitor:list', 'Cpu', 40)
-menu(monitor, 'cacheMonitor.menu', '/monitor/cache', 'cacheMonitor/CacheMonitorPage', 'cacheMonitor:list', 'Database', 50)
-menu(monitor, 'apiMonitor.menu', '/monitor/api', 'apiMonitor/ApiMonitorPage', 'apiMonitor:list', 'Gauge', 60)
-
-// 租户管理
-const tenantDir = dir('sysMenu.dir.tenant', 'Building2', '/tenant', 90)
-const tenant = menu(tenantDir, 'tenant.menu', '/tenant/list', 'tenant/TenantPage', 'tenant:list', 'Building2', 10)
-btns(tenant, 'tenant', CRUD)
-const tenantPkg = menu(tenantDir, 'tenantPkg.menu', '/tenant/package', 'tenantPkg/TenantPkgPage', 'tenantPkg:list', 'Package', 20)
-btns(tenantPkg, 'tenantPkg', CRUD)
 
 // 个人中心（隐藏菜单）
 menu(null, 'profile.menu', '/profile', 'profile/ProfilePage', 'profile:view', 'User', 105, {
@@ -139,13 +121,6 @@ add(base({ parentId: jobsMenu, type: 'button', title: 'jobs.btn.all', perm: 'job
 const importsMenu = menu(ioDir, 'plugin_imports.menu', '/imports/jobs', 'plugins/imports/ImportsPage', 'imports:list', 'FileUp', 20)
 add(base({ parentId: importsMenu, type: 'button', title: 'plugin_imports.perm.run', perm: 'imports:run', sort: 10 }))
 
-// 发送日志（系统监控下；追加在末尾，不挪动已有出厂 ID）
-const sendlog = menu(monitor, 'sendlog.menu', '/monitor/send-log', 'sendlog/SendLogPage', 'sendlog:list', 'Send', 70)
-btns(sendlog, 'sendlog', ['delete'])
-
-// 我的租户（租户管理员自助；追加在末尾，不挪动已有出厂 ID）
-const tenantSelf = menu(tenantDir, 'tenantSelf.menu', '/tenant/self', 'tenantSelf/TenantSelfPage', 'tenantSelf:view', 'Building2', 30)
-btns(tenantSelf, 'tenantSelf', ['update'])
 
 // 业务中心（证件实名 / 支付中台 / 在线客服 / 工单中心 / 审批中心的公共分组，子项由各插件清单挂入）
 dir('sysMenu.dir.biz', 'Briefcase', '/biz', 70)

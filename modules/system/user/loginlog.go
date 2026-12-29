@@ -7,7 +7,7 @@ import (
 
 	"nexadmin/core"
 	"nexadmin/core/database"
-	"nexadmin/modules/internal/session"
+	"nexadmin/pkg/session"
 )
 
 // loginLogRow 对应 sys_login_log（与 log 模块的 LoginLog 同表；这里只写不读，避免模块间互相依赖）。

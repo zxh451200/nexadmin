@@ -3,6 +3,7 @@ package tenant
 
 import (
 	"context"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,6 +12,28 @@ import (
 
 // DefaultID 是解析不到任何租户时使用的默认租户。
 const DefaultID idgen.ID = 1
+
+var (
+	tableMu sync.RWMutex
+	// 租户表名由可选的多租户插件注册；未安装时框架按单租户模式运行，不访问租户表。
+	tenantTable = "sys_tenant"
+)
+
+// SetTableName 由多租户插件在启动时声明租户表名，供框架侧的额度行锁、隔离校验与站点品牌覆盖使用。
+func SetTableName(name string) {
+	tableMu.Lock()
+	defer tableMu.Unlock()
+	if name != "" {
+		tenantTable = name
+	}
+}
+
+// TableName 返回当前租户表名（默认 sys_tenant；安装 tenant 插件后由插件注册为 plg_tenant）。
+func TableName() string {
+	tableMu.RLock()
+	defer tableMu.RUnlock()
+	return tenantTable
+}
 
 // IsPlatformCallerID 是「平台级调用方」这条判据的唯一出处：超管，或者本身就住在默认租户里
 // （默认租户就是平台自己）。tid 为 0 也算平台内——请求解析不到租户时框架同样回退到默认租户。

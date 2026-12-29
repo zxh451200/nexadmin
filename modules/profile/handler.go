@@ -11,9 +11,9 @@ import (
 	"nexadmin/core/notify"
 	"nexadmin/core/response"
 	"nexadmin/modules/internal/oauthflow"
-	"nexadmin/modules/internal/session"
-	"nexadmin/modules/internal/smscode"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/session"
+	"nexadmin/pkg/smscode"
 )
 
 // Handler 是个人中心的 HTTP 层。

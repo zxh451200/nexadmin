@@ -1,5 +1,5 @@
 import i18n from 'i18next'
-import { DEMO_TENANT_ID, aiPolicyOf } from '@/framework/modules/tenant/tenant.mock'
+import { DEMO_TENANT_ID, aiPolicyOf } from '@/framework/auth/mockTenant'
 import { defineMock, mockError, sleep, type MockContext } from '@/framework/request/mock'
 
 type Scope = 'user' | 'notice' | 'operLog'

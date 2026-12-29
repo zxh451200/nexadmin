@@ -71,20 +71,8 @@ tenant:
   quota_users: The user limit of your plan (%d) has been reached
   quota_roles: The role limit of your plan (%d) has been reached
   quota_storage: The storage limit of your plan (%d MB) has been reached
-  domain_invalid: Invalid domain name
-  domain_reserved: This domain is reserved and cannot be bound
-  domain_taken: This domain is already bound to another tenant
-  admin_invalid: Invalid tenant administrator username, password or email
-  contact_email_invalid: Invalid contact email
-  logo_invalid: The logo URL must be a site path or an http(s) link
-  context_required: "Missing tenant context."
-  expire_invalid: "Invalid expiry time format."
-  package_in_use: "This package is still used by tenants and cannot be deleted."
-  package_not_found: "The tenant package does not exist."
-  package_name_taken: "A package with this name already exists."
-  package_disabled: "The selected package is disabled. Choose an enabled one."
-  status_invalid: "Invalid tenant status."
-  tenant_in_use: "This tenant still has data (e.g. %s). Clear its users and business data before deleting."
+  context_required: Tenant context is required
+
 notice:
   audience_all_forbidden: Your data scope is not "All", so you cannot publish to everyone. Choose specific roles, departments or users instead
   audience_dept_forbidden: The selected departments include some outside your data scope

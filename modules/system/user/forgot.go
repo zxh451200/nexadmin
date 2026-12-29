@@ -18,10 +18,10 @@ import (
 	"nexadmin/core/middleware"
 	"nexadmin/core/notify"
 	"nexadmin/core/response"
-	"nexadmin/modules/internal/session"
-	"nexadmin/modules/internal/smscode"
 	"nexadmin/pkg/idgen"
 	"nexadmin/pkg/mail"
+	"nexadmin/pkg/session"
+	"nexadmin/pkg/smscode"
 )
 
 // 忘记密码（邮箱或手机号验证码）规则：6 位、邮件 10 分钟 / 短信 5 分钟有效、加盐哈希存 core/cache；

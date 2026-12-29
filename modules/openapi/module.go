@@ -65,7 +65,7 @@ func (module) Register(r *gin.RouterGroup, d *core.Deps) {
 
 	r.GET("/openapi/events", core.Perm("openapi:list"), func(c *gin.Context) { response.OK(c, event.Catalog()) })
 
-	// create / reset-secret 同 /sso/apps 的取舍：响应带一次性明文密钥，不进操作日志。
+	// create / reset-secret 同 /plugins/sso/apps 的取舍：响应带一次性明文密钥，不进操作日志。
 	r.GET("/openapi/apps", core.Perm("openapi:list"), h.appList)
 	r.POST("/openapi/apps", core.Perm("openapi:edit"), h.appCreate)
 	r.PUT("/openapi/apps/:id", core.Perm("openapi:edit"), d.OperLogMiddleware("openapi", "update"), h.appUpdate)

@@ -9,7 +9,7 @@ import (
 	"nexadmin/core/notify"
 	"nexadmin/core/response"
 	"nexadmin/modules/internal/oauthflow"
-	"nexadmin/modules/internal/smscode"
+	"nexadmin/pkg/smscode"
 )
 
 // SendSMS POST /auth/sms-code  body: {phone, captcha?, captchaKey?}

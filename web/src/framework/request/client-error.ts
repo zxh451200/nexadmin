@@ -9,7 +9,8 @@ import {
 
 /** 构建时注入（vite.config.ts define），取不到时为 dev */
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
-const ENDPOINT = `${import.meta.env.VITE_API_BASE || '/api/v1'}/client-errors`
+// 前端错误上报由可选 monitor 插件提供；未安装时上报静默失败并自动停止。
+const ENDPOINT = `${import.meta.env.VITE_API_BASE || '/api/v1'}/plugins/monitor/client-errors`
 
 /** 开发模式与 mock 模式不上报：此时没有后端接收，报错也只是噪声 */
 const disabled = () => import.meta.env.DEV || useMock

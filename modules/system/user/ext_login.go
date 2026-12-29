@@ -17,9 +17,9 @@ import (
 	"nexadmin/core/middleware"
 	"nexadmin/core/response"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/session"
 	"nexadmin/pkg/idgen"
 	"nexadmin/pkg/oauth"
+	"nexadmin/pkg/session"
 )
 
 // 本文件把 core/auth 的登录扩展点接到用户模块：外部身份 -> 本地用户（映射 / 自动创建）、扩展点登录日志。
@@ -52,23 +52,17 @@ func (m *module) ResolveExternalUser(ctx context.Context, method string, ext aut
 	name := strings.TrimSpace(ext.Username)
 	// provider 是写入 sys_user_identity 的绑定键；legacy 是升级前无 source id 的旧键（"ldap" / "cas"），
 	// 只用于读取存量绑定并在本次登录时迁移，新绑定一律写 provider。
-	provider, legacy := method, ""
-	if ext.ProviderKey != "" {
-		switch {
-		case strings.HasPrefix(ext.ProviderKey, directoryProviderPrefix):
-			if !validDirectoryIdentity(ext) {
-				return nil, errExternalDenied
-			}
-			method = ext.ProviderKey
-			provider = method
-			ext.MatchExisting = false
-		default:
-			old, ok := legacyProviderOf(ext.ProviderKey)
-			if !ok || old != method || len(ext.Subject) > 128 {
-				return nil, errExternalDenied
-			}
-			provider, legacy = ext.ProviderKey, old
+	provider, legacy, ok := externalProviderBinding(method, ext.ProviderKey)
+	if !ok || (legacy != "" && len(ext.Subject) > 128) {
+		return nil, errExternalDenied
+	}
+	if strings.HasPrefix(ext.ProviderKey, directoryProviderPrefix) {
+		if !validDirectoryIdentity(ext) {
+			return nil, errExternalDenied
 		}
+		method = ext.ProviderKey
+		provider = method
+		ext.MatchExisting = false
 	}
 	if !usernameRe.MatchString(name) {
 		d.Log.Warn("external login refused: invalid username", zap.String("method", method))
@@ -211,6 +205,25 @@ func legacyProviderOf(key string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// externalProviderBinding 归一化外部身份的 ProviderKey：
+//   - 留空或等于登录方式（如 ldap 插件）表示无来源作用域，provider 就是登录方式名，不迁移旧绑定；
+//   - ldap-<id> 是目录作用域（调用方再用 validDirectoryIdentity 校验 id 与 subject）；
+//   - ldapu-<id> / cas-<id> 是升级前按源隔离口径的旧键，需配合对应的登录方式使用。
+func externalProviderBinding(method, key string) (provider, legacy string, ok bool) {
+	switch {
+	case key == "" || key == method:
+		return method, "", true
+	case strings.HasPrefix(key, directoryProviderPrefix):
+		return key, "", true
+	default:
+		old, ok := legacyProviderOf(key)
+		if !ok || old != method {
+			return "", "", false
+		}
+		return key, old, true
+	}
 }
 
 // adoptLegacyBinding 找到存量（无 source id）绑定并迁移到按源隔离的键，已绑定用户因此不会突然登不上。

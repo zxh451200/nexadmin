@@ -64,6 +64,7 @@ type Report struct {
 
 // Check 扫描仓库并生成报告。
 func Check(root string) (*Report, error) {
+	loadMarketPlugins(root)
 	files, err := loadFront(root)
 	if err != nil {
 		return nil, fmt.Errorf("读取前端源码失败: %w", err)

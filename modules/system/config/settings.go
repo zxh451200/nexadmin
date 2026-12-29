@@ -372,14 +372,16 @@ func (s *Service) Public(ctx context.Context) (*PublicSettings, error) {
 		Name    string `gorm:"column:name"`
 		LogoURL string `gorm:"column:logo_url"`
 	}
-	if id, ok := ctenant.From(ctx); ok && id != ctenant.DefaultID {
-		err := s.db.WithContext(ctx).Table("sys_tenant").Select("name, logo_url").Where("id = ?", int64(id)).Take(&t).Error
-		if err == nil {
-			if strings.TrimSpace(t.Name) != "" {
-				out.SiteName = strings.TrimSpace(t.Name)
-			}
-			if strings.TrimSpace(t.LogoURL) != "" {
-				out.LogoURL = strings.TrimSpace(t.LogoURL)
+	if ctenant.HasSource() {
+		if id, ok := ctenant.From(ctx); ok && id != ctenant.DefaultID {
+			err := s.db.WithContext(ctx).Table(ctenant.TableName()).Select("name, logo_url").Where("id = ?", int64(id)).Take(&t).Error
+			if err == nil {
+				if strings.TrimSpace(t.Name) != "" {
+					out.SiteName = strings.TrimSpace(t.Name)
+				}
+				if strings.TrimSpace(t.LogoURL) != "" {
+					out.LogoURL = strings.TrimSpace(t.LogoURL)
+				}
 			}
 		}
 	}

@@ -15,9 +15,9 @@ import (
 	"nexadmin/core/auth"
 	"nexadmin/core/notify"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/session"
 	"nexadmin/modules/notice"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/session"
 )
 
 func init() {

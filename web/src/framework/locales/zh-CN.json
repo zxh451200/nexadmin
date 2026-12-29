@@ -405,6 +405,7 @@
     "passwordEmptyBack": "返回填写",
     "execute": "开始执行",
     "retry": "重试",
+    "recheck": "重新检测",
     "goLogin": "前往登录",
     "exec": {
       "writeConfig": "写入配置文件",
@@ -443,5 +444,10 @@
   },
   "pwa": {
     "staleBuild": "后台已更新到新版本，刷新后生效"
+  },
+  "tenant": {
+    "expireSoon": "租户将在 {{count}} 天后（{{date}}）到期，到期后将无法登录，请尽快联系平台管理员续期",
+    "expireSoonToday": "租户今天（{{date}}）到期，到期后将无法登录，请尽快联系平台管理员续期",
+    "expireSoonDismiss": "关闭提示"
   }
 }

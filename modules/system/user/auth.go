@@ -346,10 +346,17 @@ func buildAuthUser(db *gorm.DB, u *User) (*auth.User, error) {
 }
 
 // restrictByPackage 把租户用户的权限收窄为“角色权限 ∩ 套餐菜单”。
-// 边界：超管不受限；租户不受管（如默认租户）或套餐没勾选菜单时不限制；
+// 边界：超管不受限；租户不受管（如默认租户）或套餐显式开启不限制菜单（MenuUnrestricted）时不限制；
+// 否则只放行勾选菜单及其后代（空菜单 = 除平台级权限外全部禁止）；
 // 平台级权限（工作台/个人中心/关于/消息/导出中心）和无权限码的菜单不受套餐限制；
 // 持有 "*" 的内置管理员角色会被展开为套餐允许的全部权限码。
 // /menus/mine 按用户权限码过滤菜单，因此自动得到同样的交集。
+// packageMenuRestricted 报告是否应按套餐菜单收窄权限：租户信息缺失（未安装租户插件/租户不存在）
+// 或套餐显式开启「不限制菜单」时不收窄；MenuUnrestricted=false 时一律收窄，空菜单仅保留平台级权限。
+func packageMenuRestricted(info *tenant.Info) bool {
+	return info != nil && !info.MenuUnrestricted
+}
+
 func restrictByPackage(db *gorm.DB, u *User, out *auth.User) (*auth.User, error) {
 	if u.IsSuper || u.TenantID == 0 {
 		return out, nil
@@ -362,7 +369,7 @@ func restrictByPackage(db *gorm.DB, u *User, out *auth.User) (*auth.User, error)
 	if err != nil {
 		return nil, err
 	}
-	if info == nil || len(info.MenuIDs) == 0 {
+	if !packageMenuRestricted(info) {
 		return out, nil
 	}
 	var rows []struct {

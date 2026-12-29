@@ -72,10 +72,10 @@ type stubStmt struct{}
 
 type stubRows struct{}
 
-func (stubDriver) Open(string) (driver.Conn, error)           { return stubConn{}, nil }
-func (stubConn) Prepare(string) (driver.Stmt, error)          { return stubStmt{}, nil }
-func (stubConn) Close() error                                 { return nil }
-func (stubConn) Begin() (driver.Tx, error)                    { return nil, nil }
+func (stubDriver) Open(string) (driver.Conn, error)  { return stubConn{}, nil }
+func (stubConn) Prepare(string) (driver.Stmt, error) { return stubStmt{}, nil }
+func (stubConn) Close() error                        { return nil }
+func (stubConn) Begin() (driver.Tx, error)           { return nil, nil }
 func (stubConn) ExecContext(context.Context, string, []driver.NamedValue) (driver.Result, error) {
 	return driver.RowsAffected(1), nil
 }

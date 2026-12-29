@@ -3,35 +3,6 @@
 package plugins
 
 import (
-	// nexadmin:plugins:begin
-	_ "nexadmin/plugins/aigateway"
-	_ "nexadmin/plugins/assistant"
-	_ "nexadmin/plugins/audit"
-	_ "nexadmin/plugins/codegen"
-	_ "nexadmin/plugins/crm"
-	_ "nexadmin/plugins/cron"
-	_ "nexadmin/plugins/devicehub"
-	_ "nexadmin/plugins/formbuilder"
-	_ "nexadmin/plugins/i18n-editor"
-	_ "nexadmin/plugins/identity"
-	_ "nexadmin/plugins/im"
-	_ "nexadmin/plugins/imports"
-	_ "nexadmin/plugins/kb"
-	_ "nexadmin/plugins/ldap"
-	_ "nexadmin/plugins/maps"
-	_ "nexadmin/plugins/media"
-	_ "nexadmin/plugins/pay"
-	_ "nexadmin/plugins/realname"
-	_ "nexadmin/plugins/report"
-	_ "nexadmin/plugins/saml"
-	_ "nexadmin/plugins/scim"
-	_ "nexadmin/plugins/security"
-	_ "nexadmin/plugins/ticket"
-	_ "nexadmin/plugins/totp"
-	_ "nexadmin/plugins/website"
-	_ "nexadmin/plugins/website-theme-auvex"
-	_ "nexadmin/plugins/website-theme-solaris"
-	_ "nexadmin/plugins/website-theme-torkon"
-	_ "nexadmin/plugins/workflow"
-	// nexadmin:plugins:end
+// nexadmin:plugins:begin
+// nexadmin:plugins:end
 )

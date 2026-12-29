@@ -1,6 +1,6 @@
 import { defineMock, mockError, type MockContext } from '@/framework/request/mock'
 import { getCaptchaEnabled, getPasskeyEnabled, getSecurity } from '@/framework/modules/settings/settings.mock'
-import { DEMO_TENANT_ID } from '@/framework/modules/tenant/tenant.mock'
+import { DEMO_TENANT_ID } from '@/framework/auth/mockTenant'
 import type { AuthUser } from './types'
 
 const ALL = ['*']

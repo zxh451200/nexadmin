@@ -7,8 +7,8 @@ import (
 	"nexadmin/core/auth"
 	"nexadmin/core/middleware"
 	"nexadmin/modules/internal/oauthflow"
-	"nexadmin/modules/internal/session"
-	"nexadmin/modules/internal/smscode"
+	"nexadmin/pkg/session"
+	"nexadmin/pkg/smscode"
 )
 
 func init() { core.RegisterBuiltin(module{}) }

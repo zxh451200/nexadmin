@@ -15,9 +15,9 @@ import (
 	"nexadmin/core/notify"
 	"nexadmin/core/response"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/session"
 	"nexadmin/pkg/idgen"
 	"nexadmin/pkg/mask"
+	"nexadmin/pkg/session"
 )
 
 type service struct {

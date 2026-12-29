@@ -113,29 +113,13 @@ func buildSeed() []seedItem {
 	b.btns(loginLog, "loginLog", "delete", "export")
 	online := b.menu(monitor, "online.menu", "/monitor/online", "online/OnlinePage", "online:list", "MonitorSmartphone", 30, noCache)
 	b.btns(online, "online", "forceLogout")
-	b.menu(monitor, "serverMonitor.menu", "/monitor/server", "serverMonitor/ServerMonitorPage", "serverMonitor:list", "Cpu", 40)
-	b.menu(monitor, "cacheMonitor.menu", "/monitor/cache", "cacheMonitor/CacheMonitorPage", "cacheMonitor:list", "Database", 50)
-	b.menu(monitor, "apiMonitor.menu", "/monitor/api", "apiMonitor/ApiMonitorPage", "apiMonitor:list", "Gauge", 60)
-
-	tenantDir := b.dir("sysMenu.dir.tenant", "Building2", "/tenant", 90)
-	tenant := b.menu(tenantDir, "tenant.menu", "/tenant/list", "tenant/TenantPage", "tenant:list", "Building2", 10)
-	b.btns(tenant, "tenant", crud...)
-	tenantPkg := b.menu(tenantDir, "tenantPkg.menu", "/tenant/package", "tenantPkg/TenantPkgPage", "tenantPkg:list", "Package", 20)
-	b.btns(tenantPkg, "tenantPkg", crud...)
 
 	b.menu("", "profile.menu", "/profile", "profile/ProfilePage", "profile:view", "User", 105, noCache, func(m *Menu) { m.Hidden = true })
 	b.menu("", "about.menu", "/about", "about/AboutPage", "about:view", "Info", 110, noCache)
 	b.menu("", "sysMenu.docs", "https://example.com/docs", "", "docs:view", "BookOpen", 120, noCache,
 		func(m *Menu) { m.External, m.Status = true, "0" })
 
-	// 追加在末尾：已发出的 ID 不因中间插入而平移；sort 控制侧栏顺序。
-	tenantSelf := b.menu(tenantDir, "tenantSelf.menu", "/tenant/self", "tenantSelf/TenantSelfPage", "tenantSelf:view", "Building2", 30)
-	b.btns(tenantSelf, "tenantSelf", "update")
-
 	// 数据备份（系统管理下）。
-	backup := b.menu(system, "backup.menu", "/system/backup", "backup/BackupPage", "backup:list", "DatabaseBackup", 140, noCache)
-	b.add(backup, Menu{Type: typeButton, Title: "backup.btn.edit", Perm: "backup:edit", Sort: 10})
-	b.add(backup, Menu{Type: typeButton, Title: "backup.btn.download", Perm: "backup:download", Sort: 20})
 
 	// 导入导出：导出中心（内置免费）与导入中心（plugins/imports，授权后才挂载）同组，
 	// 两者原来各占一个顶级项、相距很远，看着像两个不相干的功能。
@@ -146,16 +130,6 @@ func buildSeed() []seedItem {
 	jobs := b.add(ioDir, Menu{Type: typeMenu, Code: "menu:jobs", Title: "jobs.menu", Icon: "Download", Path: "/jobs",
 		Component: "exportcenter/ExportCenterPage", Sort: 10})
 	b.add(jobs, Menu{Type: typeButton, Title: "jobs.btn.all", Perm: "job:all", Sort: 10})
-
-	// 单点登录应用已并进「系统设置 → 安全与登录 → 单点登录」：侧栏不再单列，只隐藏菜单行。
-	// 不能改挂到设置菜单下——角色分配会自动带上祖先节点，等于顺手授予了 settings:list。
-	// 菜单行保留在原处，权限点与角色授权仍引用它（旧地址由前端路由重定向到对应分区）。
-	// 必须排在所有既有菜单之后：出厂 ID 由 add 顺序决定，插在中间会顶掉后面条目的 ID。
-	ssoApps := b.menu(system, "sso.menu", "/system/sso-apps", "sso/SsoAppsPage", "sso:list", "AppWindow", 110,
-		func(m *Menu) { m.Hidden = true })
-	b.btns(ssoApps, "sso", "edit")
-	b.menu("", "sso.portal.menu", "/portal", "sso/PortalPage", "", "LayoutGrid", 15, noCache,
-		func(m *Menu) { m.Code = "menu:portal" }) // 无权限码的顶级菜单必须显式业务键，否则整批出厂数据被 seed 拒绝（同 menu:jobs）
 
 	// 语言清单是平台级真源（sys_language）：官网、字典、导出、后台界面文案都读它。
 	// 管理页现在是「系统设置 → 高级 → 语言」的一个分区，权限点挂在 settings 下（见上）。

@@ -405,6 +405,7 @@
     "passwordEmptyBack": "Go back and enter it",
     "execute": "Run setup",
     "retry": "Retry",
+    "recheck": "Recheck",
     "goLogin": "Go to sign in",
     "exec": {
       "writeConfig": "Write config file",
@@ -443,5 +444,10 @@
   },
   "pwa": {
     "staleBuild": "A newer build is available. Refresh to apply."
+  },
+  "tenant": {
+    "expireSoon": "This tenant expires in {{count}} day(s) ({{date}}). Sign-in will be blocked after that; please contact the platform administrator to renew.",
+    "expireSoonToday": "This tenant expires today ({{date}}). Sign-in will be blocked after that; please contact the platform administrator to renew.",
+    "expireSoonDismiss": "Dismiss"
   }
 }

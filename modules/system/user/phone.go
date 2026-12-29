@@ -10,7 +10,7 @@ import (
 	"nexadmin/core"
 	"nexadmin/core/auth"
 	"nexadmin/core/response"
-	"nexadmin/modules/internal/smscode"
+	"nexadmin/pkg/smscode"
 )
 
 // Login 是 auth.Provider 的入口：按 req.Type 分派到账号密码或手机号验证码，并统一记登录日志（含登录方式）。

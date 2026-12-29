@@ -12,6 +12,26 @@ import (
 // 判不出来的意思是：调用路径里有 ":param"（运行时拼出来的段，如 test-${key}），
 // 后端那条路由的对应段是静态字面量，两边谁也不吞谁。把它当成「后端没有这条路由」，
 // 这条闸会恒红，反而照不出真的缺路由，所以单列出去，只计数不阻断。
+// optionalPluginAbsent 判断前端调用的插件路由是否属于市场目录里尚未安装的可选插件。
+func optionalPluginAbsent(path string, routes []Route) bool {
+	const prefix = "/api/v1/plugins/"
+	if !strings.HasPrefix(path, prefix) {
+		return false
+	}
+	rest := strings.TrimPrefix(path, prefix)
+	id, _, _ := strings.Cut(rest, "/")
+	if id == "" || !marketPluginIDs[id] || strings.ContainsAny(id, ":/") {
+		return false
+	}
+	base := prefix + id + "/"
+	for _, r := range routes {
+		if strings.HasPrefix(r.Path, base) || r.Path == prefix+id {
+			return false
+		}
+	}
+	return true
+}
+
 func classify(calls []Call, routes []Route, used []bool, called map[string]bool) ([]Issue, []Issue) {
 	byKey := map[string]*Issue{}
 	var order []string
@@ -23,6 +43,11 @@ func classify(calls []Call, routes []Route, used []bool, called map[string]bool)
 			used[i] = true
 		}
 		if kind == "" {
+			continue
+		}
+		// 可选插件按需安装：母版与干净派生项目不含插件源码，框架里为已装插件预留的
+		// /api/v1/plugins/<id>/... 调用在插件未安装时不参与 A 类阻断。
+		if kind == kindMissing && optionalPluginAbsent(c.Path, routes) {
 			continue
 		}
 		key := c.Method + " " + pathKey(c.Path)

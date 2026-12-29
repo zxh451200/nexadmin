@@ -184,7 +184,7 @@ ratelimit:                  # 固定窗口限流；计数放 cache（redis 多�
   ai:       { limit: 30,  window: 1m }   # 按用户；AI 接口
   pat_create:   { limit: 10, window: 1h }  # 按用户；创建个人访问令牌
   openapi_sign: { limit: 30, window: 1m }  # 按 IP；令牌/签名校验失败次数，超限 429
-  client_error: { limit: 30, window: 1m }  # 按 IP；前端错误上报 POST /api/v1/client-errors，超限 429
+  client_error: { limit: 30, window: 1m }  # 按 IP；前端错误上报 POST /api/v1/plugins/monitor/client-errors（兼容旧路径 /api/v1/client-errors），超限 429
   dashboard_layout: { limit: 30, window: 1m }  # 按用户；工作台布局 /api/v1/dashboard/layout，超限 429
   tenant_api:   { limit: 0,  window: 1m }  # 按租户；后台全部接口的总量上限（0 = 不限流），用于隔离单个租户的流量
   mcp:          { limit: 120, window: 1m } # 按用户；POST /api/v1/mcp，超限 429

@@ -55,15 +55,29 @@ export function EnvStep() {
     t('setup.envBlockedHint'),
   )
 
+  const checks = data?.checks ?? []
+  const hasIssue = Boolean(error) || checks.some((c) => !c.ok)
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <p className="text-sm font-medium">{t('setup.envCheck')}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium">{t('setup.envCheck')}</p>
+          {!isLoading && (
+            <Button
+              type="button"
+              variant={hasIssue ? 'outline' : 'ghost'}
+              size="sm"
+              className={hasIssue ? undefined : 'text-muted-foreground'}
+              onClick={() => setAttempt((n) => n + 1)}
+            >
+              {hasIssue ? t('setup.retry') : t('setup.recheck')}
+            </Button>
+          )}
+        </div>
         {isLoading && <Skeleton className="h-24 w-full" />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button type="button" variant="outline" disabled={isLoading} onClick={() => setAttempt((n) => n + 1)}>{t('setup.retry')}</Button>
         <ul className="divide-y divide-border rounded-lg border border-border">
-          {(data?.checks ?? []).map((c) => (
+          {checks.map((c) => (
             <li key={c.key} className="flex min-h-9 items-center gap-3 px-3 py-2 text-sm">
               {c.ok ? (
                 <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />

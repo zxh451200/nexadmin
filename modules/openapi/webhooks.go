@@ -189,7 +189,7 @@ func (h *handler) hookRemove(c *gin.Context) {
 // 清理动作原样照搬 hookRemove，并且同样整体事务化：先删这些订阅的投递记录（否则 sys_webhook_delivery
 // 里留下一堆指向已删订阅的悬挂行，worker 也只会把它们当成失效投递），再删订阅本身；任一步失败整批回滚，
 // 不出现「投递记录没了、订阅还在」的半截状态。
-// 两条语句都显式带 tenant_id（同 modules/sso 的批量删除）：越权 id 既不删订阅、也不清别租户的投递记录，
+// 两条语句都显式带 tenant_id（同其它批量删除接口）：越权 id 既不删订阅、也不清别租户的投递记录，
 // 实删条数按 Webhook 的 RowsAffected 如实返回，越权/不存在的 id 不计入。
 func (h *handler) hookRemoveMany(c *gin.Context) {
 	ids, err := response.ParseIDsQuery(c)

@@ -7,8 +7,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"nexadmin/core/response"
-	"nexadmin/modules/internal/session"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/session"
 )
 
 // Handler 是在线用户的 HTTP 层。

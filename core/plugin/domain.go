@@ -17,7 +17,7 @@ type hostConfig struct {
 }
 
 // loadHostConfig 读取 <root>/config/default.yaml + config.yaml + 环境变量 NEXADMIN_*。
-// core/config 没有这些段且不能改，所以这里单独读一次（做法同 modules/sso）。
+// core/config 没有这些段且不能改，所以这里单独读一次（与 sso 插件读取 sso.issuer 的做法一致）。
 func loadHostConfig(root string) hostConfig {
 	v := viper.New()
 	v.SetConfigType("yaml")
