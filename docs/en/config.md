@@ -76,7 +76,7 @@ Fields are defined in `core/config/config.go`; pool and table boundaries are val
 | `max_pools` / `max_open` / `max_idle` / `lifetime` | `16` / `10` / `0` / `30m` | The first two and lifetime fall back to defaults when 0; configured tenant count must not exceed max_pools, and max_idle must not exceed max_open |
 | `tables` | empty | Required list of tenant business tables; must not start with `sys_` nor overlap platform tables |
 | `platform_tables` | empty | Platform tables beyond the built-in control-plane ones; must match actual model and SQL table names |
-| `tenants` | empty | Required connection map; keys are canonical tenant IDs (no leading zeros), values contain `type`, `host`, `port`, `user`, `name`, `password_env`. At startup every pool must have a matching `sys_tenant` row; otherwise startup is refused (e.g. a tenant was deleted but its config entry remains) |
+| `tenants` | empty | Required connection map; keys are canonical tenant IDs (no leading zeros), values contain `type`, `host`, `port`, `user`, `name`, `password_env`. With the free `tenant` plugin installed, at startup every pool must have a matching `plg_tenant` row; otherwise startup is refused (e.g. a tenant was deleted but its config entry remains) |
 
 Configuration shape example (for future reference only — not a validated configuration):
 
@@ -118,6 +118,10 @@ The `assistant` manifest declares `migration_target: platform`. With separate-da
 This pass only reviewed code and corrected documentation — no tests or real SQL were run, and adding the config does not create the table.
 
 `workflow` also declares `migration_target: platform`. With separate-database isolation enabled, add `plg_workflow_def`, `plg_workflow_def_version`, `plg_workflow_inst`, `plg_workflow_task` and `plg_workflow_action` to `platform_tables`, not the tenant business `tables`. Definitions, approvals and engine state must stay transactionally aligned with control-plane data; these five tables are not currently supported across tenant databases.
+
+The free optional `tenant` plugin provides multi-tenant management, quotas and domain resolution; without it the framework runs single-tenant as default tenant `1`. With separate-database isolation enabled, add `plg_tenant`, `plg_tenant_pkg` and `plg_tenant_usage_daily` to `platform_tables`, not the tenant business `tables`.
+
+Likewise, the optional operations and integration plugins `sso`, `monitor`, `sendlog` and `backup` are platform-level: add `plg_sso_*`, `plg_monitor_*`, `plg_sendlog` and `plg_backup*` to `platform_tables` rather than the tenant business `tables`.
 
 ### MCP cache dependency
 
@@ -243,7 +247,7 @@ Counters live in `cache`: `redis` shares across instances, `memory` is process-l
 | `ratelimit.ai` | 30 / `1m` | Logged-in users; `/ai/*`. The AI gateway also defaults to 20/min per user internally |
 | `ratelimit.pat_create` | 10 / `1h` | Logged-in users; creating personal access tokens |
 | `ratelimit.openapi_sign` | 30 / `1m` | IP; open-platform token / app-signature validation failures |
-| `ratelimit.client_error` | 30 / `1m` | IP; `POST /api/v1/client-errors` frontend error reports |
+| `ratelimit.client_error` | 30 / `1m` | IP; `POST /api/v1/plugins/monitor/client-errors` frontend error reports (legacy alias `/api/v1/client-errors`) |
 | `ratelimit.dashboard_layout` | 30 / `1m` | Logged-in users; `/api/v1/dashboard/layout` reads & writes |
 | `ratelimit.tenant_api` | 0 (off) / `1m` | Per-tenant aggregate cap for all admin `/api/v1` endpoints, isolating abnormal traffic from one tenant; `0` disables the rule |
 | `ratelimit.mcp` | 120 / `1m` | Logged-in users; `POST`, `GET`, and `DELETE /api/v1/mcp` |
@@ -295,7 +299,7 @@ The following keys are read by their owning modules directly from `config/defaul
 
 | Key | Read by | Purpose |
 | --- | --- | --- |
-| `sso.issuer` | `modules/sso` | OIDC issuer. Default `<site>/api/v1/oauth`; configure explicitly in production. Env `NEXADMIN_SSO_ISSUER`. Its host also participates in plugin-license domain checks |
+| `sso.issuer` | `sso` plugin (`plugins/sso`) | OIDC issuer. Default `<site>/api/v1/oauth`; configure explicitly in production. Env `NEXADMIN_SSO_ISSUER`. Its host also participates in plugin-license domain checks |
 | `site.domain` / `site.domains` | `core/plugin` | Site domains, used only for plugin-license `domains` comparison. With none configured, the first request carrying a Host is used |
 | `license.allow_dev_hosts` | `core/plugin` | When `true`, license domain checks treat `localhost`, `127.0.0.1`, `::1` and `*.localhost` as matches (local development) |
 | `identity.allow_private_hosts` | `plugins/identity` | Default `false`: LDAP addresses and CAS `serverUrl` refuse loopback / private / link-local / CGNAT / cloud-metadata addresses <br>(literal check on save, all A/AAAA resolved before connect and actual IPs re-checked at connect). <br>Internal directory and CAS deployments are naturally on private networks — set explicitly to `true` to connect. Env `NEXADMIN_IDENTITY_ALLOW_PRIVATE_HOSTS`; hot-mounting grants but never withdraws it |
@@ -327,7 +331,7 @@ System Settings (`/admin/system/settings`) has 13 sections, served by three kind
 | --- | --- | --- |
 | `/settings/:section` | site, security, auth, storage, ai, sms, notify, cache | `sys_setting`; cache is read-only from `config.yaml` |
 | `/plugins/ldap/*` | ldap | plugin config |
-| `/sso/*` | sso | plugin config |
+| `/plugins/sso/*` | sso | plugin config |
 | `/plugins/maps/*` | maps | plugin config |
 | `/languages` | language | `sys_language` |
 | `/configs` | params | `sys_config` |

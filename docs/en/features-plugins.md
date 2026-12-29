@@ -83,20 +83,27 @@ The disabled list is stored per node at `data/licenses/disabled.json`. Each node
 
 ### Plugin inventory
 
+The master and release packages contain no plugin source; the inventory below is kept in sync with `config/plugin-market.yaml`.
+
 #### Free plugins
 
 | ID | Name | Version |
 | --- | --- | --- |
+| `backup` | Data backup | 1.0.0 |
 | `codegen` | Code generator | 1.4.0 |
 | `crm` | Customer master data | 0.1.0 |
 | `cron` | Scheduled jobs | 1.0.0 |
 | `i18n-editor` | Inline translation editor | 1.1.0 |
 | `imports` | Import center | 0.1.0 |
 | `kb` | Knowledge base | 0.1.0 |
-| `ldap` | LDAP/AD sign-in | 0.1.0 |
+| `ldap` | LDAP/AD sign-in | 0.1.1 |
 | `maps` | Map services | 0.1.0 |
+| `monitor` | Operations monitor | 1.0.1 |
 | `realname` | ID verification | 0.1.0 |
-| `totp` | Two-factor authentication | 1.0.0 |
+| `sendlog` | Delivery log | 1.0.0 |
+| `sso` | OIDC provider | 1.0.0 |
+| `tenant` | Tenants & plans | 1.2.0 |
+| `totp` | Two-factor authentication | 0.1.0 |
 | `website` | Company website | 0.6.1 |
 | `website-theme-auvex` | AUVEX CNC website theme | 1.0.0 |
 | `website-theme-solaris` | SOLARIS energy storage website theme | 1.0.0 |

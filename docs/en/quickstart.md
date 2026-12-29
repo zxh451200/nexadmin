@@ -122,7 +122,7 @@ Setup writes no demo data by default; sample data is added only when you select 
 
 **Done when:** pages read data through real APIs, new operations reach the real database, permissions behave as expected, and the checks pass.
 
-Both the template and a default derived project set `VITE_MOCK=true` in `web/.env.development`. Plain `npm --prefix web run dev` uses mock APIs for frontend-first work; it does not prove database, permission or plugin behavior. Only the explicit value `true` enables mocks.
+Both the template and a default derived project set `VITE_MOCK=false` in `web/.env.development`. Plain `npm --prefix web run dev` uses the real backend and database; for frontend-first work use `npm --prefix web run dev:mock` (reads `web/.env.mock`). Only the explicit value `true` enables mocks.
 
 Production `.env.production` is `false`; do not override it to `true` while building. Real-API development does not require editing the framework-owned `.env.development`.
 
@@ -151,7 +151,7 @@ General-purpose features such as scheduled jobs, code generation and the import 
 **Done when:** the status is `active`, the task runs when due, and the scheduler log appears.
 
 > **Note:**
-> The master and official release packages compile `totp`, and `nexadmin new` carries it over; other free plugins are installed on demand. `ldap` verifies the password, while `totp` asks for a dynamic code after sign-in, so they do not conflict.
+> The master and official release packages contain no plugin source code; `nexadmin new` includes the `totp` security baseline by default (disable with `--without-totp`), and other plugins are installed on demand. `ldap` verifies the password, while `totp` asks for a dynamic code after sign-in, so they do not conflict.
 >
 > But **do not enable both an `ldap` source and an `identity` directory source**: both register external authenticators, only one takes effect, and "configured but silent" is the hardest failure to diagnose.
 

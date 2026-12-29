@@ -47,10 +47,10 @@ summary: 按任务查权限码、排查 403，并核对完整接口、公开/登
 | --- | --- | --- |
 | about | `about:view` | `GET /about`<br>`GET /about/licenses` |
 | ai | 登录即可 | `GET /ai/status`<br>`POST /ai/filter`<br>`POST /ai/translate`<br>`POST /ai/write` |
-| api-monitor | `apiMonitor:list` | `GET /monitor/api`<br>`GET /monitor/api/history` |
-| cache-monitor | `cacheMonitor:list` | `GET /monitor/cache`<br>`GET /monitor/cache/history` |
-| client-error | `serverMonitor:list` | `GET /monitor/client-errors` |
-| client-error | 公开 | `POST /client-errors` |
+| api-monitor（monitor 插件） | `monitor:apiList`（另要求平台级） | `GET /monitor/api`<br>`GET /monitor/api/history`<br>`GET /monitor/sql` |
+| cache-monitor（monitor 插件） | `monitor:cacheList`（另要求平台级） | `GET /monitor/cache`<br>`GET /monitor/cache/history` |
+| client-error（monitor 插件） | `monitor:serverList` | `GET /monitor/client-errors` |
+| client-error（monitor 插件） | 公开 | `POST /client-errors`<br>`POST /plugins/monitor/client-errors` |
 | core | 公开 | `GET /auth/captcha`<br>`GET /auth/captcha/:key/audio`<br>`GET /auth/methods`<br>`GET /i18n/languages`<br>`GET /system/status`<br>`GET /healthz`<br>`GET /metrics`（无 token 时仅回环）<br>`POST /auth/login`<br>`POST /auth/refresh` |
 | core | 登录即可 | `GET /auth/me`<br>`POST /auth/logout` |
 | core | `mcp:list` | `GET /mcp/tools`（工具目录只返回可调用路由描述，不绕过原路由鉴权） |
@@ -99,16 +99,16 @@ summary: 按任务查权限码、排查 403，并核对完整接口、公开/登
 | region | 登录即可 | `GET /regions`<br>`GET /regions/tree` |
 | region | `region:sync` | `GET /regions/status`<br>`GET /regions/sync/status`<br>`GET /regions/versions`<br>`GET /regions/versions/:version` |
 | region | `region:sync`（另要求平台级） | `POST /regions/preview`<br>`POST /regions/import`<br>`POST /regions/sync`<br>`POST /regions/reset`<br>`POST /regions/versions/:version/rollback` |
-| sendlog | `sendlog:delete` | `DELETE /sendlogs`<br>`POST /sendlogs/clean` |
-| sendlog | `sendlog:list` | `GET /sendlogs`<br>`GET /sendlogs/:id` |
-| server-monitor | `serverMonitor:list` | `GET /monitor/health`<br>`GET /monitor/server`<br>`GET /monitor/server/history` |
-| sso | `sso:edit` | `DELETE /sso/apps/:id`<br>`POST /sso/apps`<br>`POST /sso/apps/:id/reset-secret`<br>`POST /sso/keys/rotate`<br>`PUT /sso/apps/:id`<br>`PUT /sso/apps/:id/enabled` |
-| sso | 公开（协议端点，靠 client 凭据或 Bearer 保护；`/oauth/token` 失败按 IP 限流） | `GET /oauth/.well-known/openid-configuration`<br>`GET /oauth/jwks`<br>`GET /oauth/logout`<br>`GET /oauth/org/depts`<br>`GET /oauth/org/users`<br>`GET /oauth/userinfo`<br>`POST /oauth/token`<br>`POST /oauth/userinfo` |
-| sso | 登录即可 | `GET /oauth/authorize/info`<br>`GET /sso/portal`<br>`POST /oauth/authorize` |
-| sso | `sso:list` | `GET /sso/apps`<br>`GET /sso/keys` |
-| backup（另要求超管） | `backup:edit` | `DELETE /backups/:id`<br>`POST /backups`<br>`PUT /backups/config` |
-| backup（另要求超管） | `backup:list` | `GET /backups`<br>`GET /backups/config`<br>`GET /backups/status` |
-| backup（另要求超管） | `backup:download` | `GET /backups/:id/download` |
+| sendlog（插件） | `sendlog:delete` | `DELETE /plugins/sendlog/sendlogs`<br>`POST /plugins/sendlog/sendlogs/clean` |
+| sendlog（插件） | `sendlog:list` | `GET /plugins/sendlog/sendlogs`<br>`GET /plugins/sendlog/sendlogs/:id` |
+| server-monitor（monitor 插件） | `monitor:serverList`（另要求平台级） | `GET /monitor/health`<br>`GET /monitor/server`<br>`GET /monitor/server/history` |
+| sso（插件） | `sso:edit` | `DELETE /plugins/sso/apps/:id`<br>`DELETE /plugins/sso/apps`<br>`POST /plugins/sso/apps`<br>`POST /plugins/sso/apps/:id/reset-secret`<br>`POST /plugins/sso/keys/rotate`<br>`PUT /plugins/sso/apps/:id`<br>`PUT /plugins/sso/apps/:id/enabled` |
+| sso（插件） | 公开（协议端点，靠 client 凭据或 Bearer 保护；`/oauth/token` 失败按 IP 限流） | `GET /.well-known/openid-configuration`<br>`GET /oauth/.well-known/openid-configuration`<br>`GET /oauth/jwks`<br>`GET /oauth/logout`<br>`GET /oauth/org/depts`<br>`GET /oauth/org/users`<br>`GET /oauth/userinfo`<br>`POST /oauth/token`<br>`POST /oauth/userinfo` |
+| sso（插件） | 登录即可 | `GET /oauth/authorize/info`<br>`GET /plugins/sso/portal`<br>`POST /oauth/authorize` |
+| sso（插件） | `sso:list` | `GET /plugins/sso/apps`<br>`GET /plugins/sso/apps/export`<br>`GET /plugins/sso/keys` |
+| backup（插件，另要求超管） | `backup:edit` | `DELETE /plugins/backup/backups/:id`<br>`DELETE /plugins/backup/backups`<br>`POST /plugins/backup/backups`<br>`PUT /plugins/backup/backups/config` |
+| backup（插件，另要求超管） | `backup:list` | `GET /plugins/backup/backups`<br>`GET /plugins/backup/backups/config`<br>`GET /plugins/backup/backups/status` |
+| backup（插件，另要求超管） | `backup:download` | `GET /plugins/backup/backups/:id/download` |
 | config | `config:delete`（另要求平台级） | `DELETE /configs`<br>`DELETE /configs/:id` |
 | config | 登录即可 | `GET /config/upload` |
 | config | `config:list` | `GET /configs`<br>`GET /configs/:id`<br>`GET /configs/upload`<br>`GET /configs/upload-types` |
@@ -143,14 +143,16 @@ summary: 按任务查权限码、排查 403，并核对完整接口、公开/登
 | role | `role:create` | `POST /roles` |
 | role | `role:update` | `PUT /roles/:id`<br>`PUT /roles/sort` |
 | role | `role:assign` | `PUT /roles/:id/menus` |
-| tenant | `tenantPkg:delete` | `DELETE /tenant-packages`<br>`DELETE /tenant-packages/:id` |
-| tenant | `tenant:delete` | `DELETE /tenants`<br>`DELETE /tenants/:id` |
-| tenant | `tenantPkg:list` | `GET /tenant-packages`<br>`GET /tenant-packages/:id` |
-| tenant | `tenant:list` | `GET /tenant-packages/options`<br>`GET /tenants`<br>`GET /tenants/:id`<br>`GET /tenants/:id/usage` |
-| tenant | `tenantPkg:create` | `POST /tenant-packages` |
-| tenant | `tenant:create` | `POST /tenants` |
-| tenant | `tenantPkg:update` | `PUT /tenant-packages/:id` |
-| tenant | `tenant:update` | `PUT /tenants/:id`<br>`PUT /tenants/:id/renew`<br>`PUT /tenants/:id/status` |
+| tenant（插件，另要求超管） | `tenant:pkgDelete` | `DELETE /plugins/tenant/tenant-packages`<br>`DELETE /plugins/tenant/tenant-packages/:id` |
+| tenant（插件，另要求超管） | `tenant:delete` | `DELETE /plugins/tenant/tenants`<br>`DELETE /plugins/tenant/tenants/:id` |
+| tenant（插件，另要求超管） | `tenant:pkgList` | `GET /plugins/tenant/tenant-packages`<br>`GET /plugins/tenant/tenant-packages/:id` |
+| tenant（插件，另要求超管） | `tenant:list` | `GET /plugins/tenant/tenant-packages/options`<br>`GET /plugins/tenant/tenant-packages/:id/tenants`<br>`GET /plugins/tenant/tenants`<br>`GET /plugins/tenant/tenants/usage`<br>`GET /plugins/tenant/tenants/:id`<br>`GET /plugins/tenant/tenants/:id/usage` |
+| tenant（插件，另要求超管） | `tenant:pkgCreate` | `POST /plugins/tenant/tenant-packages` |
+| tenant（插件，另要求超管） | `tenant:create` | `POST /plugins/tenant/tenants` |
+| tenant（插件，另要求超管） | `tenant:pkgUpdate` | `PUT /plugins/tenant/tenant-packages/:id` |
+| tenant（插件，另要求超管） | `tenant:update` | `POST /plugins/tenant/tenants/:id/admin/reset-password`<br>`PUT /plugins/tenant/tenants/:id`<br>`PUT /plugins/tenant/tenants/:id/renew`<br>`PUT /plugins/tenant/tenants/:id/status` |
+| tenant（插件） | `tenant:selfView` | `GET /plugins/tenant/tenant-self` |
+| tenant（插件） | `tenant:selfUpdate` | `PUT /plugins/tenant/tenant-self` |
 | user | `user:delete` | `DELETE /users`<br>`DELETE /users/:id` |
 | user | 公开（第三方登录：一次性 state + 回调白名单；忘记密码：按 IP / 账号限流） | `GET /auth/oauth/:provider/start`<br>`GET /auth/providers`<br>`POST /auth/forgot/reset`<br>`POST /auth/forgot/send-code`<br>`POST /auth/oauth/:provider/callback`<br>`POST /auth/oauth/bind` |
 | user | `user:list` | `GET /users`<br>`GET /users/:id` |

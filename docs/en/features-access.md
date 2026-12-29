@@ -226,11 +226,13 @@ Operator permissions and data scope are read live from the database. The public 
 
 ## Manage tenant quotas and expiry
 
+These capabilities are provided by the optional free `tenant` plugin; without it the framework runs single-tenant as the default tenant.
+
 ### View and adjust
 
 1. **Entry**: as a platform administrator, open Tenant Management and select a tenant or package.
 2. **Action**: set state, expiry, package, domains and user / role / storage quotas.
-3. **Done when**: the changes apply. Use `PUT /tenants/:id/renew` or `PUT /tenants/:id/status` for renewal or state changes, with `tenant:update` permission.
+3. **Done when**: the changes apply. Use `PUT /plugins/tenant/tenants/:id/renew` or `PUT /plugins/tenant/tenants/:id/status` for renewal or state changes, with `tenant:update` permission.
 
 Tenant states are `active` / `suspended` / `expired`; an empty expiry means never. Packages and tenants can both set user, role and storage (MB) quotas; 0 means unlimited. Tenant-level quotas take precedence over the package.
 
@@ -265,14 +267,14 @@ Exceeding a quota returns HTTP 403 with the corresponding `reason`:
 | Users | Creating users, importing users and third-party auto-creation; lock the tenant row with `SELECT ... FOR UPDATE` and count in the same transaction so concurrent creation cannot exceed | `TENANT_QUOTA_USERS`, with "user count reached the package limit (N)" |
 | Roles | Creating roles, with the same row-lock pattern | `TENANT_QUOTA_ROLES`, with "role count reached the package limit (N)" |
 | Storage | tus session creation atomically pre-allocates by declared length, checking actual usage plus in-flight reservations; completion / cancellation release them, and expired reservations are cleaned by lease (`modules/file/usage.go`) | `TENANT_QUOTA_STORAGE` |
-| AI switch | Tenants can disable AI (`sys_tenant.ai_enabled`); the AI gateway checks on `/ai/*` | `TENANT_AI_DISABLED` |
+| AI switch | Tenants can disable AI (`plg_tenant.ai_enabled`); the AI gateway checks on `/ai/*` | `TENANT_AI_DISABLED` |
 | AI daily calls | Package `ai_daily_quota`: 0 = unlimited; tenant override: empty = package, 0 = unlimited; `filter`, `translate` and `write` share one count | `TENANT_QUOTA_AI` |
 
 Gated storage uploads require the cache to implement `cache.Lease` and are rejected otherwise. Multi-instance requires shared cache; real Redis concurrency is not yet accepted.
 
 Platform super admins and the default tenant are exempt from the AI switch and AI daily-call limit.
 
-Packages can also limit menu scope: a user's effective permissions are intersected with the permissions of the package's menus; an empty package menu means no limit. Platform-level operations that skip tenant isolation, meaning the super-admin side, bypass quotas.
+Packages can also limit menu scope: `MenuUnrestricted=true` means no menu limit; otherwise a user's effective permissions are intersected with the permissions of the selected package menus and their descendants (directories / menus / buttons). Selecting a directory recursively inherits every child menu and button; selecting no menu keeps only platform-level permissions and never grants everything. Platform-level operations that skip tenant isolation, meaning the super-admin side, bypass quotas.
 
 ### Tenant deletion protection
 
@@ -287,11 +289,11 @@ After approval, the tenant security version advances and sessions / connections 
 
 ### Tenant self-service, branding and provisioning
 
-- **My tenant**: `GET/PUT /tenant-self` acts only on the caller's tenant and cannot read or modify another tenant. It shows the plan, expiry, effective quotas, usage and a 30-day trend. Tenant administrators can maintain company name, contact, phone, email and logo; tenant name / domain / plan / quotas / expiry stay platform-managed.
+- **My tenant**: `GET/PUT /plugins/tenant/tenant-self` acts only on the caller's tenant and cannot read or modify another tenant. It shows the plan, expiry, effective quotas, usage and a 30-day trend. Tenant administrators can maintain company name, contact, phone, email and logo; tenant name / domain / plan / quotas / expiry stay platform-managed.
 - **No tenant membership**: platform super admins and the default tenant have no tenant record, so the endpoint returns 404 and the UI shows "This account does not belong to a tenant". HTTP 403, 500 and network failures show a retryable load error instead, never masquerading as non-membership or displaying stale cached status.
-- **Branding**: when `GET /settings/public` resolves a tenant by domain or request header, `sys_tenant.name` / `sys_tenant.logo_url` override the site name and logo for that domain on the sign-in page and sidebar. Empty values fall back to platform settings.
+- **Branding**: when `GET /settings/public` resolves a tenant by domain or request header, `plg_tenant.name` / `plg_tenant.logo_url` override the site name and logo for that domain on the sign-in page and sidebar. Empty values fall back to platform settings.
 - **Provisioning**: creating a tenant with "create administrator" seeds a root department ("Headquarters"), a default post and a "Staff" role in the same transaction. The role covers dashboard / profile / about, uses self-only data scope and is not built-in, so a new tenant starts with an org skeleton.
-- **Usage snapshots**: `sys_tenant_usage_daily` is unique on `(tenant_id, day)`. Each visit to My tenant upserts that day's row. The trend shows at most 30 days, and the first day has one point.
+- **Usage snapshots**: `plg_tenant_usage_daily` is unique on `(tenant_id, day)`. Each visit to My tenant upserts that day's row. The trend shows at most 30 days, and the first day has one point.
 - **Per-tenant rate limiting**: `ratelimit.tenant_api` defaults to `limit: 0` (off). When enabled, it counts every `/api/v1` request per tenant so one tenant's traffic spike cannot starve others. Requests without a resolved tenant are not counted.
 
 ## Enable demo mode

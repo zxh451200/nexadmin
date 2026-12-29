@@ -20,7 +20,7 @@ Read this guide to build a NexAdmin plugin, verify it against real APIs and data
 A plugin is a **source package, not a binary**. Installation places source in agreed directories and then recompiles it; Go cannot hot-load code at runtime.
 One plugin contains a backend Go package, a frontend directory, and `plugin.yaml`. Install and uninstall never modify framework code. Plugins may depend only on `core/` and `pkg/`; never modify the framework or import built-in modules or other plugins.
 
-Base services and optional general-purpose plugins are free; business enhancements are paid. This guide uses cron from the initial free plan. Obtain its released free package from the vendor marketplace or standalone plugin source repository.
+Base services and optional general-purpose plugins are free; business enhancements are paid. This guide uses the free cron plugin as the example. Obtain its released free package from the vendor marketplace or standalone plugin source repository.
 
 Framework source packages and default `nexadmin new` projects include neither cron nor a paid cron example. The guide is for developers who know Go (Gin + GORM) and React.
 
@@ -31,9 +31,7 @@ Framework source packages and default `nexadmin new` projects include neither cr
 | `edition: free` | No license validation | Install source, build, and restart |
 | `edition: pro` | Buyer imports a platform-issued license | Available when licensed and ready |
 
-The initial free plan covers `cron`, `codegen`, `imports`, `totp`, `ldap`, `maps`, and `crm`; others are planned as pro. The plan does not mean every existing package has changed edition or that LDAP / TOTP are compiled and mounted.
-
-Check the manifest, Go registration, and runtime state. See the [Quickstart](quickstart.md) for free-plugin verification.
+The master and official release packages contain no plugin source code. All 34 optional plugins (including free `tenant`, `sso`, `monitor`, `backup`, `realname` and others) are registered in `config/plugin-market.yaml` and compiled in on demand; `nexadmin new` includes only the `totp` security baseline by default (disable it with `--without-totp`). Free / pro is defined by each plugin's `edition`. See the [Quickstart](quickstart.md) for free-plugin verification.
 
 ## Scaffold the plugin
 

@@ -27,7 +27,9 @@ Done when probes report the expected state, the health-details page has no `fail
 
 ### Admin health details
 
-1. As a user with `serverMonitor:list`, open “System → Server Monitor.”
+The admin pages and endpoints below come from the optional free `monitor` plugin; without it only the root `/healthz` probe exists.
+
+1. As a user with `monitor:serverList`, open “Monitoring → Server Monitor.”
 2. Review `db`, `cache`, `storage`, `migrations`, `plugins`, and `disk`.
 3. Review server, cache, and API monitors; API statistics cover the last 30 seconds and reset on restart.
 4. Record the cause, impact, and action for every `warn` and `fail`.
@@ -47,9 +49,9 @@ Done when probes report the expected state, the health-details page has no `fail
 
 ### Frontend errors and alerts
 
-1. The frontend reports runtime errors to `POST /api/v1/client-errors`, with or without login.
+1. The frontend reports runtime errors to `POST /api/v1/plugins/monitor/client-errors` (legacy alias `/api/v1/client-errors`), with or without login.
 2. The endpoint uses IP rate limit `ratelimit.client_error` (default 30/min) and caps request bodies at 8KB.
-3. Administrators use `GET /api/v1/monitor/client-errors` in the server monitor's “frontend errors” tab with `serverMonitor:list`.
+3. Administrators use `GET /api/v1/monitor/client-errors` in the server monitor's “frontend errors” tab with `monitor:serverList`.
 4. Records are retained for 14 days and cleaned hourly.
 5. At minimum, alert on health `fail`, pending migrations, high disk usage, cache errors, and growth in AI quota fail-open counts.
 
@@ -124,9 +126,9 @@ The last two groups depend on their modules, and post-initialization output has 
 - Database slower than 500ms, cache slower than 200ms, or storage slower than 1500ms is warn; pending migrations warn; plugin licenses expired, invalid, or expiring within 30 days warn.
 - The highest disk-use partition is warn at ≥85% and fail at ≥95%.
 - `GET /api/v1/monitor/server` reads `/proc` on Linux; other systems expose Go runtime information only.
-- Cache monitor uses `cacheMonitor:list` (`cache-monitor`); API monitor uses `apiMonitor:list` (`api-monitor`).
-- `GET /api/v1/monitor/{server,cache,api}/history?hours=6` returns real history; `hours` is 1–168, default 6.
-- Each collector writes one flat metric set every 30s to `sys_monitor_snapshot` (`kind` + `ts` + JSON `payload`), retained for 7 days and purged hourly.
+- Server monitor / frontend errors use `monitor:serverList`, cache monitor uses `monitor:cacheList`, and API monitor uses `monitor:apiList`; all also require a platform-level caller.
+- `GET /api/v1/monitor/{server,cache,api}/history?hours=6` returns real history; `hours` is 1–168, default 6; `GET /api/v1/monitor/sql` returns slow-SQL statistics.
+- The three monitors are provided by the optional `monitor` plugin; each collector writes one flat metric set every 30s to `plg_monitor_snapshot` (`kind` + `ts` + JSON `payload`), retained for 7 days and purged hourly.
 - Queries average into at most 300 buckets, with `stepSeconds` as actual width. Unavailable metrics are not stored as 0, avoiding a fake flat line.
 
 ### Multi-instance detection and persistence

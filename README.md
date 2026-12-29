@@ -2,7 +2,7 @@
 
 以源码交付的后台管理框架：后端 Gin + GORM，前端 React + shadcn/ui，生产构建通过 `-tags embedweb` 打成单一二进制。框架区与用户区分目录，业务项目用 `nexadmin new` 派生，之后可用 `nexadmin upgrade` 跟随框架升级。
 
-![NexAdmin 工作台预览（浅色）](plugins/website/static/market/dashboard-light.jpg)
+![NexAdmin 工作台预览（浅色）](docs/assets/dashboard-light.jpg)
 
 > **先说边界**：这是框架母版，不是可以直接改业务代码的成品项目。业务开发请从派生项目开始。
 
@@ -19,20 +19,20 @@
 
 ### 租户、权限与安全
 
-- 共享库 + `tenant_id`；用户数 / 角色数 / 存储额度与到期强制；租户管理员可维护企业资料与品牌。
+- 单租户开箱即用；需要多租户时安装免费 `tenant` 插件，即获得共享库 + `tenant_id` 隔离、用户数 / 角色数 / 存储额度与到期强制、套餐与租户自助资料。
 - RBAC、五档数据范围（`all` / `deptAndChild` / `dept` / `self` / `custom`）；非超管分配角色执行三道校验。
-- 登录支持账号密码（失败验证码与锁定）、短信、企业微信 / 钉钉 / 飞书 / Google / GitHub / 通用 OIDC；内置 OIDC Provider（`modules/sso`）。
+- 登录支持账号密码（失败验证码与锁定）、短信、企业微信 / 钉钉 / 飞书 / Google / GitHub / 通用 OIDC；OIDC Provider 由可选免费插件 `sso` 提供。
 
 ### 开放平台与集成
 
 - PAT、应用签名调用、事件目录、Webhook、MCP 工具目录与运行时 OpenAPI 文档。
 - 站内 / 邮件 / 短信 / 群机器人通知；AI 网关提供自然语言筛选、翻译等能力。
-- 本地或 S3 兼容存储、tus 断点续传、异步导出中心、数据库备份页面与命令行恢复。
+- 本地或 S3 兼容存储、tus 断点续传、异步导出中心、数据库备份页面（`backup` 插件）与命令行恢复。
 
 ### 运维与扩展
 
 - MySQL / MariaDB / PostgreSQL 三套迁移；memory 或 Redis / Valkey 缓存。
-- 服务 / 缓存 / 接口 / 健康检查 / 前端错误上报，`/metrics` 输出 Prometheus 文本。
+- 服务 / 缓存 / 接口 / 健康检查 / 前端错误上报（`monitor` 插件），`/metrics` 输出 Prometheus 文本。
 - 源码插件体系（离线签名授权与吊销清单）；CLI：`new` / `add module` / `plugin` / `i18n` / `upgrade` / `release`（`check`、`pack`）。
 
 ## 快速开始

@@ -20,7 +20,7 @@ summary: 从 edition 与骨架开始，完成真库验收、打包安装、审�
 插件是**源码包，不是二进制**：安装会把源码放入约定目录，然后重新编译。Go 不支持运行期热加载代码。
 一个插件包含后端 Go 包、前端目录和 `plugin.yaml` 清单；安装卸载不改框架代码。插件只能依赖 `core/` 与 `pkg/`，不得修改框架或导入内置模块、其他插件。
 
-基础服务免费，可选通用插件免费，业务增强收费。本文以首批免费计划中的 cron 为例。请从发行方插件市场或独立插件源码仓库取得已发布的免费安装包；框架源码交付包和默认 `nexadmin new` 不附带 cron 或付费 cron 示例。适合会写 Go（Gin + GORM）和 React 的开发者。
+基础服务免费，可选通用插件免费，业务增强收费。本文以免费插件 cron 为例。请从发行方插件市场或独立插件源码仓库取得已发布的免费安装包；框架源码交付包和默认 `nexadmin new` 不附带 cron 或付费 cron 示例。适合会写 Go（Gin + GORM）和 React 的开发者。
 
 ## 选择 edition
 
@@ -29,7 +29,7 @@ summary: 从 edition 与骨架开始，完成真库验收、打包安装、审�
 | `edition: free` | 不校验 license | 安装源码、构建并重启后可用 |
 | `edition: pro` | 买家导入平台签发的授权文件 | 授权有效且插件就绪后可用 |
 
-首批免费计划包含 `cron`、`codegen`、`imports`、`totp`、`ldap`、`maps`、`crm`，其余按 pro 规划。计划不代表所有现有包已切换 edition，也不代表 LDAP / TOTP 已编译挂载；必须核对包清单、Go 注册与运行状态。免费安装验证见[快速开始](quickstart.md)。
+母版与官方发行包不自带任何插件源码，34 个可选板块（含免费 `tenant` / `realname` 等）统一在 `config/plugin-market.yaml` 登记，按需安装后编译挂载；`nexadmin new` 默认只带 `totp` 安全基线（`--without-totp` 可关闭）。免费安装验证见[快速开始](quickstart.md)。
 
 ## 生成插件骨架
 

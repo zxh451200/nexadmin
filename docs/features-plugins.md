@@ -83,20 +83,27 @@ summary: 按任务安装、授权、启停和卸载插件，并核对 free/pro�
 
 ### 插件一览
 
+母版与发行包不含插件源码；以下清单与 `config/plugin-market.yaml` 同步。
+
 #### 免费插件
 
 | ID | 名称 | 版本 |
 | --- | --- | --- |
+| `backup` | 数据备份 | 1.0.0 |
 | `codegen` | 代码生成器 | 1.4.0 |
 | `crm` | 客户主数据 | 0.1.0 |
 | `cron` | 定时任务 | 1.0.0 |
 | `i18n-editor` | 多语言在线编辑 | 1.1.0 |
 | `imports` | 导入中心 | 0.1.0 |
 | `kb` | 知识库 | 0.1.0 |
-| `ldap` | LDAP/AD 登录 | 0.1.0 |
+| `ldap` | LDAP/AD 登录 | 0.1.1 |
 | `maps` | 地图服务 | 0.1.0 |
+| `monitor` | 运维监控 | 1.0.1 |
 | `realname` | 证件实名 | 0.1.0 |
-| `totp` | 两步验证 | 1.0.0 |
+| `sendlog` | 发送日志 | 1.0.0 |
+| `sso` | 单点登录服务 | 1.0.0 |
+| `tenant` | 租户与套餐 | 1.2.0 |
+| `totp` | 两步验证 | 0.1.0 |
 | `website` | 企业官网 | 0.6.1 |
 | `website-theme-auvex` | 官网主题 · AUVEX 数控机床 | 1.0.0 |
 | `website-theme-solaris` | 官网主题 · SOLARIS 储能系统 | 1.0.0 |

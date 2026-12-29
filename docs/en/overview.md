@@ -27,6 +27,8 @@ A tenant is a customer company's separate workspace; roles determine what you ca
 | Update website content | Website |
 | Change my profile, password or sign-in devices | Top-right avatar → Profile |
 
+> Import center, scheduled jobs, code generator, translation editor, data backup, enterprise SSO, tenants and packages, server / cache / API monitoring, delivery log and corporate website are provided by plugins installed on demand; their sidebar entries do not appear until installed. Core users, roles, departments, menus, dictionaries, settings, files, announcements, recycle bin, online users and operation / sign-in logs are built in.
+
 ## Check role boundaries first
 
 | Role | What it can do | What it does not replace |
@@ -127,7 +129,7 @@ Menus change the site-wide navigation and are platform-level configuration.
 
 **Done when:** configuration saves and the related feature works with it.
 
-There are 13 sections: site information, sign-in security, sign-in methods, LDAP, SSO, file storage, AI models, SMS, notification channels, map service, languages, parameters and cache. Most are platform-level and change one configuration shared by every tenant. Cache shows read-only runtime status.
+There are 13 sections: site information, sign-in security, sign-in methods, LDAP, SSO, file storage, AI models, SMS, notification channels, map service, languages, parameters and cache. LDAP, SSO and map service come from the optional `ldap`, `sso` and `maps` plugins and do not appear until installed; the rest are built in. Most are platform-level and change one configuration shared by every tenant. Cache shows read-only runtime status.
 
 ### Recycle bin
 
@@ -138,6 +140,8 @@ There are 13 sections: site information, sign-in security, sign-in methods, LDAP
 **Done when:** restored records work normally, or permanently deleted records no longer appear.
 
 ### Backups
+
+Provided by the optional free `backup` plugin; available once installed.
 
 1. Open System → Backups.
 2. Choose Back up now, or configure scheduled backups and retention.
@@ -192,6 +196,8 @@ The business center shows pages only from installed plugins.
 
 ### Single sign-on
 
+Enterprise identity-provider SSO comes from the optional pro `saml` plugin (install and import a licence); letting this site act as an OIDC Provider for downstream apps comes from the optional free `sso` plugin, configured under Settings → Security & sign-in → SSO.
+
 1. Open Settings → Security & sign-in → SSO.
 2. Add a corporate identity source and import or refresh metadata from Okta, Entra ID, Keycloak, ADFS or another IdP (corporate identity provider).
 3. Configure signing, encryption and role mapping, run self-tests, then enable it.
@@ -215,6 +221,8 @@ The business center shows pages only from installed plugins.
 
 ## Investigate runtime health and message delivery
 
+Operation log, sign-in log and online users are built in; server, cache and API monitoring come from the optional free `monitor` plugin, and delivery log from the optional free `sendlog` plugin.
+
 1. Open Monitoring and choose a page below that matches the symptom.
 2. Filter by time, user, endpoint or device to find the abnormal record.
 3. Export logs or force sign-out when needed, then inspect the result.
@@ -234,6 +242,8 @@ The business center shows pages only from installed plugins.
 Start with the sign-in log when investigating a compromised account. Server monitoring samples every 30 seconds and keeps data for 7 days; delivery-log recipients are masked.
 
 ## Manage tenants and quotas
+
+Tenants, packages and My tenant come from the optional free `tenant` plugin; without it the framework runs in single-tenant mode and the Tenants menu does not appear.
 
 ### Tenants
 

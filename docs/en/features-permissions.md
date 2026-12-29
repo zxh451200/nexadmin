@@ -47,10 +47,10 @@ This table is generated from source and grouped by module. Endpoints sharing a p
 | --- | --- | --- |
 | about | `about:view` | `GET /about`<br>`GET /about/licenses` |
 | ai | Login only | `GET /ai/status`<br>`POST /ai/filter`<br>`POST /ai/translate`<br>`POST /ai/write` |
-| api-monitor | `apiMonitor:list` | `GET /monitor/api`<br>`GET /monitor/api/history` |
-| cache-monitor | `cacheMonitor:list` | `GET /monitor/cache`<br>`GET /monitor/cache/history` |
-| client-error | `serverMonitor:list` | `GET /monitor/client-errors` |
-| client-error | Public | `POST /client-errors` |
+| api-monitor (monitor plugin) | `monitor:apiList` (also platform-level) | `GET /monitor/api`<br>`GET /monitor/api/history`<br>`GET /monitor/sql` |
+| cache-monitor (monitor plugin) | `monitor:cacheList` (also platform-level) | `GET /monitor/cache`<br>`GET /monitor/cache/history` |
+| client-error (monitor plugin) | `monitor:serverList` | `GET /monitor/client-errors` |
+| client-error (monitor plugin) | Public | `POST /client-errors`<br>`POST /plugins/monitor/client-errors` |
 | core | Public | `GET /auth/captcha`<br>`GET /auth/captcha/:key/audio`<br>`GET /auth/methods`<br>`GET /i18n/languages`<br>`GET /system/status`<br>`GET /healthz`<br>`GET /metrics` (loopback only without a token)<br>`POST /auth/login`<br>`POST /auth/refresh` |
 | core | Login only | `GET /auth/me`<br>`POST /auth/logout` |
 | core | `mcp:list` | `GET /mcp/tools` (returns only invokable route descriptions; original-route auth is never bypassed) |
@@ -99,16 +99,16 @@ This table is generated from source and grouped by module. Endpoints sharing a p
 | region | Login only | `GET /regions`<br>`GET /regions/tree` |
 | region | `region:sync` | `GET /regions/status`<br>`GET /regions/sync/status`<br>`GET /regions/versions`<br>`GET /regions/versions/:version` |
 | region | `region:sync` (also platform-level) | `POST /regions/preview`<br>`POST /regions/import`<br>`POST /regions/sync`<br>`POST /regions/reset`<br>`POST /regions/versions/:version/rollback` |
-| sendlog | `sendlog:delete` | `DELETE /sendlogs`<br>`POST /sendlogs/clean` |
-| sendlog | `sendlog:list` | `GET /sendlogs`<br>`GET /sendlogs/:id` |
-| server-monitor | `serverMonitor:list` | `GET /monitor/health`<br>`GET /monitor/server`<br>`GET /monitor/server/history` |
-| sso | `sso:edit` | `DELETE /sso/apps/:id`<br>`POST /sso/apps`<br>`POST /sso/apps/:id/reset-secret`<br>`POST /sso/keys/rotate`<br>`PUT /sso/apps/:id`<br>`PUT /sso/apps/:id/enabled` |
-| sso | Public (protocol endpoints, protected by client credentials or Bearer; `/oauth/token` failures are IP rate-limited) | `GET /oauth/.well-known/openid-configuration`<br>`GET /oauth/jwks`<br>`GET /oauth/logout`<br>`GET /oauth/org/depts`<br>`GET /oauth/org/users`<br>`GET /oauth/userinfo`<br>`POST /oauth/token`<br>`POST /oauth/userinfo` |
-| sso | Login only | `GET /oauth/authorize/info`<br>`GET /sso/portal`<br>`POST /oauth/authorize` |
-| sso | `sso:list` | `GET /sso/apps`<br>`GET /sso/keys` |
-| backup (also super admin) | `backup:edit` | `DELETE /backups/:id`<br>`POST /backups`<br>`PUT /backups/config` |
-| backup (also super admin) | `backup:list` | `GET /backups`<br>`GET /backups/config`<br>`GET /backups/status` |
-| backup (also super admin) | `backup:download` | `GET /backups/:id/download` |
+| sendlog (plugin) | `sendlog:delete` | `DELETE /plugins/sendlog/sendlogs`<br>`POST /plugins/sendlog/sendlogs/clean` |
+| sendlog (plugin) | `sendlog:list` | `GET /plugins/sendlog/sendlogs`<br>`GET /plugins/sendlog/sendlogs/:id` |
+| server-monitor (monitor plugin) | `monitor:serverList` (also platform-level) | `GET /monitor/health`<br>`GET /monitor/server`<br>`GET /monitor/server/history` |
+| sso (plugin) | `sso:edit` | `DELETE /plugins/sso/apps/:id`<br>`DELETE /plugins/sso/apps`<br>`POST /plugins/sso/apps`<br>`POST /plugins/sso/apps/:id/reset-secret`<br>`POST /plugins/sso/keys/rotate`<br>`PUT /plugins/sso/apps/:id`<br>`PUT /plugins/sso/apps/:id/enabled` |
+| sso (plugin) | Public (protocol endpoints, protected by client credentials or Bearer; `/oauth/token` failures are IP rate-limited) | `GET /.well-known/openid-configuration`<br>`GET /oauth/.well-known/openid-configuration`<br>`GET /oauth/jwks`<br>`GET /oauth/logout`<br>`GET /oauth/org/depts`<br>`GET /oauth/org/users`<br>`GET /oauth/userinfo`<br>`POST /oauth/token`<br>`POST /oauth/userinfo` |
+| sso (plugin) | Login only | `GET /oauth/authorize/info`<br>`GET /plugins/sso/portal`<br>`POST /oauth/authorize` |
+| sso (plugin) | `sso:list` | `GET /plugins/sso/apps`<br>`GET /plugins/sso/apps/export`<br>`GET /plugins/sso/keys` |
+| backup (plugin, also super admin) | `backup:edit` | `DELETE /plugins/backup/backups/:id`<br>`DELETE /plugins/backup/backups`<br>`POST /plugins/backup/backups`<br>`PUT /plugins/backup/backups/config` |
+| backup (plugin, also super admin) | `backup:list` | `GET /plugins/backup/backups`<br>`GET /plugins/backup/backups/config`<br>`GET /plugins/backup/backups/status` |
+| backup (plugin, also super admin) | `backup:download` | `GET /plugins/backup/backups/:id/download` |
 | config | `config:delete` (also platform-level) | `DELETE /configs`<br>`DELETE /configs/:id` |
 | config | Login only | `GET /config/upload` |
 | config | `config:list` | `GET /configs`<br>`GET /configs/:id`<br>`GET /configs/upload`<br>`GET /configs/upload-types` |
@@ -143,14 +143,16 @@ This table is generated from source and grouped by module. Endpoints sharing a p
 | role | `role:create` | `POST /roles` |
 | role | `role:update` | `PUT /roles/:id`<br>`PUT /roles/sort` |
 | role | `role:assign` | `PUT /roles/:id/menus` |
-| tenant | `tenantPkg:delete` | `DELETE /tenant-packages`<br>`DELETE /tenant-packages/:id` |
-| tenant | `tenant:delete` | `DELETE /tenants`<br>`DELETE /tenants/:id` |
-| tenant | `tenantPkg:list` | `GET /tenant-packages`<br>`GET /tenant-packages/:id` |
-| tenant | `tenant:list` | `GET /tenant-packages/options`<br>`GET /tenants`<br>`GET /tenants/:id`<br>`GET /tenants/:id/usage` |
-| tenant | `tenantPkg:create` | `POST /tenant-packages` |
-| tenant | `tenant:create` | `POST /tenants` |
-| tenant | `tenantPkg:update` | `PUT /tenant-packages/:id` |
-| tenant | `tenant:update` | `PUT /tenants/:id`<br>`PUT /tenants/:id/renew`<br>`PUT /tenants/:id/status` |
+| tenant (plugin, also super admin) | `tenant:pkgDelete` | `DELETE /plugins/tenant/tenant-packages`<br>`DELETE /plugins/tenant/tenant-packages/:id` |
+| tenant (plugin, also super admin) | `tenant:delete` | `DELETE /plugins/tenant/tenants`<br>`DELETE /plugins/tenant/tenants/:id` |
+| tenant (plugin, also super admin) | `tenant:pkgList` | `GET /plugins/tenant/tenant-packages`<br>`GET /plugins/tenant/tenant-packages/:id` |
+| tenant (plugin, also super admin) | `tenant:list` | `GET /plugins/tenant/tenant-packages/options`<br>`GET /plugins/tenant/tenant-packages/:id/tenants`<br>`GET /plugins/tenant/tenants`<br>`GET /plugins/tenant/tenants/usage`<br>`GET /plugins/tenant/tenants/:id`<br>`GET /plugins/tenant/tenants/:id/usage` |
+| tenant (plugin, also super admin) | `tenant:pkgCreate` | `POST /plugins/tenant/tenant-packages` |
+| tenant (plugin, also super admin) | `tenant:create` | `POST /plugins/tenant/tenants` |
+| tenant (plugin, also super admin) | `tenant:pkgUpdate` | `PUT /plugins/tenant/tenant-packages/:id` |
+| tenant (plugin, also super admin) | `tenant:update` | `POST /plugins/tenant/tenants/:id/admin/reset-password`<br>`PUT /plugins/tenant/tenants/:id`<br>`PUT /plugins/tenant/tenants/:id/renew`<br>`PUT /plugins/tenant/tenants/:id/status` |
+| tenant (plugin) | `tenant:selfView` | `GET /plugins/tenant/tenant-self` |
+| tenant (plugin) | `tenant:selfUpdate` | `PUT /plugins/tenant/tenant-self` |
 | user | `user:delete` | `DELETE /users`<br>`DELETE /users/:id` |
 | user | Public (third-party login: one-time state + callback whitelist; forgot password: IP / account rate limits) | `GET /auth/oauth/:provider/start`<br>`GET /auth/providers`<br>`POST /auth/forgot/reset`<br>`POST /auth/forgot/send-code`<br>`POST /auth/oauth/:provider/callback`<br>`POST /auth/oauth/bind` |
 | user | `user:list` | `GET /users`<br>`GET /users/:id` |
