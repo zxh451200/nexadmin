@@ -200,6 +200,12 @@ func (m *Manager) SetEnabled(id string, on bool) (Info, error) {
 	m.opDisabled = target
 	if e, ok := m.entries[id]; ok {
 		m.applyStatusLocked(e, l, lerr)
+		if !e.live && e.sub.Load() == nil {
+			// 启动时因停用清单未挂载的插件，运行期启用无法事后注册主引擎路由/重做迁移，
+			// 只能等重启；标记 NeedRestart，避免状态显示 active 而接口与菜单仍不可用。
+			// 反过来在真正重启前又停用它，待生效的启用就不存在了，清掉标记避免误导。
+			e.info.NeedRestart = on && e.info.Status == StatusActive
+		}
 		m.syncLifecycleLocked(e)
 		return e.info, nil
 	}

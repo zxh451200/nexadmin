@@ -22,7 +22,8 @@ type Ctl struct {
 	Exe string    // start 用哪个二进制拉起后台进程（通常是 os.Executable()）
 	Out io.Writer // 给用户看的输出
 
-	client *http.Client
+	client      *http.Client
+	waitTimeout time.Duration // 仅测试缩短等待；零值 = 默认 20 秒
 }
 
 // New 创建 Ctl。
@@ -76,16 +77,57 @@ func (c *Ctl) probe(port int) (running, initialized bool) {
 	return true, body.Data.Initialized
 }
 
-func (c *Ctl) waitUntil(timeout time.Duration, port int, wantUp bool, dead <-chan error) error {
+func (c *Ctl) waitLimit() time.Duration {
+	if c.waitTimeout > 0 {
+		return c.waitTimeout
+	}
+	return 20 * time.Second
+}
+
+// childProcess 把 cmd.Wait 的退出结果保存在 proc.err 并关闭 done，等待方可以重复查询退出状态，
+// 不会像单向通道那样被读走一次后其它分支再读就永久阻塞。
+type childProcess struct {
+	done chan struct{}
+	err  error
+}
+
+func startChild(cmd *exec.Cmd) *childProcess {
+	p := &childProcess{done: make(chan struct{})}
+	go func() {
+		p.err = cmd.Wait()
+		close(p.done)
+	}()
+	return p
+}
+
+func (p *childProcess) exited() bool {
+	select {
+	case <-p.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *childProcess) wait() error {
+	<-p.done
+	return p.err
+}
+
+func (c *Ctl) waitUntil(timeout time.Duration, port int, wantUp bool, proc *childProcess) error {
 	deadline := time.Now().Add(timeout)
+	var exited <-chan struct{}
+	if proc != nil {
+		exited = proc.done
+	}
 	for time.Now().Before(deadline) {
 		if up, _ := c.probe(port); up == wantUp {
 			return nil
 		}
 		select {
-		case err := <-dead:
+		case <-exited:
 			if wantUp {
-				return fmt.Errorf("进程已退出（%v），详见 %s", err, c.ConsoleLog())
+				return fmt.Errorf("进程已退出（%v），详见 %s", proc.err, c.ConsoleLog())
 			}
 		case <-time.After(200 * time.Millisecond):
 		}
@@ -121,11 +163,12 @@ func (c *Ctl) Start() error {
 		_ = cmd.Process.Kill()
 		return err
 	}
-	dead := make(chan error, 1)
-	go func() { dead <- cmd.Wait() }()
-	if err := c.waitUntil(20*time.Second, port, true, dead); err != nil {
-		_ = cmd.Process.Kill()
-		_ = <-dead
+	proc := startChild(cmd)
+	if err := c.waitUntil(c.waitLimit(), port, true, proc); err != nil {
+		if !proc.exited() {
+			_ = cmd.Process.Kill()
+			_ = proc.wait()
+		}
 		_ = os.Remove(c.pidPath())
 		return err
 	}
@@ -166,7 +209,7 @@ func (c *Ctl) Stop() error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("关停被拒绝（HTTP %d），pid 文件里的令牌与运行中的进程不符", resp.StatusCode)
 	}
-	if err := c.waitUntil(20*time.Second, p.Port, false, nil); err != nil {
+	if err := c.waitUntil(c.waitLimit(), p.Port, false, nil); err != nil {
 		return err
 	}
 	_ = os.Remove(c.pidPath())

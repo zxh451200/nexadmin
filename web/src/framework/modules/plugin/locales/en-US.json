@@ -46,12 +46,12 @@
     "toggle": {
       "label": "Enabled",
       "hint": "Disabling closes this plugin's APIs and menu entry right away; established connections and background jobs only stop cleanly after a restart.",
-      "needRestartOn": "Disabling it earlier stopped the background jobs, and enabling online cannot restart them: until the service restarts, this plugin's APIs and menu entry stay unavailable. Next step: restart the service.",
+      "needRestartOn": "This plugin was not mounted at startup (disabled at startup, or its background jobs have not restarted yet): enabling it online cannot restore its APIs, menu entry, or jobs. Restart the service for it to take effect.",
       "needRestartOff": "Background jobs got the cancel signal, but they only stop cleanly after a restart; enabling the plugin later needs a restart too.",
       "configDisabled": "Disabled by the disabled_plugins config, so this switch cannot turn it on. Next step: remove the id from the config and restart the service.",
       "doneOn": "{{name}} enabled: APIs and menu entry are back",
       "doneOff": "{{name}} disabled: APIs and menu entry are closed immediately",
-      "doneNeedRestart": "{{name}} is set to enabled, but its background jobs only come back after a restart"
+      "doneNeedRestart": "{{name}} is set to enabled, but its APIs, menu entry, and jobs will only come back after a restart"
     },
     "license": {
       "action": "Import license",

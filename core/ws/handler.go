@@ -74,7 +74,24 @@ func (h *Handler) identify(c *gin.Context) (*auth.Claims, error) {
 	return nil, nil
 }
 
-// Handle 处理 GET /ws 升级请求：?token=<accessToken> 鉴权 → 升级 → 注册连接 →
+// wsAuthError 把 ValidateSession 的错误映射成握手响应：
+// 令牌吊销/失效是 401，租户停用等业务错误保留（403），缓存/数据库故障是 503，
+// 不能让普通 error 落到 500，也不能把依赖故障伪装成认证失败。
+func wsAuthError(err error) error {
+	if errors.Is(err, auth.ErrInvalidToken) {
+		return response.Unauthorized("error.unauthorized")
+	}
+	var re *response.Error
+	if errors.As(err, &re) {
+		return re
+	}
+	if errors.Is(err, auth.ErrNoProvider) {
+		return response.Unavailable("auth.provider_missing")
+	}
+	return response.Unavailable("error.unavailable").Wrap(err)
+}
+
+// Handle 处理 GET /ws 升级请求：?ticket= 或 Authorization 头鉴权 → 升级 → 注册连接 →
 // 进入读写循环。读循环处理 subscribe / unsubscribe / ping；写循环消费出站队列。
 func (h *Handler) Handle(c *gin.Context) {
 	cl, err := h.identify(c)
@@ -88,7 +105,7 @@ func (h *Handler) Handle(c *gin.Context) {
 		_, err = h.auth.ValidateSession(ctx, cl)
 		cancel()
 		if err != nil {
-			response.Fail(c, err)
+			response.Fail(c, wsAuthError(err))
 			return
 		}
 	}

@@ -439,10 +439,37 @@ func (s *Service) issuePairWithStamps(ctx context.Context, u *User, previousRefr
 
 func revokedKey(jti string) string { return cache.GlobalKey("auth", "revoked", jti) }
 
-// rotatedKey 记录「这个 refresh 已被轮换、后继是谁」（value = 新 refresh 的 JTI）。
+// rotatedKey 记录「这个 refresh 已被轮换、后继是谁」。
 // refresh token 是 bearer 凭证：轮换后旧值再次出现即被盗/重放，按被盗处理——
-// 吊销后继对并拒绝，合法用户与攻击者都强制重新登录（对齐 OAuth 轮换复用检测的通行做法）。
+// 沿轮换链吊销所有后继令牌对（access + refresh）并拒绝，合法用户与攻击者都强制重新登录
+// （对齐 OAuth 轮换复用检测的通行做法）。
 func rotatedKey(jti string) string { return cache.GlobalKey("auth", "rotated", jti) }
+
+// rotatedState 是 rotatedKey 的载荷：后继 refresh 必须，后继 access 一并记下好在复用时吊销。
+// 旧版本只存了后继 refresh 的裸 JTI，decodeRotatedState 仍兼容。
+type rotatedState struct {
+	Access  string `json:"a,omitempty"`
+	Refresh string `json:"r"`
+}
+
+func encodeRotatedState(accessJTI, refreshJTI string) string {
+	raw, err := json.Marshal(rotatedState{Access: accessJTI, Refresh: refreshJTI})
+	if err != nil {
+		return refreshJTI
+	}
+	return string(raw)
+}
+
+func decodeRotatedState(raw string) (accessJTI, refreshJTI string) {
+	if strings.HasPrefix(raw, "{") {
+		var st rotatedState
+		if json.Unmarshal([]byte(raw), &st) == nil && st.Refresh != "" {
+			return st.Access, st.Refresh
+		}
+		return "", ""
+	}
+	return "", raw
+}
 
 // revokeRefreshTTL / revokeAccessTTL 是吊销键的存活期：取配置与运行时 policy 的较大值。
 // policy 可被调大（SetSessionPolicyProvider），只按配置值存吊销键会在令牌仍有效时
@@ -455,17 +482,27 @@ func (s *Service) revokeAccessTTL() time.Duration {
 	return max(s.accessTTL, s.sessionPolicy().AccessTTL)
 }
 
-func (s *Service) parse(ctx context.Context, token, kind string) (*Claims, error) {
+// parseSigned 只验签、检查令牌类型与有效期，不查吊销/单会话/安全版本。
+// 刷新轮换的复用检测必须先于吊销检查（旧 refresh 正常轮换后本来就在吊销表里）。
+func (s *Service) parseSigned(token, kind string) (*Claims, error) {
 	var cl Claims
 	t, err := jwt.ParseWithClaims(token, &cl, func(*jwt.Token) (any, error) { return s.secret, nil },
 		jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil || !t.Valid || cl.Kind != kind || cl.ID == "" {
 		return nil, ErrInvalidToken
 	}
-	if err := s.validateClaims(ctx, &cl, kind); err != nil {
+	return &cl, nil
+}
+
+func (s *Service) parse(ctx context.Context, token, kind string) (*Claims, error) {
+	cl, err := s.parseSigned(token, kind)
+	if err != nil {
 		return nil, err
 	}
-	return &cl, nil
+	if err := s.validateClaims(ctx, cl, kind); err != nil {
+		return nil, err
+	}
+	return cl, nil
 }
 
 func (s *Service) validateClaims(ctx context.Context, cl *Claims, kind string) error {
@@ -539,7 +576,8 @@ func (s *Service) ReissueSession(ctx context.Context, cl *Claims) (*User, Pair, 
 	return u, pair, err
 }
 
-// ValidateSession 复核长连接的身份、用户状态与租户状态；WS 票据没有 JTI，但同样校验安全版本。
+// ValidateSession 复核长连接的身份、用户状态与租户状态；WS 票据带着兑换时的 access JTI，
+// 与普通令牌一样校验吊销、单会话租约、安全版本与外部会话状态。
 func (s *Service) ValidateSession(ctx context.Context, cl *Claims) (*User, error) {
 	if cl == nil {
 		return nil, ErrInvalidToken
@@ -605,20 +643,42 @@ func (s *Service) Decorate(ctx context.Context, u *User) {
 	}
 }
 
+// revokeRotatedChain 沿轮换链吊销全部后继令牌对（refresh + access）。
+// 旧 refresh 正常轮换后已被吊销，所以复用检测不能再走「先查吊销」的常规解析。
+func (s *Service) revokeRotatedChain(ctx context.Context, refreshJTI, raw string) {
+	_ = s.revoke(ctx, refreshJTI, s.revokeRefreshTTL())
+	for i := 0; raw != "" && i < 64; i++ {
+		access, next := decodeRotatedState(raw)
+		_ = s.revoke(ctx, access, s.revokeAccessTTL())
+		_ = s.revoke(ctx, next, s.revokeRefreshTTL())
+		if next == "" {
+			return
+		}
+		var err error
+		if raw, err = s.cache.Get(ctx, rotatedKey(next)); err != nil || raw == "" {
+			return
+		}
+	}
+}
+
 // Refresh 用 refresh token 换一对新令牌（旧 refresh 立即作废，并留下轮换标记）。
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (Pair, error) {
-	cl, err := s.parse(ctx, refreshToken, kindRefresh)
+	cl, err := s.parseSigned(refreshToken, kindRefresh)
 	if err != nil {
 		return Pair{}, err
 	}
-	// 轮换复用检测：这个 refresh 之前已经轮换过（标记里存着后继 JTI）——本次使用是被盗
-	// 或重放，把后继对一并吊销并拒绝。非 singleSession 模式没有租约保护，全靠这道闸。
+	// 轮换复用检测：这个 refresh 之前已经轮换过（标记里存着后继令牌对）——本次使用是被盗
+	// 或重放，沿轮换链把后继对一并吊销并拒绝。必须先于吊销检查：正常轮换后旧 refresh
+	// 本来就在吊销表里，若先走 validateClaims 就永远走不到这里。非 singleSession 模式
+	// 没有租约保护，全靠这道闸。
 	if s.cache != nil {
-		if succ, gerr := s.cache.Get(ctx, rotatedKey(cl.ID)); gerr == nil && succ != "" {
-			_ = s.revoke(ctx, succ, s.revokeRefreshTTL())
-			_ = s.revoke(ctx, cl.ID, s.revokeRefreshTTL())
+		if raw, gerr := s.cache.Get(ctx, rotatedKey(cl.ID)); gerr == nil && raw != "" {
+			s.revokeRotatedChain(ctx, cl.ID, raw)
 			return Pair{}, ErrInvalidToken
 		}
+	}
+	if err := s.validateClaims(ctx, cl, kindRefresh); err != nil {
+		return Pair{}, err
 	}
 	u, err := s.Profile(ctx, cl)
 	if err != nil {
@@ -642,10 +702,12 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Pair, error
 	if err != nil {
 		return Pair{}, err
 	}
-	// 记录轮换链：旧 refresh JTI → 新 refresh JTI，标记活到旧令牌自然过期为止。
+	// 记录轮换链：旧 refresh JTI → 后继 access/refresh JTI，标记活到旧令牌自然过期为止。
 	if s.cache != nil {
-		if ncl, perr := s.parse(ctx, pair.RefreshToken, kindRefresh); perr == nil {
-			_ = s.cache.Set(ctx, rotatedKey(cl.ID), ncl.ID, time.Until(cl.ExpiresAt.Time))
+		if nal, aerr := s.parseSigned(pair.AccessToken, kindAccess); aerr == nil {
+			if nrl, rerr := s.parseSigned(pair.RefreshToken, kindRefresh); rerr == nil {
+				_ = s.cache.Set(ctx, rotatedKey(cl.ID), encodeRotatedState(nal.ID, nrl.ID), time.Until(cl.ExpiresAt.Time))
+			}
 		}
 	}
 	// 轮换后的令牌继续挂同一个会话归属，外部 IdP 发起的登出才能吊销到它。

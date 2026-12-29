@@ -42,10 +42,29 @@ func skipTenant(db *gorm.DB) *gorm.DB {
 }
 
 // HasAdmin 判断库里是否已有超级管理员（用于判断系统是否已初始化）。
+// 先确认表存在再查询：刚清库/恢复出厂后 sys_user 还没建，直接 Count 会让 GORM
+// 对“表不存在”记一条 1146 错误日志，误导启动排障。
 func (*module) HasAdmin(db *gorm.DB) (bool, error) {
+	q := skipTenant(db)
+	tables, err := q.Migrator().GetTables()
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for _, name := range tables {
+		if name == (User{}).TableName() {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return false, nil
+	}
 	var n int64
-	err := skipTenant(db).Model(&User{}).Where("is_super = ?", true).Count(&n).Error
-	return n > 0, err
+	if err := q.Model(&User{}).Where("is_super = ?", true).Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 // CreateAdmin 创建向导里填写的超级管理员，并挂上内置“超级管理员”角色。可重复执行：

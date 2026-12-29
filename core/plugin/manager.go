@@ -360,6 +360,7 @@ func (m *Manager) applyStatusLocked(e *entry, l *License, lerr error) {
 	switch e.p.Edition {
 	case Free:
 		e.info.Status = StatusActive
+		e.info.Reason, e.info.ReasonKey, e.info.ReasonArgs = "", "", nil
 		m.syncLifecycleLocked(e)
 	case Pro:
 		m.applyLic(e, l, lerr) // 内部已 syncLifecycleLocked

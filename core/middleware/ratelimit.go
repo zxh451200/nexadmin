@@ -90,7 +90,11 @@ func (l *Limiter) key(k string) string { return cache.GlobalKey("rl", l.scope, k
 func (l *Limiter) degraded(err error) {
 	now := time.Now().Unix()
 	if last := l.warned.Load(); now-last >= 30 && l.warned.CompareAndSwap(last, now) {
-		l.log.Warn("ratelimit: cache unavailable, failing open", zap.String("scope", l.scope), zap.Error(err))
+		msg := "ratelimit: cache unavailable, failing open"
+		if l.failClosed {
+			msg = "ratelimit: cache unavailable, failing closed"
+		}
+		l.log.Warn(msg, zap.String("scope", l.scope), zap.Bool("failClosed", l.failClosed), zap.Error(err))
 	}
 }
 
