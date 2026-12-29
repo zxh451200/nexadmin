@@ -13,7 +13,7 @@ const modules = import.meta.glob<{ routes?: ModuleRoute[] }>(
 /** 构建期合并全部贡献，插件冲突在这里暴露；运行时再按授权状态重新发现。 */
 export const allRoutes: ModuleRoute[] = mergeRoutes(modules)
 
-/** null = 插件状态未知，保留贡献；undefined = 尚未问到，先过滤插件贡献。 */
+/** null/undefined = 插件状态未知（未问到或问不到），保留贡献；数组 = 已确认的启用插件。 */
 export function discoverRoutes(active: ActivePluginIds = null): ModuleRoute[] {
   return mergeRoutes(modules, active)
 }
@@ -31,7 +31,7 @@ export function filterRoutes(perms: string[], routes: ModuleRoute[] = allRoutes)
 /** 对调用方显式传入的已合并路由保留一道插件可用性检查；默认路由已在合并前过滤。 */
 function routeIsActive(route: ModuleRoute, active: ActivePluginIds): boolean {
   const plugin = route.requiresPlugin ?? route.plugin
-  return !plugin || active === null || (active ?? []).includes(plugin)
+  return !plugin || active == null || active.includes(plugin)
 }
 
 /** 生成菜单树：分组（按 groups 顺序）→ 菜单项（按 order）；top 路由单独一级展示，空分组不出现 */
@@ -91,7 +91,7 @@ export function buildMenuFromServer(
 ): MenuNode[] {
   const byPath = new Map((routes ?? discoverRoutes(active)).map((r) => [r.path, r]))
   const externalMenuIsActive = (m: ServerMenu) =>
-    !m.plugin || active === null || (active ?? []).includes(m.plugin)
+    !m.plugin || active == null || active.includes(m.plugin)
   const visible = (m: ServerMenu) => m.type !== 'button' && !m.hidden && m.status !== '0' && checkPerm(perms, m.perm)
   const leaf = (m: ServerMenu): MenuNode | null => {
     const p = (m.path ?? '').replace(/^\/+/, '')

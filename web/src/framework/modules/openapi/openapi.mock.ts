@@ -165,8 +165,6 @@ const ROUTE_ROWS: RouteRow[] = [
   ['GET', '/openapi/audits', 'openapi', 'openapi:list', 'l'],
   ['GET', '/openapi/events', 'openapi', 'openapi:list', 'l'],
   ['GET', '/openapi.json', 'openapi', 'openapi:list', 'l'],
-  ['GET', '/admin/tenants', 'tenant', '', 's'],
-  ['POST', '/admin/tenants', 'tenant', '', 's'],
 ]
 
 const startsWith = (p: string, prefix: string) => p === prefix || p.startsWith(`${prefix}/`)

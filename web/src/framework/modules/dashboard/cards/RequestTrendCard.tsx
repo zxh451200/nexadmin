@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react'
 import { Can } from '@/framework/auth/Can'
 import { ChartCard, type ChartCardRange } from '@/framework/components/ChartCard'
 import { Skeleton } from '@/framework/ui/skeleton'
+import { useActivePlugins } from '@/framework/modules/plugin/active'
 import { useDashboardStats, type TrendDays } from '../api'
 import { TrendArea } from './TrendArea'
 
@@ -15,6 +16,9 @@ export default function RequestTrendCard() {
   const { t, i18n } = useTranslation()
   const [days, setDays] = useState<TrendDays>(30)
   const { data } = useDashboardStats(days)
+  const { data: activePlugins } = useActivePlugins()
+  // 接口监控页已插件化：monitor 未启用（或未确认启用）时不显示跳转入口，避免超管点进不存在的路由
+  const monitorEnabled = activePlugins == null || activePlugins.includes('monitor')
   const fmt = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   const ranges: ChartCardRange[] = DAYS.map((d, i) => ({ value: String(d), label: t(`dashboard.trendRange.${RANGE_KEYS[i]}`) }))
   const totalRequests = data ? data.requestTrend.reduce((s, p) => s + p.requests, 0) : 0
@@ -27,15 +31,17 @@ export default function RequestTrendCard() {
       onRangeChange={(v) => setDays(Number(v) as TrendDays)}
       // 接口监控是平台级页面（monitor:apiList），入口与报表页同一权限口径
       actions={
-        <Can perm="monitor:apiList">
-          <Link
-            to="/monitor/api"
-            className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {t('dashboard.viewReport')}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </Can>
+        monitorEnabled && (
+          <Can perm="monitor:apiList">
+            <Link
+              to="/monitor/api"
+              className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {t('dashboard.viewReport')}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Can>
+        )
       }
       summary={
         data

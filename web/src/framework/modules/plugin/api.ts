@@ -37,8 +37,8 @@ export interface PluginInfo {
 
 const KEY = ['plugins', 'list'] as const
 
-export function usePlugins() {
-  return useQuery({ queryKey: KEY, queryFn: () => api.get<PluginInfo[]>('/plugins') })
+export function usePlugins(enabled = true) {
+  return useQuery({ queryKey: KEY, queryFn: () => api.get<PluginInfo[]>('/plugins'), enabled })
 }
 
 export function useImportLicense() {
@@ -125,8 +125,8 @@ export interface MarketJob {
 
 export const MARKET_KEY = ['plugins', 'market'] as const
 
-export function useMarket() {
-  return useQuery({ queryKey: MARKET_KEY, queryFn: () => api.get<MarketEntry[]>('/plugins/market') })
+export function useMarket(enabled = true) {
+  return useQuery({ queryKey: MARKET_KEY, queryFn: () => api.get<MarketEntry[]>('/plugins/market'), enabled })
 }
 
 /** 轮询任务进度；running/restarting 时每 1.5s 拉一次。404（自重启后任务消失）不重试，由调用方按重启分支处理。 */
@@ -162,8 +162,8 @@ export interface PluginUpdateStatus {
   baselineKnown: boolean
 }
 
-export function useMarketEnvironment() {
-  return useQuery({ queryKey: ['plugins', 'environment'], queryFn: () => api.get<MarketEnvironment>('/plugins/market/environment') })
+export function useMarketEnvironment(enabled = true) {
+  return useQuery({ queryKey: ['plugins', 'environment'], queryFn: () => api.get<MarketEnvironment>('/plugins/market/environment'), enabled })
 }
 
 export function useCheckPluginUpdates() {

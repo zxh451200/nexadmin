@@ -90,8 +90,8 @@ export function useActiveJobCount(refetchInterval: number | false | ((q: Query<n
   })
 }
 
-export function fetchJob(id: string, silent = false) {
-  return api.get<Job>(`/jobs/${id}`, undefined, { silent })
+export function fetchJob(id: string, silent = false, signal?: AbortSignal) {
+  return api.get<Job>(`/jobs/${id}`, undefined, { silent, signal })
 }
 
 function useInvalidate() {

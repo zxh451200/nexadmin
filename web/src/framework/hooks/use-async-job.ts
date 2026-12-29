@@ -4,9 +4,18 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { downloadJobFile, fetchJob, jobKeys, type Job } from '@/framework/modules/exportcenter/api'
+import { ApiError } from '@/framework/request/http'
 
 const POLL_MS = 2000
+const MAX_BACKOFF_MS = 30_000
 const CENTER_PATH = '/jobs'
+
+/** 任务不存在 / 无权访问才停止追踪；网络错误、超时、5xx 属于临时故障，保留并退避重试。 */
+function jobGone(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false
+  const status = err.status ?? err.code
+  return status === 404 || status === 403 || status === 400
+}
 
 /**
  * 异步任务通用流程：创建 → 轮询 → 完成提示。
@@ -47,26 +56,48 @@ export function useAsyncJob() {
   useEffect(() => {
     if (ids.length === 0) return
     let stopped = false
+    let timer: number | undefined
+    let delay = POLL_MS
+    let controller: AbortController | null = null
+
+    // 上一轮完成后再排下一轮：请求慢于 2s 时不会重叠重入；卸载/依赖变化时 abort 在途请求并停表。
+    const schedule = () => {
+      if (stopped) return
+      timer = window.setTimeout(() => void tick(), delay)
+    }
     const tick = async () => {
-      if (document.hidden) return
+      if (stopped) return
+      if (document.hidden) {
+        schedule()
+        return
+      }
+      controller = new AbortController()
+      const results = await Promise.allSettled(ids.map((id) => fetchJob(id, true, controller!.signal)))
+      if (stopped) return
       const gone: string[] = []
-      for (const id of ids) {
-        try {
-          const job = await fetchJob(id, true)
+      let transientError = false
+      results.forEach((result, i) => {
+        const id = ids[i]
+        if (result.status === 'fulfilled') {
+          const job = result.value
           if (job.status !== 'queued' && job.status !== 'running') {
             gone.push(id)
-            if (!stopped) finish(job)
+            finish(job)
           }
-        } catch {
-          gone.push(id) // 任务不存在（已被删除）或无权访问：不再跟踪
+          return
         }
-      }
-      if (!stopped && gone.length) setIds((cur) => cur.filter((x) => !gone.includes(x)))
+        if (jobGone(result.reason)) gone.push(id)
+        else transientError = true
+      })
+      if (gone.length) setIds((cur) => cur.filter((x) => !gone.includes(x)))
+      delay = transientError ? Math.min(delay * 2, MAX_BACKOFF_MS) : POLL_MS
+      schedule()
     }
-    const timer = setInterval(() => void tick(), POLL_MS)
+    schedule()
     return () => {
       stopped = true
-      clearInterval(timer)
+      if (timer) window.clearTimeout(timer)
+      controller?.abort()
     }
   }, [ids, finish])
 

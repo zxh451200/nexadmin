@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, List, MoreHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -94,6 +94,7 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
   const navigate = useNavigate()
   const { tabs, open, close } = useTabs()
   const listRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>())
   const [overflow, setOverflow] = useState({ any: false, start: false, end: false })
   const [menuPath, setMenuPath] = useState<string | null>(null)
   const current = resolveTab(menu, pathname)
@@ -168,6 +169,26 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
     if (path === current.path) navigate(next)
   }
 
+  // tabs 键盘模型：roving tabindex（只有当前标签在 Tab 顺序里）+ 方向键 / Home / End 切换，RTL 下左右反向
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, path: string) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
+    const idx = tabs.findIndex((x) => x.path === path)
+    if (idx < 0) return
+    let next = idx
+    if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = tabs.length - 1
+    else {
+      const rtl = getComputedStyle(e.currentTarget).direction === 'rtl'
+      const dir = (e.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1)
+      next = (idx + dir + tabs.length) % tabs.length
+    }
+    const target = tabs[next]
+    if (!target) return
+    e.preventDefault()
+    navigate(target.path)
+    tabRefs.current.get(target.path)?.focus()
+  }
+
   const titleOf = (tab: TabItem) => {
     // 菜单标题在更新（如改名）后以菜单为准，否则用存储的 key；key 不存在时 t 会原样返回
     const fresh = findMenuTrail(menu, tab.path)[1]
@@ -230,6 +251,12 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
                       role="tab"
                       aria-selected={active}
                       aria-current={active ? 'page' : undefined}
+                      tabIndex={active ? 0 : -1}
+                      ref={(el) => {
+                        if (el) tabRefs.current.set(tab.path, el)
+                        else tabRefs.current.delete(tab.path)
+                      }}
+                      onKeyDown={(e) => onTabKeyDown(e, tab.path)}
                       onClick={() => navigate(tab.path)}
                       className="max-w-40 truncate rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -267,7 +294,7 @@ export function TabsBar({ menu, onRefresh }: TabsBarProps) {
                     )}
                     {pinned && (
                       <DropdownMenuTrigger asChild>
-                        <button type="button" data-tab-more="" tabIndex={-1} aria-hidden="true" className="sr-only" />
+                        <button type="button" data-tab-more="" aria-label={t('tabs.more')} className="sr-only" />
                       </DropdownMenuTrigger>
                     )}
                   </div>

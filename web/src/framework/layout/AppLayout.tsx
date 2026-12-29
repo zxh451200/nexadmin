@@ -183,7 +183,7 @@ export function AppLayout() {
       while (next.size > MAX_CACHED_PAGES) next.delete(next.keys().next().value as string)
       return next
     })
-  }, [activeKey, location.pathname, tabs, isMobile]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeKey, location.pathname, location.search, location.hash, tabs, isMobile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 切换标签后恢复该页的滚动位置
   useLayoutEffect(() => {

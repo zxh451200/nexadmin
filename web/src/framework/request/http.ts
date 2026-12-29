@@ -95,22 +95,47 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 let refreshing: Promise<string> | null = null
 
+/** 只有服务端明确拒绝 refresh 凭证时才拆会话：401 失效、400 非法参数、403 刷新被登录策略拒绝。
+ *  网络错误、超时、429、5xx 属于临时故障，必须保留登录态，交给上层提示重试。 */
+function refreshRejected(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false
+  if (err.status === 401 || err.code === 401) return true
+  if (err.status === 400 || err.code === 400) return true
+  return err.status === 403 && err.reason === 'auth.login_denied'
+}
+
+const REFRESH_LOCK = 'nex-auth-refresh'
+
+/** 多标签页共用一把锁：同一时刻只让一个标签页拿旧 refresh 换新令牌对，
+ *  否则并发轮换会让后到的旧 refresh 命中后端复用检测，把整条会话链吊销。 */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request(REFRESH_LOCK, () => fn()) as Promise<T>
+  }
+  return fn()
+}
+
 function doRefresh(): Promise<string> {
   if (!refreshing) {
-    const refreshToken = tokenStore.refresh
-    refreshing = http
-      .post<{ accessToken: string; refreshToken?: string }>(
+    const usedRefresh = tokenStore.refresh
+    const task = withRefreshLock(async () => {
+      // 等锁期间别的标签页可能已经完成轮换（或已登出）：storage 里 refresh 变了就复用新 access，
+      // 不再拿旧 refresh 重复提交触发复用吊销。
+      const currentRefresh = tokenStore.refresh
+      const currentAccess = tokenStore.access
+      if (currentRefresh && currentRefresh !== usedRefresh && currentAccess) return currentAccess
+      if (!currentRefresh) throw new ApiError(401, i18n.t('error.unauthorized'))
+      const res = await http.post<{ accessToken: string; refreshToken?: string }>(
         '/auth/refresh',
-        { refreshToken },
+        { refreshToken: currentRefresh },
         { silent: true, _retry: true },
       )
-      .then((res) => {
-        tokenStore.set(res.data.accessToken, res.data.refreshToken)
-        return res.data.accessToken
-      })
-      .finally(() => {
-        refreshing = null
-      })
+      tokenStore.set(res.data.accessToken, res.data.refreshToken)
+      return res.data.accessToken
+    })
+    refreshing = task.finally(() => {
+      refreshing = null
+    })
   }
   return refreshing
 }
@@ -134,8 +159,10 @@ async function handleUnauthorized(config: AxiosRequestConfig | undefined, err: A
       const retry: AxiosRequestConfig = { ...config, _retry: true }
       retry.headers = { ...(config.headers as Record<string, unknown>), Authorization: `Bearer ${access}` } as never
       return http.request(retry)
-    } catch {
-      // 落到下面清理登录态
+    } catch (refreshErr) {
+      // 临时故障（断网/超时/5xx/429）不拆会话，把错误交给调用方重试；
+      // 只有服务端明确拒绝 refresh 凭证时才落到下面清理登录态。
+      if (!refreshRejected(refreshErr)) throw refreshErr
     }
   }
   // 只在「确实有会话可拆」时拆：unauthorizedHandler 会连带 queryClient.clear()（换账号必须清缓存）。

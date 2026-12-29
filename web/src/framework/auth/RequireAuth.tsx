@@ -6,10 +6,12 @@ import { ApiError } from '@/framework/request/http'
 import { Button } from '@/framework/ui/button'
 import { useAuth } from './useAuth'
 
-/** 只有服务端明确否认凭证时才清会话；网络抖动/5xx 不能让用户丢掉登录态。 */
+/** 只有服务端明确否认凭证时才清会话；网络抖动/5xx 不能让用户丢掉登录态。
+ *  403 属于权限/租户/代理拒绝（租户过期由 http 层按 reason 统一清理会话），不在这里拆会话。 */
 function isUnauthorized(err: unknown) {
-  // 真实响应看 HTTP 状态；mock 适配器只带业务码，回落看 code。
-  return err instanceof ApiError && [401, 403].includes(err.status ?? err.code)
+  if (!(err instanceof ApiError)) return false
+  // 真实响应看 HTTP 状态；mock 适配器只带业务码，无状态时回落看 code。
+  return err.status === 401 || (err.status === undefined && err.code === 401)
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {

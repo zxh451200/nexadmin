@@ -213,22 +213,26 @@ function isNewer(catalog?: string, installed?: string): boolean {
   return false
 }
 
-export default function MarketTab({ focus = '' }: { focus?: string }) {
+export default function MarketTab({ focus = '', active = true }: { focus?: string; active?: boolean }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const { has } = usePermission()
   const canInstall = has('plugin:install')
   const canLicense = has('plugin:license')
-  const { data = [], isLoading, isError, refetch } = useMarket()
+  const { data = [], isLoading, isError, refetch } = useMarket(active)
   const install = useInstallPlugin()
   const batch = useInstallPluginBatch()
   const checkUpdates = useCheckPluginUpdates()
-  const environment = useMarketEnvironment()
+  const environment = useMarketEnvironment(active)
   const remove = useRemovePlugin()
   const rebuild = useRebuildServer()
   const [jobId, setJobId] = useState<string | null>(null)
   const [jobEdition, setJobEdition] = useState<PluginEdition | null>(null)
   const [keyword, setKeyword] = useState(focus)
+  // 已挂载时再次从深链进入：同步搜索词到新插件
+  useEffect(() => {
+    if (focus) setKeyword(focus)
+  }, [focus])
   const [category, setCategory] = useState('')
   const [edition, setEdition] = useState('')
   const [installTarget, setInstallTarget] = useState<MarketEntry | null>(null)

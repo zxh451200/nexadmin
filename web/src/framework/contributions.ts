@@ -1,7 +1,7 @@
 /** 前端贡献的统一来源与合并规则。路由、工作台卡片和设置分区都不得各自推断优先级。 */
 export type ContributionOwner = 'framework' | 'plugin' | 'pages'
 
-/** null = 后端问不到，保留插件贡献；undefined = 尚未问到，暂时过滤插件贡献。 */
+/** null/undefined = 尚未问到或问不到（未知），保留插件贡献交给守卫层处理；数组 = 已确认的启用插件。 */
 export type ActivePluginIds = readonly string[] | null | undefined
 
 export interface ContributionSource {
@@ -76,8 +76,8 @@ export function discoverContributions<T, M>(
 }
 
 export function contributionIsActive(contribution: DiscoveredContribution<unknown>, active: ActivePluginIds): boolean {
-  if (!contribution.requiresPlugin || active === null) return true
-  return (active ?? []).includes(contribution.requiresPlugin)
+  if (!contribution.requiresPlugin || active == null) return true
+  return active.includes(contribution.requiresPlugin)
 }
 
 /**
@@ -93,7 +93,7 @@ export function mergeContributions<T>(
   active: ActivePluginIds = null,
 ): ContributionMergeResult<T> {
   const entries = contributions
-    .filter((entry) => active === null || contributionIsActive(entry, active))
+    .filter((entry) => active == null || contributionIsActive(entry, active))
     .sort((a, b) => a.priority - b.priority || a.file.localeCompare(b.file) || a.index - b.index)
   const byKey = new Map<string, ResolvedContribution<T>>()
   const conflicts: ContributionConflict<T>[] = []

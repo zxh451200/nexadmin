@@ -1,5 +1,5 @@
 import { Suspense, lazy, useMemo } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom'
 import { RequireAuth } from '@/framework/auth/RequireAuth'
 import { checkPerm } from '@/framework/auth/usePermission'
 import { useAuth } from '@/framework/auth/useAuth'
@@ -9,7 +9,7 @@ import PlatformOnlyPage from '@/framework/pages/PlatformOnlyPage'
 import PluginInactivePage from '@/framework/pages/PluginInactivePage'
 import { PageLoading } from '@/framework/components/PageLoading'
 import { useActivePlugins } from '@/framework/modules/plugin/active'
-import { buildMenuTree, discoverRoutes } from './discover'
+import { allRoutes, buildMenuTree, discoverRoutes } from './discover'
 import type { ModuleRoute } from './types'
 
 // 第三方登录 / 绑定的授权回调落地页：不要求已登录（登录场景尚无令牌）
@@ -41,6 +41,24 @@ function Guarded({ route }: { route: ModuleRoute }) {
       <Component />
     </Suspense>
   )
+}
+
+/** 未启用插件的路由已在注册阶段被过滤：命中这类地址时给出明确的「插件未启用」页，而不是普通 404。 */
+function NotFoundOrInactive() {
+  const location = useLocation()
+  const active = useActivePlugins()
+  if (!active.isPending && active.data) {
+    const hit = allRoutes.some((r) => {
+      const plugin = r.requiresPlugin ?? r.plugin
+      return (
+        plugin &&
+        !active.data!.includes(plugin) &&
+        matchPath({ path: `/${r.path}`, end: true }, location.pathname) != null
+      )
+    })
+    if (hit) return <PluginInactivePage />
+  }
+  return <NotFoundPage />
 }
 
 function HomeRedirect() {
@@ -115,7 +133,7 @@ export function AppRoutes() {
             <Route key={r.path} path={r.path} element={<Guarded route={r} />} />
           ))}
         <Route path="403" element={<ForbiddenPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+        <Route path="*" element={<NotFoundOrInactive />} />
       </Route>
     </Routes>
   )

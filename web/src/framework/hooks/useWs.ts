@@ -35,10 +35,18 @@ function setStatus(s: WsStatus) {
 }
 
 let connectInFlight = false
+// 每次 teardown 递增：在途换票返回后据此判断连接是否已被拆掉，避免用旧票据建连或覆盖新连接状态。
+let connectGeneration = 0
+let ticketAbort: AbortController | null = null
 
 // teardown 彻底拆掉连接与所有定时器：登出、最后订阅者卸载都走它，
 // 否则会留下无人使用的连接 + 永久 ping 心跳 + 在途重连定时器（僵尸连接）。
 function teardown() {
+  connectGeneration++
+  if (ticketAbort) {
+    ticketAbort.abort()
+    ticketAbort = null
+  }
   if (reconnectTimer) {
     window.clearTimeout(reconnectTimer)
     reconnectTimer = null
@@ -67,17 +75,26 @@ async function connect() {
     return
   }
   connectInFlight = true
+  const generation = connectGeneration
   setStatus('connecting')
+  const abort = new AbortController()
+  ticketAbort = abort
   let ticket = ''
   try {
-    ticket = (await api.post<{ ticket: string }>('/ws/ticket', undefined, { silent: true })).ticket
+    ticket = (await api.post<{ ticket: string }>('/ws/ticket', undefined, { silent: true, signal: abort.signal })).ticket
   } catch {
+    // 换票期间已登出/卸载/重连：放弃本次建连，不要改动新连接的 connectInFlight 状态。
+    if (generation !== connectGeneration) return
     // 换票失败多半是登录态失效；http 层会统一清会话并跳登录，这里只按退避重试。
     connectInFlight = false
     setStatus('error')
     scheduleReconnect()
     return
+  } finally {
+    if (ticketAbort === abort) ticketAbort = null
   }
+  // 等票期间连接已被拆掉：旧票据作废，直接放弃。
+  if (generation !== connectGeneration) return
   connectInFlight = false
   if (wsInstance && (wsInstance.readyState === WebSocket.OPEN || wsInstance.readyState === WebSocket.CONNECTING)) {
     return

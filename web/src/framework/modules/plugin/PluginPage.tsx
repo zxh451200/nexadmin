@@ -141,10 +141,10 @@ function PluginCard({
   )
 }
 
-function InstalledTab({ onLicense, onGoMarket }: { onLicense: (p: PluginInfo) => void; onGoMarket: () => void }) {
+function InstalledTab({ active, onLicense, onGoMarket }: { active: boolean; onLicense: (p: PluginInfo) => void; onGoMarket: () => void }) {
   const { t } = useTranslation()
   const { has } = usePermission()
-  const { data = [], isLoading } = usePlugins()
+  const { data = [], isLoading } = usePlugins(active)
   const canLicense = has('plugin:license')
   const [keyword, setKeyword] = useState('')
   const [category, setCategory] = useState('')
@@ -297,7 +297,13 @@ function PlatformPluginPage() {
   const [target, setTarget] = useState<PluginInfo | null>(null)
   // 官网插件市场的“一键安装”深链：/system/plugin?tab=market&plugin=<id>
   const initialTab = params.get('tab') === 'market' ? 'market' : 'installed'
-  const [focus] = useState(() => params.get('plugin') ?? '')
+  const pluginParam = params.get('plugin') ?? ''
+  const [focus, setFocus] = useState(pluginParam)
+
+  // 页面已挂载时再次从深链进入（如官网“一键安装”）也要把搜索词同步到新插件
+  useEffect(() => {
+    if (pluginParam) setFocus(pluginParam)
+  }, [pluginParam])
 
   // 深链只消费一次：清掉 URL 参数，避免刷新/切回标签时再次套用筛选。
   useEffect(() => {
@@ -320,11 +326,12 @@ function PlatformPluginPage() {
           <TabsTrigger value="installed">{t('pluginMgr.tab.installed')}</TabsTrigger>
           <TabsTrigger value="market">{t('pluginMgr.tab.market')}</TabsTrigger>
         </TabsList>
+        {/* forceMount 保留两个 Tab 的本地状态（筛选词等），但隐藏 Tab 的查询按激活态门控，不再同时发请求 */}
         <TabsContent value="installed" className="mt-4 data-[state=inactive]:hidden" forceMount>
-          <InstalledTab onLicense={setTarget} onGoMarket={() => setParams({ tab: 'market' })} />
+          <InstalledTab active={initialTab === 'installed'} onLicense={setTarget} onGoMarket={() => setParams({ tab: 'market' })} />
         </TabsContent>
         <TabsContent value="market" className="mt-4 data-[state=inactive]:hidden" forceMount>
-          <MarketTab focus={focus} />
+          <MarketTab focus={focus} active={initialTab === 'market'} />
         </TabsContent>
       </Tabs>
 
