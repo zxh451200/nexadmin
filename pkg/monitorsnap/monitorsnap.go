@@ -1,5 +1,5 @@
 // Package monitorsnap 把服务/缓存/接口监控的数值指标按固定周期落库，供历史趋势查询。
-// 三个监控模块各自采样后调用 Loop 写入 sys_monitor_snapshot（一行一组扁平指标），
+// 三个监控模块各自采样后调用 Loop 写入 plg_monitor_snapshot（一行一组扁平指标），
 // 历史查询在 Go 里降采样：三引擎的日期分桶与百分位写法不一致，SQL 只做「按 kind+时间区间取行」。
 package monitorsnap
 
@@ -43,7 +43,7 @@ const (
 	KindAPI    = "api"
 )
 
-// Snapshot 对应 sys_monitor_snapshot 的一行。
+// Snapshot 对应 plg_monitor_snapshot 的一行。
 type Snapshot struct {
 	database.PlatformModel
 	Kind    string    `gorm:"size:16;not null" json:"kind"`
@@ -51,7 +51,7 @@ type Snapshot struct {
 	Payload string    `gorm:"type:text;not null" json:"-"`
 }
 
-func (Snapshot) TableName() string { return "sys_monitor_snapshot" }
+func (Snapshot) TableName() string { return "plg_monitor_snapshot" }
 
 // Metrics 是一组可平均的扁平数值指标，键名与前端图表约定一致。
 type Metrics map[string]float64

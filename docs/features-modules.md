@@ -120,7 +120,7 @@ summary: 按任务查找后台模块、确认入口和操作限制，并速查�
 基础服务和可选通用插件免费，业务增强能力收费；是否免费以 `config/plugin-market.yaml` 与各插件 `plugin.yaml` 的 `edition` 为准。正式购买条款尚未发布，目录展示不代表报价或许可承诺。
 
 > **警告：**
-> 母版与发行包**不自带任何插件源码**，34 个可选板块（含 `tenant` 多租户、`sso` 单点登录、`monitor` 运维监控、`backup` 数据备份、`realname` 证件实名等）全部在 `config/plugin-market.yaml` 登记，按需通过 `plugin install` 安装编译。`nexadmin new` 默认只带 `totp` 安全基线（`--without-totp` 可关闭），或用 `--plugins <id>,<id>` 在派生时点名；免费 / 专业以各插件 `plugin.yaml` 为准。
+> 母版与发行包**不自带任何插件源码**，34 个可选板块（含 `tenant` 多租户、`sso` 单点登录、`monitor` 运维监控、`backup` 数据备份、`realname` 证件实名等）全部在 `config/plugin-market.yaml` 登记，按需通过 `plugin install` 安装编译。`nexadmin new` 默认不带插件；可先在模板项目中安装插件，派生时用 `--plugins <id>,<id>` 点名携带。免费 / 专业以各插件 `plugin.yaml` 为准。
 
 `plugin list` 只读磁盘，免费插件的授权列显示 `-`；运行状态以 `GET /plugins`、启动日志和实际接口为准。LDAP 配置页可填 PEM 格式 CA 证书，支持多张，供内网自签 LDAPS / StartTLS 使用；留空只信任系统根证书。
 
@@ -138,7 +138,7 @@ summary: 按任务查找后台模块、确认入口和操作限制，并速查�
 
 | 写路由 | 条数 | 代码位置 |
 | --- | --- | --- |
-| 工单共享配置：快捷回复 / SLA 与命名策略 / 分组与成员 / 自动化规则 / 自定义字段 / 插件设置 | 17 | `plugins/ticket/handler.go` |
+| 工单共享配置：快捷回复 / SLA 与命名策略 / 分组与成员 / 自动化规则 / 自定义字段 / 插件设置 | 17 | ticket 插件源码 `ticket/backend/handler.go`（安装后为 `plugins/ticket/handler.go`） |
 | 代码生成器：安装与保存配置 | 4 | `plugins/codegen/plugin.go` |
 | 参数与设置分区 | 8 | `modules/system/config/module.go` |
 | 字典类型与字典项，含两处排序 | 10 | `modules/system/dict/module.go` |

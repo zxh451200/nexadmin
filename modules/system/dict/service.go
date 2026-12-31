@@ -12,9 +12,9 @@ import (
 	"nexadmin/core"
 	"nexadmin/core/cache"
 	"nexadmin/core/response"
-	"nexadmin/modules/internal/recbin"
 	pi18n "nexadmin/pkg/i18n"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/recbin"
 )
 
 // dictLabelFields 是字典项唯一可翻译的字段。

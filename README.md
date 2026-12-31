@@ -59,7 +59,7 @@ go run ./cmd/server                        # 后端
 npm --prefix web run dev                   # 前端（默认连真后端）
 ```
 
-打开 `http://localhost:5173/admin/`。默认 `.env.development` 为 `VITE_MOCK=false` 直连真实后端与数据库；纯前端页面开发可用 `npm --prefix web run dev:mock` 开启假数据，生产构建强制关闭 mock。`nexadmin new` 默认带 `totp` 安全基线，不需要时加 `--without-totp`；其他插件按需安装。
+打开 `http://localhost:5173/admin/`。默认 `.env.development` 为 `VITE_MOCK=false` 直连真实后端与数据库；纯前端页面开发可用 `npm --prefix web run dev:mock` 开启假数据，生产构建强制关闭 mock。`nexadmin new` 默认不带插件，插件按需安装；模板项目中已有插件时可用 `--plugins` 点名或 `--with-plugins` 携带。
 
 也可以不手动分两个终端，直接一键构建并启动前后端（8080 + 5173，`Ctrl-C` 一起停）：
 
@@ -104,6 +104,6 @@ English docs: [Quickstart](docs/en/quickstart.md) · [Features](docs/en/features
 ## 许可与支持
 
 - 源码许可见 [LICENSE](LICENSE)（MIT）；插件按各自清单与授权文件交付，框架母版源码默认不附带可选插件。
-- `nexadmin new` 默认带 `totp` 安全基线，可用 `--plugins` 点名或用预设 `basic` / `standard` 带更多插件；免费 / 专业清单见 [插件与授权](docs/features-plugins.md)。
+- `nexadmin new` 默认不带插件；可先在模板项目中安装插件，派生时用 `--plugins` 点名或 `--with-plugins` 携带。免费 / 专业清单见 [插件与授权](docs/features-plugins.md)。
 - 许可与交付状态以随包提供的 LICENSE、插件清单与授权信息为准；本文不承诺未发布的价格、退款或分成条款。
 - 反馈问题请附版本、复现步骤与脱敏日志；支持渠道以取得源码的发行渠道公布信息为准。

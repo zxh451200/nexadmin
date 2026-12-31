@@ -216,8 +216,9 @@ func (s *service) stats(c *gin.Context, days int) Stats {
 		PublishAt time.Time
 	}
 	s.try("notices", func() error {
-		return s.db.WithContext(ctx).Raw("SELECT id, title, type, level, publish_at FROM sys_notice WHERE tenant_id = ? AND publish_at IS NOT NULL AND publish_at <= ? ORDER BY publish_at DESC LIMIT 4",
-			tid, time.Now().UTC()).Scan(&notices).Error
+		now := time.Now().UTC()
+		return s.db.WithContext(ctx).Raw("SELECT id, title, type, level, publish_at FROM sys_notice WHERE tenant_id = ? AND status = 'published' AND deleted_at IS NULL AND publish_at IS NOT NULL AND publish_at <= ? AND (expire_at IS NULL OR expire_at > ?) ORDER BY publish_at DESC LIMIT 4",
+			tid, now, now).Scan(&notices).Error
 	})
 	for _, n := range notices {
 		out.RecentNotices = append(out.RecentNotices, Notice{ID: n.ID.String(), Title: n.Title, Type: n.Type, Level: n.Level, PublishAt: n.PublishAt.UTC()})

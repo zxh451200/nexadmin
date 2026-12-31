@@ -9,7 +9,7 @@
 //	nexadmin plugin revoke --key <私钥> --serial <序列号> --reason <原因> [--plugin <id>] [--list 现有清单] [--out config/license-revoked.json]
 //	nexadmin upgrade --from <源码包目录或zip> [--to <版本>] [--dry-run] [--manifest .nexadmin.manifest.json] [--allow-dirty]
 //	nexadmin upgrade recover <恢复目录>   用升级失败时保留的 .nexadmin-recovery-* 目录恢复项目文件
-//	nexadmin new <名称> [--out <目录>] [--module <go模块路径>] [--plugins <id,id>|basic|standard | --with-plugins] [--without-totp] [--git]
+//	nexadmin new <名称> [--out <目录>] [--module <go模块路径>] [--plugins <id,id> | --with-plugins] [--git]
 //	nexadmin add module <名称> [--fields "title:string,status:dict(sys_status)"] [--sortable]
 //	nexadmin i18n add <locale> [--name <显示名>] [--dir ltr|rtl]
 //	nexadmin i18n check [--all]
@@ -64,8 +64,8 @@ const usage = `用法:
   nexadmin upgrade --from <源码包目录或zip> [--to <版本>] [--dry-run] [--manifest .nexadmin.manifest.json] [--allow-dirty]
   nexadmin upgrade recover <恢复目录>
                       用升级回滚失败时保留的 .nexadmin-recovery-* 目录恢复项目文件（数据库迁移不会随文件回滚）
-  nexadmin new <名称> [--out <目录,默认 ../名称>] [--module <go模块路径,默认 名称>] [--plugins <id,id>|basic|standard | --with-plugins] [--without-totp] [--git]
-                      派生新项目：默认只带 totp 安全基线；--plugins 点名要带哪几个，或写预设 basic（全部 free）/ standard（basic + 报表·审计·安全）
+  nexadmin new <名称> [--out <目录,默认 ../名称>] [--module <go模块路径,默认 名称>] [--plugins <id,id> | --with-plugins] [--git]
+                      派生新项目：默认不带插件；--plugins 点名模板中已安装的插件，或 --with-plugins 携带全部
   nexadmin add module <名称> [--fields "title:string,status:dict(sys_status),sort:int,cover:image,published_at:datetime,owner_id:ref(user)"] [--sortable]
   nexadmin i18n add <locale> [--name <显示名>] [--dir ltr|rtl] [--translate]
   nexadmin i18n check [--all] [--strict]

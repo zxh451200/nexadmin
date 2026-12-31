@@ -253,48 +253,60 @@ func translateStrings(gw *coreai.Gateway, texts []string, to string) ([]string, 
 	return out, nil
 }
 
-func translateJSON(gw *coreai.Gateway, raw []byte, to string) ([]byte, error) {
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, err
+// sortedJSONKeys 让遍历顺序确定：同一对象在收集与回填两阶段必须按同一顺序走，
+// 否则 map 迭代随机性会把译文写到别的字段上。
+func sortedJSONKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
 	}
+	sort.Strings(keys)
+	return keys
+}
+
+// collectJSONStrings 按字典序收集对象/数组中的非空字符串，跳过 _untranslated 占位。
+func collectJSONStrings(v any) []string {
 	var nodes []string
-	var walk func(any) any
-	walk = func(x any) any {
+	var walk func(any)
+	walk = func(x any) {
 		switch t := x.(type) {
 		case map[string]any:
-			for k, v := range t {
-				if k != untranslatedKey {
-					t[k] = walk(v)
+			for _, k := range sortedJSONKeys(t) {
+				if k == untranslatedKey {
+					continue
 				}
+				walk(t[k])
 			}
 		case []any:
-			for i, v := range t {
-				t[i] = walk(v)
+			for _, v := range t {
+				walk(v)
 			}
 		case string:
 			if strings.TrimSpace(t) != "" {
 				nodes = append(nodes, t)
 			}
 		}
-		return x
 	}
-	v = walk(v)
-	got, err := translateStrings(gw, nodes, to)
-	if err != nil {
-		return nil, err
-	}
+	walk(v)
+	return nodes
+}
+
+// applyJSONStrings 按与 collectJSONStrings 相同的顺序回填译文（同样跳过 _untranslated）。
+func applyJSONStrings(v any, got []string) {
 	n := 0
 	var put func(any) any
 	put = func(x any) any {
 		switch t := x.(type) {
 		case map[string]any:
-			for k, v := range t {
-				t[k] = put(v)
+			for _, k := range sortedJSONKeys(t) {
+				if k == untranslatedKey {
+					continue
+				}
+				t[k] = put(t[k])
 			}
 		case []any:
-			for i, v := range t {
-				t[i] = put(v)
+			for i := range t {
+				t[i] = put(t[i])
 			}
 		case string:
 			if strings.TrimSpace(t) != "" && n < len(got) {
@@ -305,7 +317,19 @@ func translateJSON(gw *coreai.Gateway, raw []byte, to string) ([]byte, error) {
 		}
 		return x
 	}
-	v = put(v)
+	put(v)
+}
+
+func translateJSON(gw *coreai.Gateway, raw []byte, to string) ([]byte, error) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, err
+	}
+	got, err := translateStrings(gw, collectJSONStrings(v), to)
+	if err != nil {
+		return nil, err
+	}
+	applyJSONStrings(v, got)
 	b, err := json.MarshalIndent(v, "", "  ")
 	return append(b, '\n'), err
 }

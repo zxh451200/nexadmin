@@ -45,7 +45,7 @@ summary: 从准备、派生和初始化，到登录验收、接入真实 API、�
 
 **完成标志**：输出目录已生成，你已进入派生项目根目录。输出目录必须不存在或为空，且不能位于母版目录内部。
 
-默认不初始化 Git、不提交；只带 `totp`（两步验证，一种登录安全基线），不需要 MFA 时可加 `--without-totp`。业务代码放 `internal/`，页面放 `web/src/pages/`，迁移放 `migrations/business/`，配置只覆盖 `config/config.yaml`。升级边界见[二次开发指南](二次开发指南.md)。
+默认不初始化 Git、不提交，也不带任何插件源码（插件按需安装；模板项目中已安装插件时可用 `--plugins` 点名携带）。业务代码放 `internal/`，页面放 `web/src/pages/`，迁移放 `migrations/business/`，配置只覆盖 `config/config.yaml`。升级边界见[二次开发指南](二次开发指南.md)。
 
 ## 构建并初始化
 
@@ -145,7 +145,7 @@ summary: 从准备、派生和初始化，到登录验收、接入真实 API、�
 **完成标志**：状态为 `active`，任务到时执行，调度器日志已出现。
 
 > **注意：**
-> 母版和官方发行包不自带任何插件源码；`nexadmin new` 默认带 `totp` 安全基线（`--without-totp` 可关闭），其余插件按需安装。`ldap` 校验密码，`totp` 在登录成功后要动态码，两者不冲突。但**不要同时启用 `ldap` 和 `identity` 的目录登录源**：它们都注册外部认证器，只会有一个生效，最难排查的是“配了却不生效”。
+> 母版和官方发行包不自带任何插件源码；`nexadmin new` 默认不带插件，插件按需安装（模板项目中已安装的可用 `--plugins` 点名携带）。`ldap` 校验密码，`totp` 在登录成功后要动态码，两者不冲突。但**不要同时启用 `ldap` 和 `identity` 的目录登录源**：它们都注册外部认证器，只会有一个生效，最难排查的是“配了却不生效”。
 
 ### 专业插件
 
@@ -202,11 +202,9 @@ summary: 从准备、派生和初始化，到登录验收、接入真实 API、�
 
 | 选项 | 结果 |
 | --- | --- |
-| 默认 | 只带 `totp` |
-| `--plugins cron,codegen` | 点名插件及其 `web/src/plugins/<id>` 一起派生，写回 `plugins/plugins.go`；模板中不存在该 ID 时命令报错 |
-| `--plugins basic` | 带全部 free 插件，无需授权即可使用 |
-| `--plugins standard` | 带 basic，以及报表 / 审计 / 安全三个 pro 插件；随包编译，导入授权后生效 |
-| `--with-plugins` | 带母版全部插件，只在照搬母版时使用 |
+| 默认 | 不带任何插件；母版与发行包不含插件源码 |
+| `--plugins cron,codegen` | 点名模板项目中已安装的插件，连同其 `web/src/plugins/<id>` 一起派生并写回 `plugins/plugins.go`；模板中不存在该 ID 时命令报错 |
+| `--with-plugins` | 带模板项目中全部已安装插件，只在照搬母版时使用 |
 
 ### 构建与启动边界
 

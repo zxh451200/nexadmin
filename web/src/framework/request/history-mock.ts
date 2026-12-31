@@ -1,5 +1,5 @@
 /**
- * 监控历史 mock 的公共部分：桶宽算法与后端 modules/internal/monitorsnap.Downsample 保持一致
+ * 监控历史 mock 的公共部分：桶宽算法与后端 pkg/monitorsnap.Downsample 保持一致
  * （桶宽 = 窗口/300 向下取到采样周期的整数倍，再加一个采样周期；下限是一个采样周期）。
  * 两份实现必须同口径，否则开发态看到的曲线密度和生产不一样。
  */

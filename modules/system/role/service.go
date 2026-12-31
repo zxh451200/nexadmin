@@ -15,8 +15,8 @@ import (
 	"nexadmin/core/response"
 	"nexadmin/core/roleassign"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/recbin"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/recbin"
 )
 
 func tenantOf(ctx context.Context) idgen.ID {

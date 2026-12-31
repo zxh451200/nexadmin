@@ -27,7 +27,7 @@ import (
 // 忘记密码（邮箱或手机号验证码）规则：6 位、邮件 10 分钟 / 短信 5 分钟有效、加盐哈希存 core/cache；
 // 同目标 60 秒一次、每小时有上限，同 IP 限流；连续输错 5 次作废，校验成功即作废（一次性）；
 // 账号不存在 / 停用时对外表现与成功发送完全一致（防枚举）。短信场景的冷却与每日 / IP 限额
-// 由 modules/internal/smscode 统一执行，并与手机号登录、绑定手机号共享同一手机号的额度。
+// 由 pkg/smscode 统一执行，并与手机号登录、绑定手机号共享同一手机号的额度。
 const (
 	forgotTTL      = 10 * time.Minute
 	forgotCooldown = 60 * time.Second

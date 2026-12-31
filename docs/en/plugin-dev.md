@@ -18,7 +18,7 @@ Read this guide to build a NexAdmin plugin, verify it against real APIs and data
 7. Troubleshoot security: inspect lifecycle, integrity checks, licensing, SSRF, and duplicate work across nodes.
 
 A plugin is a **source package, not a binary**. Installation places source in agreed directories and then recompiles it; Go cannot hot-load code at runtime.
-One plugin contains a backend Go package, a frontend directory, and `plugin.yaml`. Install and uninstall never modify framework code. Plugins may depend only on `core/` and `pkg/`; never modify the framework or import built-in modules or other plugins.
+One plugin contains a backend Go package, a frontend directory, and `plugin.yaml`. Install and uninstall never modify framework code. Plugins may depend only on `core/` and `pkg/`; never modify the framework or import built-in modules or other plugins. Backend third-party dependencies are resolved by `go mod tidy` after installation; plugin packages do not ship a `package.json`, so frontend third-party dependencies (such as `bpmn-js` for workflow or `qrcode.react` for TOTP) are carried centrally by the host `web/package.json` and must stay in sync when upgrading plugins or the host.
 
 Base services and optional general-purpose plugins are free; business enhancements are paid. This guide uses the free cron plugin as the example. Obtain its released free package from the vendor marketplace or standalone plugin source repository.
 
@@ -31,7 +31,7 @@ Framework source packages and default `nexadmin new` projects include neither cr
 | `edition: free` | No license validation | Install source, build, and restart |
 | `edition: pro` | Buyer imports a platform-issued license | Available when licensed and ready |
 
-The master and official release packages contain no plugin source code. All 34 optional plugins (including free `tenant`, `sso`, `monitor`, `backup`, `realname` and others) are registered in `config/plugin-market.yaml` and compiled in on demand; `nexadmin new` includes only the `totp` security baseline by default (disable it with `--without-totp`). Free / pro is defined by each plugin's `edition`. See the [Quickstart](quickstart.md) for free-plugin verification.
+The master and official release packages contain no plugin source code. All 34 optional plugins (including free `tenant`, `sso`, `monitor`, `backup`, `realname` and others) are registered in `config/plugin-market.yaml` and compiled in on demand; `nexadmin new` includes no plugins by default; install them on demand. Free / pro is defined by each plugin's `edition`. See the [Quickstart](quickstart.md) for free-plugin verification.
 
 ## Scaffold the plugin
 
@@ -298,7 +298,7 @@ cd web && npx tsc --noEmit && npx eslint src
 
 Repackage an installed plugin with `go run ./cmd/nexadmin plugin pack [--out <path.zip>] <id>`, producing a zip of `plugin.yaml + backend/ + web/`; `--out` precedes positional arguments. `release pack` packages the framework.
 
-The installer rejects zip-slip archives and caps extracted file count and size. Install, remove, and rebuild serialize across processes through `.nexadmin-plugin.lock` at the project root, with a two-minute wait.
+The installer rejects zip-slip archives and caps extracted file count and size. CLI `plugin install` / `plugin remove` automatically runs `go mod tidy` afterwards to fill or prune plugin dependencies (network or local module cache required). Install, remove, and rebuild serialize across processes through `.nexadmin-plugin.lock` at the project root, with a two-minute wait.
 
 Only marketplace plugins in the ledger may be overwritten or removed by the marketplace; bundled sources are protected. Legacy unmanaged plugins require CLI `plugin remove --allow-unmanaged <id>`; the admin has no bypass.
 

@@ -120,7 +120,7 @@ Even with `ticket:edit`, `dict:update`, `menu:update` or `settings:update`, a te
 Base services and optional general-purpose plugins are free; business enhancements are paid. Whether a plugin is free follows `edition` in `config/plugin-market.yaml` and each plugin's `plugin.yaml`. Formal purchase terms have not been published, so the catalogue is not a price or licence commitment.
 
 > **Warning:**
-> The master repo and release packages **contain no plugin source code**. All 34 optional plugins (including `tenant` multi-tenancy, `sso` single sign-on, `monitor` operations monitoring, `backup` data backup and `realname` identity verification) are registered in `config/plugin-market.yaml` and compiled in on demand through `plugin install`. `nexadmin new` includes only the `totp` security baseline by default (disable it with `--without-totp`) or selects plugins with `--plugins <id>,<id>` at derivation time; free / pro follows each plugin's `plugin.yaml`.
+> The master repo and release packages **contain no plugin source code**. All 34 optional plugins (including `tenant` multi-tenancy, `sso` single sign-on, `monitor` operations monitoring, `backup` data backup and `realname` identity verification) are registered in `config/plugin-market.yaml` and compiled in on demand through `plugin install`. `nexadmin new` includes no plugins by default; install plugins in the template project first and carry them with `--plugins <id>,<id>` at derivation time. Free / pro follows each plugin's `plugin.yaml`.
 
 `plugin list` reads disk only and shows `-` in the free licence column; use `GET /plugins`, startup logs and actual APIs for runtime state. The LDAP settings page accepts one or more PEM CA certificates for internal self-signed LDAPS / StartTLS; leaving them empty trusts system roots only.
 
@@ -138,7 +138,7 @@ Base services and optional general-purpose plugins are free; business enhancemen
 
 | Write routes | Count | Code |
 | --- | --- | --- |
-| Ticket shared config: canned replies / SLA and named policies / groups and members / automation rules / custom fields / plugin settings | 17 | `plugins/ticket/handler.go` |
+| Ticket shared config: canned replies / SLA and named policies / groups and members / automation rules / custom fields / plugin settings | 17 | ticket plugin source `ticket/backend/handler.go` (installed as `plugins/ticket/handler.go`) |
 | Code generator: install and save config | 4 | `plugins/codegen/plugin.go` |
 | Parameters and settings sections | 8 | `modules/system/config/module.go` |
 | Dictionary types and items, including two sort routes | 10 | `modules/system/dict/module.go` |

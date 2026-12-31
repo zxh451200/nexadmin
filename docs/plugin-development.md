@@ -18,7 +18,7 @@ summary: 从 edition 与骨架开始，完成真库验收、打包安装、审�
 7. 安全排障：检查生命周期、完整性校验、授权、SSRF 与多节点重复执行。
 
 插件是**源码包，不是二进制**：安装会把源码放入约定目录，然后重新编译。Go 不支持运行期热加载代码。
-一个插件包含后端 Go 包、前端目录和 `plugin.yaml` 清单；安装卸载不改框架代码。插件只能依赖 `core/` 与 `pkg/`，不得修改框架或导入内置模块、其他插件。
+一个插件包含后端 Go 包、前端目录和 `plugin.yaml` 清单；安装卸载不改框架代码。插件只能依赖 `core/` 与 `pkg/`，不得修改框架或导入内置模块、其他插件。后端第三方依赖安装后由 `go mod tidy` 解析；插件包不携带 `package.json`，前端第三方依赖（如工作流的 `bpmn-js`、TOTP 的 `qrcode.react`）由宿主 `web/package.json` 统一携带，升级插件/宿主时需保持同步。
 
 基础服务免费，可选通用插件免费，业务增强收费。本文以免费插件 cron 为例。请从发行方插件市场或独立插件源码仓库取得已发布的免费安装包；框架源码交付包和默认 `nexadmin new` 不附带 cron 或付费 cron 示例。适合会写 Go（Gin + GORM）和 React 的开发者。
 
@@ -29,7 +29,7 @@ summary: 从 edition 与骨架开始，完成真库验收、打包安装、审�
 | `edition: free` | 不校验 license | 安装源码、构建并重启后可用 |
 | `edition: pro` | 买家导入平台签发的授权文件 | 授权有效且插件就绪后可用 |
 
-母版与官方发行包不自带任何插件源码，34 个可选板块（含免费 `tenant` / `realname` 等）统一在 `config/plugin-market.yaml` 登记，按需安装后编译挂载；`nexadmin new` 默认只带 `totp` 安全基线（`--without-totp` 可关闭）。免费安装验证见[快速开始](quickstart.md)。
+母版与官方发行包不自带任何插件源码，34 个可选板块（含免费 `tenant` / `realname` 等）统一在 `config/plugin-market.yaml` 登记，按需安装后编译挂载；`nexadmin new` 默认不带插件，插件需按需安装。免费安装验证见[快速开始](quickstart.md)。
 
 ## 生成插件骨架
 
@@ -296,7 +296,7 @@ cd web && npx tsc --noEmit && npx eslint src
 
 把已安装插件重新打包用 `go run ./cmd/nexadmin plugin pack [--out <路径.zip>] <id>`，产出 `plugin.yaml + backend/ + web/` 的 zip；`--out` 必须放在位置参数前。`release pack` 打的是框架包。
 
-安装器拒绝路径穿越压缩包，并限制解压文件数与总大小。安装、卸载、重建通过项目根 `.nexadmin-plugin.lock` 跨进程串行，最多等待两分钟。只有台账记录的市场插件可由市场覆盖或删除；项目内置源码禁止这两项操作。旧手工插件仅 CLI `plugin remove --allow-unmanaged <id>` 可显式移除，后台无绕过。
+安装器拒绝路径穿越压缩包，并限制解压文件数与总大小。CLI 执行 `plugin install` / `plugin remove` 后会自动运行 `go mod tidy` 补齐或清理插件依赖（需网络或本地模块缓存）。安装、卸载、重建通过项目根 `.nexadmin-plugin.lock` 跨进程串行，最多等待两分钟。只有台账记录的市场插件可由市场覆盖或删除；项目内置源码禁止这两项操作。旧手工插件仅 CLI `plugin remove --allow-unmanaged <id>` 可显式移除，后台无绕过。
 
 ## 提交审核与授权
 

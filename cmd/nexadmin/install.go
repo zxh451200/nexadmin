@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"time"
 
 	"nexadmin/core/plugin/market"
 )
@@ -50,9 +53,30 @@ func cmdInstall(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
+		if err := tidyDeps(root, out); err != nil {
+			return fmt.Errorf("插件 %s 已安装，但 %w；请手动运行 go mod tidy 后再编译", id, err)
+		}
 		fmt.Fprintf(out, "插件 %s 已安装。请重新编译并重启。\n", id)
 		return nil
 	})
+}
+
+// tidyDeps 补齐插件新引入的 Go 依赖：主仓 go.mod 只保留框架自身依赖，
+// 插件安装后不整理模块清单会直接编译失败。需要网络或模块缓存。
+func tidyDeps(root string, out io.Writer) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "mod", "tidy")
+	cmd.Dir = root
+	cmd.Stdout = out
+	cmd.Stderr = out
+	if err := cmd.Run(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return errors.New("go mod tidy 超时（5 分钟）")
+		}
+		return fmt.Errorf("go mod tidy 失败: %w", err)
+	}
+	return nil
 }
 
 func cmdRemove(args []string, out io.Writer) error {
@@ -71,7 +95,10 @@ func cmdRemove(args []string, out io.Writer) error {
 	}
 	return market.WithProjectLock(root, func() error {
 		err := market.ChangeSources(root, fs.Arg(0), func() error {
-			return market.Remove(root, fs.Arg(0), market.RemoveOptions{Purge: *purge, AllowUnmanaged: *allowUnmanaged}, out)
+			if err := market.Remove(root, fs.Arg(0), market.RemoveOptions{Purge: *purge, AllowUnmanaged: *allowUnmanaged}, out); err != nil {
+				return err
+			}
+			return tidyDeps(root, out)
 		})
 		if err != nil && *purge {
 			return fmt.Errorf("%w；purge 已执行的数据库删除不在自动回退范围内", err)

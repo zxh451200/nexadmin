@@ -1,6 +1,6 @@
 // Package recbin 是回收站的共享约定：软删除时登记一条 sys_recycle，recycle 模块据此展示、还原、彻底删除。
-// 原先在 modules/internal/recbin——CRM 等插件（plugins/*）也要接回收站，internal 路径挡住了它们，
-// 所以按「插件只依赖 core/ 与 pkg/」的生态规则迁到 pkg/；modules/internal/recbin 保留别名壳过渡。
+// 原先在 modules/internal/recbin——插件（plugins/*）也要接回收站，internal 路径挡住了它们，
+// 所以按「插件只依赖 core/ 与 pkg/」的生态规则迁到 pkg/。
 package recbin
 
 import (

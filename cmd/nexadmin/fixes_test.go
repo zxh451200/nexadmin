@@ -208,3 +208,28 @@ func TestUpgradeRecoverCommandArgs(t *testing.T) {
 		t.Fatalf("run(upgrade recover ...) error = %v, want missing recovery dir error", err)
 	}
 }
+
+func TestValidateCarryPlugins(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "plugins", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "plugins", "demo", "plugin.yaml"), []byte("id: demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := carryPlugins(newOptions{}); len(got) != 0 {
+		t.Fatalf("default carryPlugins = %v, want empty", got)
+	}
+	if got := carryPlugins(newOptions{Plugins: []string{"demo", "demo"}}); len(got) != 1 || got[0] != "demo" {
+		t.Fatalf("dedup carryPlugins = %v, want [demo]", got)
+	}
+	if err := validateCarryPlugins(root, newOptions{Plugins: []string{"demo"}}); err != nil {
+		t.Fatalf("existing plugin rejected: %v", err)
+	}
+	if err := validateCarryPlugins(root, newOptions{Plugins: []string{"totp"}}); err == nil {
+		t.Fatal("missing plugin accepted")
+	}
+	if err := validateCarryPlugins(root, newOptions{Plugins: []string{"../evil"}}); err == nil {
+		t.Fatal("illegal plugin name accepted")
+	}
+}

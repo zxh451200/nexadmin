@@ -10,8 +10,8 @@ import (
 	"nexadmin/core"
 	"nexadmin/core/response"
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/recbin"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/recbin"
 )
 
 // Service 是公告的业务层：管理端 CRUD、发布/撤回、删除入回收站。

@@ -45,7 +45,7 @@ Each step has a completion check below.
 
 **Done when:** the destination has been generated and you are in the derived project root. The destination must be absent or empty and outside the template directory.
 
-By default the command neither initializes Git nor commits, and includes only `totp` (two-factor authentication, a sign-in security baseline). Add `--without-totp` if you do not need MFA.
+By default the command neither initializes Git nor commits, and includes no plugin source code (install plugins on demand; if the template project already has plugins, carry them with `--plugins`).
 
 Put business backend code in `internal/`, pages in `web/src/pages/`, migrations in `migrations/business/`, and config overrides in `config/config.yaml`. See the [Customization Guide](dev-guide.md) for upgrade boundaries.
 
@@ -151,7 +151,7 @@ General-purpose features such as scheduled jobs, code generation and the import 
 **Done when:** the status is `active`, the task runs when due, and the scheduler log appears.
 
 > **Note:**
-> The master and official release packages contain no plugin source code; `nexadmin new` includes the `totp` security baseline by default (disable with `--without-totp`), and other plugins are installed on demand. `ldap` verifies the password, while `totp` asks for a dynamic code after sign-in, so they do not conflict.
+> The master and official release packages contain no plugin source code; `nexadmin new` includes no plugins by default, and plugins are installed on demand (plugins already installed in the template project can be carried with `--plugins`). `ldap` verifies the password, while `totp` asks for a dynamic code after sign-in, so they do not conflict.
 >
 > But **do not enable both an `ldap` source and an `identity` directory source**: both register external authenticators, only one takes effect, and "configured but silent" is the hardest failure to diagnose.
 
@@ -210,11 +210,9 @@ See [Features & Permissions](features.md) for APIs and permissions, and the [Plu
 
 | Option | Result |
 | --- | --- |
-| Default | `totp` only |
-| `--plugins cron,codegen` | Named plugins and their `web/src/plugins/<id>` trees are copied and registered in `plugins/plugins.go`; an ID missing from the template fails |
-| `--plugins basic` | Every free plugin, usable without a licence |
-| `--plugins standard` | basic plus the report / audit / security pro plugins, compiled in and activated by a licence |
-| `--with-plugins` | Every plugin in the template; use only for a straight copy |
+| Default | No plugins; the master repo and release packages contain no plugin source |
+| `--plugins cron,codegen` | Carry named plugins already installed in the template project, including their `web/src/plugins/<id>` trees, and register them in `plugins/plugins.go`; an ID missing from the template fails |
+| `--with-plugins` | Every plugin installed in the template project; use only for a straight copy |
 
 ### Build and startup boundaries
 

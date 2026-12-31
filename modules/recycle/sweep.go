@@ -7,7 +7,7 @@ import (
 	"go.uber.org/zap"
 
 	"nexadmin/core/tenant"
-	"nexadmin/modules/internal/recbin"
+	"nexadmin/pkg/recbin"
 )
 
 const retentionBatch = 200

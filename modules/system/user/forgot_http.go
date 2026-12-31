@@ -212,7 +212,7 @@ func reqLang(c *gin.Context) string {
 }
 
 // registerForgot 注册匿名接口 POST /auth/forgot/send-code 与 /auth/forgot/reset。
-// target 含 @ 走邮件验证码，否则走手机号短信验证码（共用 modules/internal/smscode 的额度与场景隔离）。
+// target 含 @ 走邮件验证码，否则走手机号短信验证码（共用 pkg/smscode 的额度与场景隔离）。
 func (m *module) registerForgot(d *core.Deps) {
 	f := newForgotService(gormForgotStore{db: d.DB}, d.DB, d.Cache, d.Notify, smscode.Shared(d.Config, d.Cache, d.Log), d.Log)
 	f.sessions = session.Shared(d.Cache, d.Config.Auth.RefreshTTL) // 重置成功后吊销该账号全部会话

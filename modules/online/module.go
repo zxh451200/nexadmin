@@ -9,7 +9,7 @@ import (
 
 func init() { core.RegisterBuiltin(module{}) }
 
-// 在线用户模块：无表，基于 core/cache 里的会话索引（见 modules/internal/session）。
+// 在线用户模块：无表，基于 core/cache 里的会话索引（见 pkg/session）。
 type module struct{}
 
 func (module) Name() string { return "online" }

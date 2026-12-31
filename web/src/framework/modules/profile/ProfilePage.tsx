@@ -14,6 +14,7 @@ import { PreferencesTab } from './PreferencesTab'
 import { SessionsTab } from './SessionsTab'
 import { TokensTab } from './TokensTab'
 import { TwofactorTab } from './TwofactorTab'
+import { useActivePlugins } from '@/framework/modules/plugin/active'
 import { WebauthnTab } from './WebauthnTab'
 
 const TABS = [
@@ -38,8 +39,14 @@ export default function ProfilePage() {
     queryFn: () => api.get<AuthMethods>('/auth/methods', undefined, { silent: true }),
     staleTime: 60_000,
   })
+  const active = useActivePlugins()
   const passkeyAvailable = methods?.passkeyEnabled === true && passkeySupported()
-  const tabs = TABS.filter(({ key }) => key !== 'passkey' || passkeyAvailable)
+  // 未知（加载中 / mock / 旧后端）时保留 TOTP 页签；只有明确未启用 totp 插件才隐藏，
+  // 避免点进去对 /plugins/totp/* 打一串必然 404 的请求。
+  const totpAvailable = active.isPending || active.data == null || active.data.includes('totp')
+  const tabs = TABS.filter(
+    ({ key }) => (key !== 'passkey' || passkeyAvailable) && (key !== 'twofactor' || totpAvailable),
+  )
   const tab = tabs.find((x) => x.key === params.get('tab'))?.key ?? 'basic'
   return (
     <PageContainer>

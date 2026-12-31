@@ -10,7 +10,7 @@ import (
 func init() { core.RegisterBuiltin(module{}) }
 
 // 回收站模块：展示已接入类型的软删除记录，支持还原与彻底删除。
-// 软删除本身由源模块完成，并通过 modules/internal/recbin 登记 sys_recycle。
+// 软删除本身由源模块完成，并通过 pkg/recbin 登记 sys_recycle。
 type module struct{}
 
 func (module) Name() string { return "recycle" }

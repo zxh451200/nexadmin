@@ -9,8 +9,8 @@ import (
 
 	"nexadmin/core"
 	"nexadmin/core/response"
-	"nexadmin/modules/internal/recbin"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/recbin"
 )
 
 // Service 封装岗位的数据访问与业务规则。

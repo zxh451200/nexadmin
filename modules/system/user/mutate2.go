@@ -8,8 +8,8 @@ import (
 	"nexadmin/core/auth"
 	"nexadmin/core/event"
 	"nexadmin/modules/internal/password"
-	"nexadmin/modules/internal/recbin"
 	"nexadmin/pkg/idgen"
+	"nexadmin/pkg/recbin"
 )
 
 // remove 软删除用户（进回收站的数据保留在表里）。超级管理员和自己不能删。
